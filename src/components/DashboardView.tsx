@@ -242,8 +242,8 @@ export const DashboardView: React.FC = () => {
               <div className="text-xs font-medium text-slate-700 dark:text-slate-300">
                 {language === 'ar' ? 'جودة الرسوميات ثلاثية الأبعاد (3D DPR)' : '3D Graphics Quality Preset'}
               </div>
-              <div className="flex gap-2">
-                {(['high', 'balanced', 'low'] as GraphicsQuality[]).map((q) => (
+              <div className="flex flex-wrap gap-2">
+                {(['ultra', 'high', 'medium', 'low'] as GraphicsQuality[]).map((q) => (
                   <button
                     key={q}
                     type="button"
@@ -254,17 +254,21 @@ export const DashboardView: React.FC = () => {
                         : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
                     }`}
                   >
-                    {q === 'high'
+                    {q === 'ultra'
                       ? language === 'ar'
-                        ? 'عالية'
-                        : 'High'
-                      : q === 'balanced'
+                        ? 'فائقة (Ultra)'
+                        : 'Ultra'
+                      : q === 'high'
                         ? language === 'ar'
-                          ? 'متوازنة'
-                          : 'Balanced'
-                        : language === 'ar'
-                          ? 'اقتصادية'
-                          : 'Low'}
+                          ? 'عالية (High)'
+                          : 'High'
+                        : q === 'medium'
+                          ? language === 'ar'
+                            ? 'متوسطة (Medium)'
+                            : 'Medium'
+                          : language === 'ar'
+                            ? 'اقتصادية (Low)'
+                            : 'Low'}
                   </button>
                 ))}
               </div>

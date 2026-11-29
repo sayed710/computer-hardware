@@ -173,16 +173,28 @@ function addPart(
 }
 
 // ---------------------------------------------------------------------------
-// 1. REALISTIC DESKTOP LGA & MOBILE BGA CPU (Laser-Etched IHS + SMD Caps + LGA Matrix)
+// 1. REALISTIC DESKTOP LGA / PGA & MOBILE BGA CPU (With Teardown Die Layer + PGA Pins)
 // ---------------------------------------------------------------------------
-export function buildRealisticCpu(mats: CadMaterialPalette, isLaptopBga = false): THREE.Group {
+export function buildRealisticCpu(
+  mats: CadMaterialPalette,
+  variantOrIsBga: boolean | 'lga' | 'pga' | 'bga' = false
+): THREE.Group {
+  const variant: 'lga' | 'pga' | 'bga' =
+    typeof variantOrIsBga === 'boolean' ? (variantOrIsBga ? 'bga' : 'lga') : variantOrIsBga;
+  const isLaptopBga = variant === 'bga';
+  const isPga = variant === 'pga';
+
   const g = new THREE.Group();
 
-  // Multi-layer beveled fiberglass substrate (rectangular LGA1700 proportion for desktop)
-  const subW = isLaptopBga ? 0.48 : 0.45;
-  const subD = isLaptopBga ? 0.38 : 0.49;
+  const substrateGrp = new THREE.Group();
+  substrateGrp.name = 'td_cpu_substrate';
+  g.add(substrateGrp);
+
+  // Multi-layer beveled fiberglass substrate (LGA1700 rectangular vs AM4 PGA square vs BGA)
+  const subW = isLaptopBga ? 0.48 : isPga ? 0.46 : 0.45;
+  const subD = isLaptopBga ? 0.38 : isPga ? 0.46 : 0.49;
   addPart(
-    g,
+    substrateGrp,
     createBeveledBoxGeometry(subW, 0.022, subD, 0.012, 0.003, 1),
     isLaptopBga ? mats.pcbTeal : mats.pcbGreen,
     0,
@@ -190,16 +202,43 @@ export function buildRealisticCpu(mats: CadMaterialPalette, isLaptopBga = false)
     0
   );
 
-  // Underside dense gold LGA contact pad matrix with central SMD cavity
-  const padPlane = new THREE.Mesh(new THREE.PlaneGeometry(subW * 0.94, subD * 0.94), mats.cpuPads);
-  padPlane.rotation.x = Math.PI / 2;
-  padPlane.position.set(0, 0.0005, 0);
-  g.add(padPlane);
+  if (isPga) {
+    // Authentic Underside PGA Gold Pin Grid Array (14×14 = 196 instanced gold pins with central cavity!)
+    const pinGeo = new THREE.CylinderGeometry(0.0045, 0.0038, 0.032, 6);
+    const pinCoords: Array<[number, number]> = [];
+    for (let r = 0; r < 14; r++) {
+      for (let c = 0; c < 14; c++) {
+        // Leave central SMD capacitor cavity & Pin-1 missing corner pin
+        if (r >= 5 && r <= 8 && c >= 5 && c <= 8) continue;
+        if (r === 13 && c === 0) continue;
+        pinCoords.push([-0.195 + c * 0.03, -0.195 + r * 0.03]);
+      }
+    }
+    const pins = new THREE.InstancedMesh(pinGeo, mats.goldSolid, pinCoords.length);
+    const pd = new THREE.Object3D();
+    pinCoords.forEach(([px, pz], idx) => {
+      pd.position.set(px, -0.016, pz);
+      pd.updateMatrix();
+      pins.setMatrixAt(idx, pd.matrix);
+    });
+    pins.instanceMatrix.needsUpdate = true;
+    pins.computeBoundingSphere();
+    substrateGrp.add(pins);
+  } else {
+    // Underside dense gold LGA / BGA contact pad matrix with central SMD cavity
+    const padPlane = new THREE.Mesh(new THREE.PlaneGeometry(subW * 0.94, subD * 0.94), mats.cpuPads);
+    padPlane.rotation.x = Math.PI / 2;
+    padPlane.position.set(0, 0.0005, 0);
+    substrateGrp.add(padPlane);
+  }
 
   if (isLaptopBga) {
+    const dieGrp = new THREE.Group();
+    dieGrp.name = 'td_cpu_die';
+    g.add(dieGrp);
     // Exposed monolithic compute + SoC/iGPU mirror silicon chiplets
-    addPart(g, createBeveledBoxGeometry(0.24, 0.024, 0.145, 0.006, 0.003, 1), mats.siliconDie, -0.06, 0.034, -0.01);
-    addPart(g, createBeveledBoxGeometry(0.115, 0.022, 0.13, 0.006, 0.003, 1), mats.siliconDie, 0.135, 0.033, 0.01);
+    addPart(dieGrp, createBeveledBoxGeometry(0.24, 0.024, 0.145, 0.006, 0.003, 1), mats.siliconDie, -0.06, 0.034, -0.01);
+    addPart(dieGrp, createBeveledBoxGeometry(0.115, 0.022, 0.13, 0.006, 0.003, 1), mats.siliconDie, 0.135, 0.033, 0.01);
     // 28 micro-SMD decoupling capacitors surrounding the bare dies
     const capGeo = new THREE.BoxGeometry(0.016, 0.009, 0.009);
     const caps = new THREE.InstancedMesh(capGeo, mats.copperSintered, 28);
@@ -223,102 +262,122 @@ export function buildRealisticCpu(mats: CadMaterialPalette, isLaptopBga = false)
     }
     caps.instanceMatrix.needsUpdate = true;
     caps.computeBoundingSphere();
-    g.add(caps);
+    substrateGrp.add(caps);
   } else {
-    // Precision LGA edge alignment key notches (dark recessed cuts on left & right substrate edges)
-    addPart(g, new THREE.BoxGeometry(0.02, 0.025, 0.028), mats.mattePolymer, -subW / 2 + 0.006, 0.012, -0.12, false);
-    addPart(g, new THREE.BoxGeometry(0.02, 0.025, 0.028), mats.mattePolymer, subW / 2 - 0.006, 0.012, -0.12, false);
-    addPart(g, new THREE.BoxGeometry(0.02, 0.025, 0.028), mats.mattePolymer, -subW / 2 + 0.006, 0.012, 0.14, false);
-    addPart(g, new THREE.BoxGeometry(0.02, 0.025, 0.028), mats.mattePolymer, subW / 2 - 0.006, 0.012, 0.14, false);
+    if (!isPga) {
+      // Precision LGA edge alignment key notches (dark recessed cuts on left & right substrate edges)
+      addPart(substrateGrp, new THREE.BoxGeometry(0.02, 0.025, 0.028), mats.mattePolymer, -subW / 2 + 0.006, 0.012, -0.12, false);
+      addPart(substrateGrp, new THREE.BoxGeometry(0.02, 0.025, 0.028), mats.mattePolymer, subW / 2 - 0.006, 0.012, -0.12, false);
+      addPart(substrateGrp, new THREE.BoxGeometry(0.02, 0.025, 0.028), mats.mattePolymer, -subW / 2 + 0.006, 0.012, 0.14, false);
+      addPart(substrateGrp, new THREE.BoxGeometry(0.02, 0.025, 0.028), mats.mattePolymer, subW / 2 - 0.006, 0.012, 0.14, false);
+    }
 
+    // Internal Silicon Die Layer (revealed when IHS lifts during Educational Cutaway Teardown!)
+    const dieGrp = new THREE.Group();
+    dieGrp.name = 'td_cpu_die';
+    g.add(dieGrp);
+    if (isPga) {
+      // Multi-chiplet Ryzen-style layout (2× CCD + 1× I/O Die)
+      addPart(dieGrp, createBeveledBoxGeometry(0.11, 0.018, 0.075, 0.004, 0.002, 1), mats.siliconDie, -0.068, 0.032, -0.055);
+      addPart(dieGrp, createBeveledBoxGeometry(0.11, 0.018, 0.075, 0.004, 0.002, 1), mats.siliconDie, -0.068, 0.032, 0.055);
+      addPart(dieGrp, createBeveledBoxGeometry(0.12, 0.018, 0.18, 0.004, 0.002, 1), mats.siliconDie, 0.075, 0.032, 0);
+    } else {
+      // Monolithic Rectangular Core Silicon Die + Solder TIM interface pad
+      addPart(dieGrp, createBeveledBoxGeometry(0.14, 0.019, 0.24, 0.005, 0.002, 1), mats.siliconDie, 0, 0.032, 0);
+      addPart(dieGrp, new THREE.BoxGeometry(0.125, 0.003, 0.22), mats.aluminumCnc, 0, 0.043, 0, false);
+    }
+    // Perimeter black epoxy sealant ring on substrate beneath IHS flange
+    const seal = createHollowFrameGeometry(0.36, 0.39, 0.31, 0.34, 0.008, 0.018, 0.012, 0.001);
+    seal.rotateX(Math.PI / 2);
+    addPart(substrateGrp, seal, mats.mattePolymer, 0, 0.024, 0, false);
+
+    // Removable IHS Layer (Educational Delid Cutaway Only)
+    const ihsGrp = new THREE.Group();
+    ihsGrp.name = 'td_cpu_ihs';
+    g.add(ihsGrp);
     // Authentic Winged Nickel-Plated Copper IHS (base flange + ILM side clamp ears + stepped top crown)
-    addPart(g, createBeveledBoxGeometry(0.37, 0.014, 0.41, 0.024, 0.004, 2), mats.nickelBrushed, 0, 0.029, 0);
-    // Lateral ILM retention ears on left & right edges of the IHS
-    addPart(g, createBeveledBoxGeometry(0.415, 0.015, 0.12, 0.014, 0.003, 1), mats.nickelBrushed, 0, 0.03, 0);
+    addPart(ihsGrp, createBeveledBoxGeometry(0.37, 0.014, isPga ? 0.38 : 0.41, 0.024, 0.004, 2), mats.nickelBrushed, 0, 0.029, 0);
+    if (!isPga) {
+      // Lateral ILM retention ears on left & right edges of the LGA IHS
+      addPart(ihsGrp, createBeveledBoxGeometry(0.415, 0.015, 0.12, 0.014, 0.003, 1), mats.nickelBrushed, 0, 0.03, 0);
+    }
     // Elevated sculpted main IHS crown
-    addPart(g, createBeveledBoxGeometry(0.33, 0.032, 0.37, 0.024, 0.006, 2), mats.nickelBrushed, 0, 0.051, 0);
-    // Crisp Laser-Etched IHS Top Faceplate (HL-CORE i9-14900K + LGA1700 + DataMatrix + Pin-1!)
-    const ihsTop = new THREE.Mesh(new THREE.PlaneGeometry(0.312, 0.352), mats.cpuIhs);
+    addPart(ihsGrp, createBeveledBoxGeometry(0.33, 0.032, isPga ? 0.34 : 0.37, 0.024, 0.006, 2), mats.nickelBrushed, 0, 0.051, 0);
+    // Crisp Laser-Etched IHS Top Faceplate
+    const ihsTop = new THREE.Mesh(new THREE.PlaneGeometry(0.312, isPga ? 0.322 : 0.352), mats.cpuIhs);
     ihsTop.rotation.x = -Math.PI / 2;
     ihsTop.position.set(0, 0.068, 0);
-    g.add(ihsTop);
+    ihsGrp.add(ihsTop);
 
-    // 24 tiny real SMD MLCC decoupling capacitors along substrate top & bottom edges
+    // 20 tiny real SMD MLCC decoupling capacitors along substrate top & bottom edges
     const smdGeo = new THREE.BoxGeometry(0.013, 0.007, 0.022);
     const smds = new THREE.InstancedMesh(smdGeo, mats.copperSintered, 20);
     const d = new THREE.Object3D();
     let sIdx = 0;
     for (let i = 0; i < 8; i++) {
       const x = -0.155 + i * 0.044;
-      d.position.set(x, 0.025, 0.22);
+      d.position.set(x, 0.025, subD / 2 - 0.025);
       d.updateMatrix();
       smds.setMatrixAt(sIdx++, d.matrix);
-      d.position.set(x, 0.025, -0.22);
+      d.position.set(x, 0.025, -subD / 2 + 0.025);
       d.updateMatrix();
       smds.setMatrixAt(sIdx++, d.matrix);
     }
-    for (const zOff of [-0.15, 0.15]) {
-      d.position.set(-0.205, 0.025, zOff);
+    for (const zOff of [-0.14, 0.14]) {
+      d.position.set(-subW / 2 + 0.02, 0.025, zOff);
       d.updateMatrix();
       smds.setMatrixAt(sIdx++, d.matrix);
-      d.position.set(0.205, 0.025, zOff);
+      d.position.set(subW / 2 - 0.02, 0.025, zOff);
       d.updateMatrix();
       smds.setMatrixAt(sIdx++, d.matrix);
     }
     smds.instanceMatrix.needsUpdate = true;
     smds.computeBoundingSphere();
-    g.add(smds);
+    substrateGrp.add(smds);
   }
 
   // Pin-1 Gold Orientation Triangle on substrate corner
-  addPart(g, new THREE.CylinderGeometry(0.022, 0.022, 0.004, 3), mats.goldSolid, -subW / 2 + 0.036, 0.024, subD / 2 - 0.036, false);
+  addPart(substrateGrp, new THREE.CylinderGeometry(0.022, 0.022, 0.004, 3), mats.goldSolid, -subW / 2 + 0.036, 0.024, subD / 2 - 0.036, false);
 
-  tagNodeHierarchy(g, 'cpu', isLaptopBga ? 'Mobile CPU (BGA)' : 'CPU', isLaptopBga ? 'معالج محمول (BGA)' : 'المعالج (CPU)');
+  const lblEn = isLaptopBga ? 'Mobile CPU (BGA)' : isPga ? 'Desktop CPU (PGA Pin-Array)' : 'Desktop CPU (LGA)';
+  const lblAr = isLaptopBga ? 'معالج محمول (BGA)' : isPga ? 'معالج مكتبي بدبابيس (PGA)' : 'المعالج المكتبي (LGA)';
+  tagNodeHierarchy(g, 'cpu', lblEn, lblAr);
   return g;
 }
 
 // ---------------------------------------------------------------------------
-// 2. REALISTIC DDR4 / DDR5 DIMM & SO-DIMM RAM (Sculpted Heatspreader + Technical Label + SMD Skirt)
+// 2. REALISTIC DDR4 / DDR5 DIMM (With Internal DRAM ICs, PMIC & Bare-PCB Variant) + SO-DIMM
 // ---------------------------------------------------------------------------
-export function buildRealisticRamStick(mats: CadMaterialPalette, isDdr5 = true): THREE.Group {
+export function buildRealisticRamStick(
+  mats: CadMaterialPalette,
+  isDdr5 = true,
+  barePcb = false
+): THREE.Group {
   const g = new THREE.Group();
 
-  // Dark fiberglass PCB core (with exposed bottom skirt above gold fingers!)
-  addPart(g, new THREE.BoxGeometry(0.022, 0.34, 1.33), mats.pcbMain, 0, 0.19, 0);
+  // Internal PCB Layer (always populated with real DRAM ICs + PMIC so teardown OR bare-PCB mode shows real silicon!)
+  const pcbGrp = new THREE.Group();
+  pcbGrp.name = 'td_ram_pcb';
+  g.add(pcbGrp);
 
-  // Dual sculpted anodized aluminum heatspreaders (left & right faces, lifted slightly to expose PCB skirt)
-  const plateGeo = createBeveledBoxGeometry(0.024, 0.255, 1.31, 0.012, 0.005, 2);
-  addPart(g, plateGeo, isDdr5 ? mats.ramSpread : mats.gunmetalAnodized, -0.022, 0.235, 0);
-  addPart(g, plateGeo, isDdr5 ? mats.ramSpread : mats.gunmetalAnodized, 0.022, 0.235, 0);
+  // Dark fiberglass PCB core (with exposed bottom skirt above gold fingers)
+  addPart(pcbGrp, new THREE.BoxGeometry(0.018, 0.34, 1.33), mats.pcbMain, 0, 0.19, 0);
 
-  // Printed brushed anodized technical RAM nameplate on BOTH sides (prevents dark slab look!)
-  const labelGeo = new THREE.PlaneGeometry(1.18, 0.2);
-  const labelLeft = new THREE.Mesh(labelGeo, mats.ramLabel);
-  labelLeft.rotation.y = -Math.PI / 2;
-  labelLeft.position.set(-0.035, 0.235, 0);
-  g.add(labelLeft);
-
-  const labelRight = new THREE.Mesh(labelGeo, mats.ramLabel);
-  labelRight.rotation.y = Math.PI / 2;
-  labelRight.position.set(0.035, 0.235, 0);
-  g.add(labelRight);
-
-  // Sculpted brushed CNC aluminum top spine bar with stepped thermal fin vents
-  addPart(
-    g,
-    createBeveledBoxGeometry(0.072, 0.038, 1.29, 0.01, 0.005, 2),
-    isDdr5 ? mats.aluminumCnc : mats.slotAccent,
-    0,
-    0.378,
-    0
-  );
-  // 5 Machined cooling accent ribs along top spine
-  for (let i = -2; i <= 2; i++) {
-    addPart(g, createBeveledBoxGeometry(0.076, 0.012, 0.16, 0.004, 0.002, 1), mats.nickelBrushed, 0, 0.398, i * 0.25, false);
+  // 8 BGA DRAM IC packages mounted on the PCB (4 left bank + 4 right bank of central PMIC)
+  const dramGeo = createBeveledBoxGeometry(0.012, 0.125, 0.11, 0.004, 0.001, 1);
+  const dramZPositions = [-0.54, -0.39, -0.24, -0.1, 0.1, 0.24, 0.39, 0.54];
+  for (const dz of dramZPositions) {
+    addPart(pcbGrp, dramGeo, mats.siliconDie, -0.013, 0.215, dz, false);
+    addPart(pcbGrp, dramGeo, mats.siliconDie, 0.013, 0.215, dz, false);
+  }
+  // Central DDR5 PMIC regulator IC + miniature shielded power inductors
+  if (isDdr5) {
+    addPart(pcbGrp, new THREE.BoxGeometry(0.028, 0.056, 0.056), mats.nickelBrushed, 0, 0.24, 0, false);
+    addPart(pcbGrp, new THREE.BoxGeometry(0.028, 0.036, 0.036), mats.gunmetalAnodized, 0, 0.165, 0, false);
   }
 
-  // Row of tiny SMD MLCC decoupling resistors/caps on the exposed lower PCB skirt (both sides!)
-  const smdGeo = new THREE.BoxGeometry(0.03, 0.014, 0.016);
+  // Row of tiny SMD MLCC decoupling resistors/caps on the exposed lower PCB skirt
+  const smdGeo = new THREE.BoxGeometry(0.028, 0.014, 0.016);
   const smds = new THREE.InstancedMesh(smdGeo, mats.copperSintered, 20);
   const d = new THREE.Object3D();
   for (let i = 0; i < 20; i++) {
@@ -328,20 +387,67 @@ export function buildRealisticRamStick(mats: CadMaterialPalette, isDdr5 = true):
   }
   smds.instanceMatrix.needsUpdate = true;
   smds.computeBoundingSphere();
-  g.add(smds);
+  pcbGrp.add(smds);
 
   // Semicircular DIMM side retention notches (visual recess markers on both ends)
-  addPart(g, new THREE.BoxGeometry(0.032, 0.038, 0.022), mats.mattePolymer, 0, 0.22, -0.662, false);
-  addPart(g, new THREE.BoxGeometry(0.032, 0.038, 0.022), mats.mattePolymer, 0, 0.22, 0.662, false);
+  addPart(pcbGrp, new THREE.BoxGeometry(0.03, 0.038, 0.022), mats.mattePolymer, 0, 0.22, -0.662, false);
+  addPart(pcbGrp, new THREE.BoxGeometry(0.03, 0.038, 0.022), mats.mattePolymer, 0, 0.22, 0.662, false);
 
   // Realistic 288-pin Gold Edge Connector split by exact DDR4 vs DDR5 key notch
   const notchOffset = isDdr5 ? 0.048 : -0.072;
   const leftLen = 0.618 + notchOffset;
   const rightLen = 0.618 - notchOffset;
-  addPart(g, new THREE.BoxGeometry(0.028, 0.052, leftLen), mats.goldFingers, 0, 0.026, -0.66 + leftLen / 2, false);
-  addPart(g, new THREE.BoxGeometry(0.028, 0.052, rightLen), mats.goldFingers, 0, 0.026, 0.66 - rightLen / 2, false);
+  addPart(pcbGrp, new THREE.BoxGeometry(0.026, 0.052, leftLen), mats.goldFingers, 0, 0.026, -0.66 + leftLen / 2, false);
+  addPart(pcbGrp, new THREE.BoxGeometry(0.026, 0.052, rightLen), mats.goldFingers, 0, 0.026, 0.66 - rightLen / 2, false);
 
-  tagNodeHierarchy(g, 'ram', isDdr5 ? 'DDR5 DIMM' : 'DDR4 DIMM', isDdr5 ? 'ذاكرة DDR5' : 'ذاكرة DDR4');
+  if (!barePcb) {
+    // Dual sculpted anodized aluminum heatspreaders in separate teardown groups (slide outward in ±X!)
+    const spreaderLeft = new THREE.Group();
+    spreaderLeft.name = 'td_ram_spreader_l';
+    g.add(spreaderLeft);
+
+    const spreaderRight = new THREE.Group();
+    spreaderRight.name = 'td_ram_spreader_r';
+    g.add(spreaderRight);
+
+    const plateGeo = createBeveledBoxGeometry(0.022, 0.255, 1.31, 0.012, 0.005, 2);
+    addPart(spreaderLeft, plateGeo, isDdr5 ? mats.ramSpread : mats.gunmetalAnodized, -0.026, 0.235, 0);
+    addPart(spreaderRight, plateGeo, isDdr5 ? mats.ramSpread : mats.gunmetalAnodized, 0.026, 0.235, 0);
+
+    const labelGeo = new THREE.PlaneGeometry(1.18, 0.2);
+    const labelLeft = new THREE.Mesh(labelGeo, mats.ramLabel);
+    labelLeft.rotation.y = -Math.PI / 2;
+    labelLeft.position.set(-0.038, 0.235, 0);
+    spreaderLeft.add(labelLeft);
+
+    const labelRight = new THREE.Mesh(labelGeo, mats.ramLabel);
+    labelRight.rotation.y = Math.PI / 2;
+    labelRight.position.set(0.038, 0.235, 0);
+    spreaderRight.add(labelRight);
+
+    // Sculpted brushed CNC aluminum top spine bar (lifts upward in +Y during teardown)
+    const spineGrp = new THREE.Group();
+    spineGrp.name = 'td_ram_spine';
+    g.add(spineGrp);
+    addPart(
+      spineGrp,
+      createBeveledBoxGeometry(0.074, 0.038, 1.29, 0.01, 0.005, 2),
+      isDdr5 ? mats.aluminumCnc : mats.slotAccent,
+      0,
+      0.378,
+      0
+    );
+    for (let i = -2; i <= 2; i++) {
+      addPart(spineGrp, createBeveledBoxGeometry(0.078, 0.012, 0.16, 0.004, 0.002, 1), mats.nickelBrushed, 0, 0.398, i * 0.25, false);
+    }
+  }
+
+  tagNodeHierarchy(
+    g,
+    'ram',
+    barePcb ? 'DDR5 Bare-PCB DIMM' : isDdr5 ? 'DDR5 DIMM' : 'DDR4 DIMM',
+    barePcb ? 'ذاكرة DDR5 بدون مشتت (PCB)' : isDdr5 ? 'ذاكرة DDR5' : 'ذاكرة DDR4'
+  );
   return g;
 }
 
@@ -384,32 +490,41 @@ export function buildRealisticSoDimm(mats: CadMaterialPalette): THREE.Group {
 }
 
 // ---------------------------------------------------------------------------
-// 3. REALISTIC M.2 NVMe SSD, 2.5" SATA SSD & 3.5" HDD
+// 3. REALISTIC M.2 NVMe SSD (With Liftable Thermal Shield), 2.5" SATA SSD & 3.5" HDD (With Internal Cutaway!)
 // ---------------------------------------------------------------------------
 export function buildRealisticNvmeSsd(mats: CadMaterialPalette): THREE.Group {
   const g = new THREE.Group();
-  addPart(g, createBeveledBoxGeometry(0.8, 0.016, 0.22, 0.006, 0.002, 1), mats.pcbMain, 0, 0.008, 0);
+
+  const pcbGrp = new THREE.Group();
+  pcbGrp.name = 'td_nvme_pcb';
+  g.add(pcbGrp);
+
+  addPart(pcbGrp, createBeveledBoxGeometry(0.8, 0.016, 0.22, 0.006, 0.002, 1), mats.pcbMain, 0, 0.008, 0);
   // Nickel-capped PCIe 4.0 Controller IC + DRAM cache + 2 NAND flash packages
-  addPart(g, createBeveledBoxGeometry(0.115, 0.016, 0.115, 0.005, 0.002, 1), mats.nickelBrushed, -0.22, 0.022, 0);
-  addPart(g, createBeveledBoxGeometry(0.075, 0.014, 0.1, 0.004, 0.002, 1), mats.siliconDie, -0.095, 0.021, 0);
-  addPart(g, createBeveledBoxGeometry(0.165, 0.016, 0.155, 0.005, 0.002, 1), mats.siliconDie, 0.055, 0.022, 0);
-  addPart(g, createBeveledBoxGeometry(0.165, 0.016, 0.155, 0.005, 0.002, 1), mats.siliconDie, 0.255, 0.022, 0);
-  // Copper-graphene thermal label across top (leaves edges of controller & NAND subtly visible)
-  addPart(g, new THREE.BoxGeometry(0.62, 0.004, 0.185), mats.nvmeLabel, 0.035, 0.032, 0, false);
+  addPart(pcbGrp, createBeveledBoxGeometry(0.115, 0.016, 0.115, 0.005, 0.002, 1), mats.nickelBrushed, -0.22, 0.022, 0);
+  addPart(pcbGrp, createBeveledBoxGeometry(0.075, 0.014, 0.1, 0.004, 0.002, 1), mats.siliconDie, -0.095, 0.021, 0);
+  addPart(pcbGrp, createBeveledBoxGeometry(0.165, 0.016, 0.155, 0.005, 0.002, 1), mats.siliconDie, 0.055, 0.022, 0);
+  addPart(pcbGrp, createBeveledBoxGeometry(0.165, 0.016, 0.155, 0.005, 0.002, 1), mats.siliconDie, 0.255, 0.022, 0);
   // Micro-SMD resistor row near M-key connector
   for (let i = 0; i < 6; i++) {
-    addPart(g, new THREE.BoxGeometry(0.014, 0.008, 0.01), mats.copperSintered, -0.34, 0.019, -0.075 + i * 0.03, false);
+    addPart(pcbGrp, new THREE.BoxGeometry(0.014, 0.008, 0.01), mats.copperSintered, -0.34, 0.019, -0.075 + i * 0.03, false);
   }
   // M-Key gold edge fingers
-  addPart(g, new THREE.BoxGeometry(0.052, 0.012, 0.14), mats.goldFingers, -0.416, 0.008, -0.022, false);
-  addPart(g, new THREE.BoxGeometry(0.052, 0.012, 0.032), mats.goldFingers, -0.416, 0.008, 0.084, false);
+  addPart(pcbGrp, new THREE.BoxGeometry(0.052, 0.012, 0.14), mats.goldFingers, -0.416, 0.008, -0.022, false);
+  addPart(pcbGrp, new THREE.BoxGeometry(0.052, 0.012, 0.032), mats.goldFingers, -0.416, 0.008, 0.084, false);
   // Rear standoff mounting screw + gold semicircular grounding collar
   const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.018, 16), mats.goldSolid);
   pad.position.set(0.388, 0.009, 0);
-  g.add(pad);
+  pcbGrp.add(pad);
   const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.026, 14), mats.nickelBrushed);
   screw.position.set(0.388, 0.02, 0);
-  g.add(screw);
+  pcbGrp.add(screw);
+
+  // Liftable Copper-Graphene Thermal Label Shield (lifts up during Layer Teardown to expose Controller + NAND!)
+  const shieldGrp = new THREE.Group();
+  shieldGrp.name = 'td_nvme_shield';
+  g.add(shieldGrp);
+  addPart(shieldGrp, new THREE.BoxGeometry(0.62, 0.005, 0.185), mats.nvmeLabel, 0.035, 0.033, 0, false);
 
   tagNodeHierarchy(g, 'nvme_ssd', 'M.2 NVMe SSD', 'قرص M.2 NVMe');
   return g;
@@ -443,35 +558,109 @@ export function buildRealisticSataSsd(mats: CadMaterialPalette): THREE.Group {
 
 export function buildRealisticHdd(mats: CadMaterialPalette): THREE.Group {
   const g = new THREE.Group();
-  addPart(g, createBeveledBoxGeometry(1.02, 0.21, 1.46, 0.03, 0.01, 2), mats.chassisPowder, 0, 0.105, 0);
-  addPart(g, createBeveledBoxGeometry(0.95, 0.028, 1.38, 0.025, 0.006, 2), mats.aluminumCnc, 0, 0.218, 0);
-  // Spindle motor bearing hub + actuator pivot screw + breather port
+
+  // 1. Cast-Aluminum Base Chassis with Recessed Platter Cavity Rim
+  const baseGrp = new THREE.Group();
+  baseGrp.name = 'td_hdd_base';
+  g.add(baseGrp);
+  // Solid lower floor
+  addPart(baseGrp, createBeveledBoxGeometry(1.02, 0.068, 1.46, 0.03, 0.008, 2), mats.chassisPowder, 0, 0.042, 0);
+  // Hollow upper cast-aluminum sidewall frame (exposes internal platter bay when top cover lifts!)
+  const wallFrame = createHollowFrameGeometry(1.02, 1.46, 0.88, 1.32, 0.14, 0.03, 0.025, 0.005);
+  wallFrame.rotateX(Math.PI / 2);
+  addPart(baseGrp, wallFrame, mats.chassisPowder, 0, 0.145, 0);
+  // SATA Data & Power port block
+  addPart(baseGrp, createBeveledBoxGeometry(0.42, 0.044, 0.06, 0.006, 0.002, 1), mats.mattePolymer, -0.08, 0.048, 0.74);
+  addPart(baseGrp, new THREE.BoxGeometry(0.36, 0.018, 0.04), mats.goldFingers, -0.08, 0.048, 0.76, false);
+
+  // 2. Internal Mirror Magnetic Platters & Spindle Motor Hub (Educational Cutaway Layer)
+  const platterGrp = new THREE.Group();
+  platterGrp.name = 'td_hdd_platters';
+  g.add(platterGrp);
+  // Dual stacked mirror-polished magnetic platters
+  const platter1 = new THREE.Mesh(new THREE.CylinderGeometry(0.415, 0.415, 0.014, 40), mats.nickelBrushed);
+  platter1.position.set(0, 0.115, -0.18);
+  platterGrp.add(platter1);
+  const platter2 = new THREE.Mesh(new THREE.CylinderGeometry(0.415, 0.415, 0.014, 40), mats.nickelBrushed);
+  platter2.position.set(0, 0.155, -0.18);
+  platterGrp.add(platter2);
+  // Subtle concentric recording-zone guide ring on top platter
+  const trackRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.004, 8, 36), mats.aluminumCnc);
+  trackRing.rotation.x = Math.PI / 2;
+  trackRing.position.set(0, 0.163, -0.18);
+  platterGrp.add(trackRing);
+  // Precision central stainless spindle hub + clamp ring + 6 miniature spindle screws
+  const spindleHub = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.142, 0.095, 28), mats.aluminumCnc);
+  spindleHub.position.set(0, 0.132, -0.18);
+  platterGrp.add(spindleHub);
+  const spindleCap = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.105, 16), mats.gunmetalAnodized);
+  spindleCap.position.set(0, 0.135, -0.18);
+  platterGrp.add(spindleCap);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const spSc = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.016, 10), mats.nickelBrushed);
+    spSc.position.set(Math.cos(a) * 0.092, 0.182, -0.18 + Math.sin(a) * 0.092);
+    platterGrp.add(spSc);
+  }
+
+  // 3. Internal Voice-Coil Actuator Arm, Magnet Yoke & Read/Write Head Assembly
+  const actuatorGrp = new THREE.Group();
+  actuatorGrp.name = 'td_hdd_actuator';
+  g.add(actuatorGrp);
+  // Actuator bearing pivot cylinder
+  const pivotShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.11, 20), mats.nickelBrushed);
+  pivotShaft.position.set(-0.27, 0.13, 0.36);
+  actuatorGrp.add(pivotShaft);
+  // Voice-coil neodymium magnet yoke + copper winding at rear tail of actuator
+  addPart(actuatorGrp, createBeveledBoxGeometry(0.24, 0.055, 0.19, 0.018, 0.004, 1), mats.nickelBrushed, -0.24, 0.125, 0.52);
+  addPart(actuatorGrp, createBeveledBoxGeometry(0.14, 0.024, 0.11, 0.01, 0.002, 1), mats.copperSintered, -0.25, 0.155, 0.49, false);
+  // Triangular aluminum E-block actuator arm reaching cleanly onto platter recording track
+  const armPivot = new THREE.Group();
+  armPivot.position.set(-0.27, 0.168, 0.36);
+  armPivot.rotation.y = 0.56;
+  const armBody = addPart(armPivot, createBeveledBoxGeometry(0.085, 0.018, 0.36, 0.008, 0.002, 1), mats.aluminumCnc, 0, 0, -0.18);
+  armBody.castShadow = false;
+  // Tapered stainless flexure suspension + microscopic read/write head slider tip
+  addPart(armPivot, new THREE.BoxGeometry(0.028, 0.006, 0.15), mats.copperSintered, 0, 0.002, -0.42, false);
+  addPart(armPivot, new THREE.BoxGeometry(0.022, 0.009, 0.028), mats.siliconDie, 0, -0.002, -0.495, false);
+  actuatorGrp.add(armPivot);
+  // Head parking load/unload ramp near platter outer edge
+  addPart(actuatorGrp, createBeveledBoxGeometry(0.09, 0.05, 0.13, 0.008, 0.002, 1), mats.mattePolymer, 0.33, 0.13, 0.18, false);
+  // Internal orange flexible circuit ribbon from actuator to PCB pass-through
+  addPart(actuatorGrp, new THREE.BoxGeometry(0.032, 0.048, 0.24), mats.cableDataAccent, -0.37, 0.12, 0.32, false);
+
+  // 4. Removable Factory-Sealed Top Cover + 6 Torx Screws (Lifts upward during Layer Teardown!)
+  const coverGrp = new THREE.Group();
+  coverGrp.name = 'td_hdd_cover';
+  g.add(coverGrp);
+  addPart(coverGrp, createBeveledBoxGeometry(0.95, 0.028, 1.38, 0.025, 0.006, 2), mats.aluminumCnc, 0, 0.218, 0);
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.018, 28), mats.nickelBrushed);
-  hub.position.set(0, 0.234, -0.14);
-  g.add(hub);
+  hub.position.set(0, 0.234, -0.18);
+  coverGrp.add(hub);
   const centerScrew = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.026, 16), mats.gunmetalAnodized);
-  centerScrew.position.set(0, 0.238, -0.14);
-  g.add(centerScrew);
+  centerScrew.position.set(0, 0.238, -0.18);
+  coverGrp.add(centerScrew);
   const pivot = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.022, 16), mats.nickelBrushed);
-  pivot.position.set(-0.28, 0.234, 0.36);
-  g.add(pivot);
-  // 6 Torx lid perimeter screws
+  pivot.position.set(-0.27, 0.234, 0.36);
+  coverGrp.add(pivot);
   const scGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.018, 10);
   for (const sx of [-0.42, 0.42]) {
     for (const sz of [-0.6, 0, 0.6]) {
       const sc = new THREE.Mesh(scGeo, mats.nickelBrushed);
       sc.position.set(sx, 0.233, sz);
-      g.add(sc);
+      coverGrp.add(sc);
     }
   }
-  // Underside green controller PCB + controller IC
-  addPart(g, createBeveledBoxGeometry(0.84, 0.022, 0.68, 0.015, 0.003, 1), mats.pcbGreen, 0, 0.004, 0.28, false);
-  addPart(g, new THREE.BoxGeometry(0.18, 0.016, 0.18), mats.siliconDie, 0.04, -0.008, 0.26, false);
-  // SATA Data & Power port block
-  addPart(g, createBeveledBoxGeometry(0.42, 0.044, 0.06, 0.006, 0.002, 1), mats.mattePolymer, -0.08, 0.048, 0.74);
-  addPart(g, new THREE.BoxGeometry(0.36, 0.018, 0.04), mats.goldFingers, -0.08, 0.048, 0.76, false);
 
-  tagNodeHierarchy(g, 'hdd', '3.5" Mechanical HDD', 'قرص ميكانيكي (HDD)');
+  // 5. Underside Green Controller PCB + Motor Driver IC (Drops downward during Layer Teardown!)
+  const pcbGrp = new THREE.Group();
+  pcbGrp.name = 'td_hdd_pcb';
+  g.add(pcbGrp);
+  addPart(pcbGrp, createBeveledBoxGeometry(0.84, 0.022, 0.68, 0.015, 0.003, 1), mats.pcbGreen, 0, 0.004, 0.28, false);
+  addPart(pcbGrp, new THREE.BoxGeometry(0.18, 0.016, 0.18), mats.siliconDie, 0.04, -0.008, 0.26, false);
+  addPart(pcbGrp, new THREE.BoxGeometry(0.11, 0.014, 0.14), mats.siliconDie, -0.22, -0.007, 0.34, false);
+
+  tagNodeHierarchy(g, 'hdd', '3.5" Mechanical HDD (Cutaway)', 'قرص ميكانيكي (HDD)');
   return g;
 }
 
@@ -508,31 +697,30 @@ export function buildRealisticCaseFan(mats: CadMaterialPalette, size = 0.96): TH
 }
 
 // ---------------------------------------------------------------------------
-// 5. REALISTIC TRIPLE-FAN DEDICATED GPU (X-Clamp Die Cutout + Faceted Shroud + Detailed Rear I/O Bracket)
+// 5. REALISTIC TRIPLE-FAN DEDICATED GPU (4-Layer Teardown: Backplate / PCB+Die+VRAM+VRM / Heatsink / Shroud+Fans)
 // ---------------------------------------------------------------------------
 export function buildRealisticGpu(mats: CadMaterialPalette): THREE.Group {
   const g = new THREE.Group();
 
-  // Left CNC brushed aluminum backplate with cutout framing central GPU die rear X-clamp!
-  addPart(g, createBeveledBoxGeometry(1.68, 0.024, 1.06, 0.02, 0.005, 2), mats.gpuBackplate, -0.43, 0.395, 0);
+  // LAYER 1: CNC Brushed Backplate + Rear X-Clamp Cutout + Flow-Through Frame
+  const backplateGrp = new THREE.Group();
+  backplateGrp.name = 'td_gpu_backplate';
+  g.add(backplateGrp);
 
-  // Exposed Rear GPU Die Cutout Bay: Stainless X-Clamp Retention Bracket + 4 Spring Screws + Dense MLCC Caps!
-  addPart(g, createBeveledBoxGeometry(0.46, 0.028, 0.46, 0.014, 0.003, 1), mats.pcbMain, -0.56, 0.398, -0.02, false);
-  // Cross-shaped stainless steel X-clamp
-  const arm1 = addPart(g, createBeveledBoxGeometry(0.42, 0.016, 0.055, 0.006, 0.002, 1), mats.nickelBrushed, -0.56, 0.415, -0.02, false);
+  addPart(backplateGrp, createBeveledBoxGeometry(1.68, 0.024, 1.06, 0.02, 0.005, 2), mats.gpuBackplate, -0.43, 0.395, 0);
+  addPart(backplateGrp, createBeveledBoxGeometry(0.46, 0.028, 0.46, 0.014, 0.003, 1), mats.pcbMain, -0.56, 0.398, -0.02, false);
+  const arm1 = addPart(backplateGrp, createBeveledBoxGeometry(0.42, 0.016, 0.055, 0.006, 0.002, 1), mats.nickelBrushed, -0.56, 0.415, -0.02, false);
   arm1.rotation.y = Math.PI / 4;
-  const arm2 = addPart(g, createBeveledBoxGeometry(0.42, 0.016, 0.055, 0.006, 0.002, 1), mats.nickelBrushed, -0.56, 0.415, -0.02, false);
+  const arm2 = addPart(backplateGrp, createBeveledBoxGeometry(0.42, 0.016, 0.055, 0.006, 0.002, 1), mats.nickelBrushed, -0.56, 0.415, -0.02, false);
   arm2.rotation.y = -Math.PI / 4;
-  // 4 Spring-loaded Torx screws at corners of the X-clamp
   const spScrew = new THREE.CylinderGeometry(0.028, 0.028, 0.026, 12);
   for (const dx of [-0.145, 0.145]) {
     for (const dz of [-0.145, 0.145]) {
       const s = new THREE.Mesh(spScrew, mats.nickelBrushed);
       s.position.set(-0.56 + dx, 0.418, -0.02 + dz);
-      g.add(s);
+      backplateGrp.add(s);
     }
   }
-  // 16 Central SMD MLCC decoupling capacitors visible inside the rear die cavity
   const mlccGeo = new THREE.BoxGeometry(0.018, 0.01, 0.012);
   const mlccInst = new THREE.InstancedMesh(mlccGeo, mats.goldSolid, 16);
   const dm = new THREE.Object3D();
@@ -546,22 +734,70 @@ export function buildRealisticGpu(mats: CadMaterialPalette): THREE.Group {
   }
   mlccInst.instanceMatrix.needsUpdate = true;
   mlccInst.computeBoundingSphere();
-  g.add(mlccInst);
+  backplateGrp.add(mlccInst);
 
-  // Right Flow-Through Window Frame revealing the vertical aluminum heatsink fins & heatpipes!
   const flowFrame = createHollowFrameGeometry(0.84, 1.06, 0.62, 0.78, 0.024, 0.02, 0.015, 0.004);
   flowFrame.rotateX(Math.PI / 2);
-  addPart(g, flowFrame, mats.gunmetalAnodized, 0.82, 0.395, 0);
+  addPart(backplateGrp, flowFrame, mats.gunmetalAnodized, 0.82, 0.395, 0);
 
-  // Internal matte PCB layer (modern compact PCB shorter than triple-fan cooler!)
-  addPart(g, createBeveledBoxGeometry(1.78, 0.022, 0.92, 0.01, 0.002, 1), mats.pcbMain, -0.34, 0.36, -0.02, false);
+  // LAYER 2: GPU PCB + Mirror Silicon Die + 12× GDDR6X VRAM Chips + 14× VRM Power Phases + I/O Bracket!
+  const pcbGrp = new THREE.Group();
+  pcbGrp.name = 'td_gpu_pcb';
+  g.add(pcbGrp);
 
-  // Dense 36-fin vertical aluminum heatsink stack visible along front/top/flow-through!
+  addPart(pcbGrp, createBeveledBoxGeometry(1.78, 0.022, 0.92, 0.01, 0.002, 1), mats.pcbMain, -0.34, 0.36, -0.02, false);
+
+  // Central GPU Package Substrate + Protective Shim + Mirror Silicon Die (underside facing heatsink coldplate!)
+  addPart(pcbGrp, createBeveledBoxGeometry(0.42, 0.014, 0.42, 0.012, 0.002, 1), mats.pcbGreen, -0.56, 0.345, -0.02, false);
+  addPart(pcbGrp, createBeveledBoxGeometry(0.24, 0.022, 0.28, 0.006, 0.002, 1), mats.siliconDie, -0.56, 0.335, -0.02, false);
+  // 12× GDDR6X VRAM chips arranged around the GPU package (left, top, right, bottom banks)
+  const vramGeo = createBeveledBoxGeometry(0.095, 0.016, 0.115, 0.004, 0.001, 1);
+  const vramCoords: Array<[number, number]> = [
+    [-0.72, -0.31], [-0.56, -0.31], [-0.4, -0.31], // top bank
+    [-0.72, 0.27], [-0.56, 0.27], [-0.4, 0.27],   // bottom bank
+    [-0.86, -0.18], [-0.86, -0.02], [-0.86, 0.14], // left bank
+    [-0.26, -0.18], [-0.26, -0.02], [-0.26, 0.14], // right bank
+  ];
+  for (const [vx, vz] of vramCoords) {
+    addPart(pcbGrp, vramGeo, mats.siliconDie, vx, 0.34, vz, false);
+  }
+  // 14× VRM Ferrite Power Chokes + Solid Polymer Caps on left & right power delivery rails
+  const chokeGeo = createBeveledBoxGeometry(0.068, 0.026, 0.068, 0.006, 0.002, 1);
+  for (let i = 0; i < 7; i++) {
+    const cz = -0.32 + i * 0.105;
+    addPart(pcbGrp, chokeGeo, mats.gunmetalAnodized, -1.04, 0.336, cz, false);
+    addPart(pcbGrp, chokeGeo, mats.gunmetalAnodized, -0.04, 0.336, cz, false);
+  }
+
+  // Gold PCIe x16 edge connector fingers + keying notch + rear retention hook tab
+  addPart(pcbGrp, new THREE.BoxGeometry(0.88, 0.018, 0.08), mats.goldFingers, -0.48, 0.36, -0.52, false);
+  addPart(pcbGrp, new THREE.BoxGeometry(0.14, 0.018, 0.08), mats.goldFingers, -1.04, 0.36, -0.52, false);
+  addPart(pcbGrp, createBeveledBoxGeometry(0.11, 0.02, 0.08, 0.006, 0.002, 1), mats.pcbMain, 0.03, 0.36, -0.52, false);
+
+  // 12V-2x6 (16-pin) recessed power header on front edge with visible internal gold pins
+  addPart(pcbGrp, createBeveledBoxGeometry(0.26, 0.1, 0.115, 0.01, 0.004, 1), mats.mattePolymer, 0.32, 0.33, 0.515);
+  addPart(pcbGrp, new THREE.BoxGeometry(0.2, 0.052, 0.04), mats.goldSolid, 0.32, 0.33, 0.562, false);
+
+  // Stamped brushed stainless steel 2.5-slot rear I/O bracket with exhaust louvers, 3× DP + 1× HDMI, and top L-tab
+  addPart(pcbGrp, createBeveledBoxGeometry(0.035, 0.5, 1.14, 0.012, 0.004, 1), mats.nickelBrushed, -1.26, 0.21, 0);
+  addPart(pcbGrp, createBeveledBoxGeometry(0.14, 0.032, 0.96, 0.01, 0.003, 1), mats.nickelBrushed, -1.32, 0.45, 0);
+  addPart(pcbGrp, new THREE.BoxGeometry(0.04, 0.14, 0.86), mats.chassisMesh, -1.265, 0.11, 0, false);
+  for (let i = 0; i < 4; i++) {
+    const pz = -0.34 + i * 0.225;
+    addPart(pcbGrp, new THREE.BoxGeometry(0.044, 0.052, 0.155), mats.mattePolymer, -1.27, 0.295, pz, false);
+    addPart(pcbGrp, new THREE.BoxGeometry(0.024, 0.016, 0.118), mats.goldSolid, -1.284, 0.295, pz, false);
+  }
+
+  // LAYER 3: Vapor Chamber Coldplate + 36-Fin Aluminum Heatsink + 4 Sintered Copper Heatpipes
+  const heatsinkGrp = new THREE.Group();
+  heatsinkGrp.name = 'td_gpu_heatsink';
+  g.add(heatsinkGrp);
+
+  addPart(heatsinkGrp, createBeveledBoxGeometry(0.56, 0.034, 0.56, 0.02, 0.004, 1), mats.copperSintered, -0.56, 0.308, -0.02, false);
   const finStack = createFinArrayInstanced(36, 0.018, 0.268, 0.94, 'x', 2.28, mats.heatsinkFin);
   finStack.position.set(0.02, 0.215, 0);
-  g.add(finStack);
+  heatsinkGrp.add(finStack);
 
-  // 4 Sintered Copper heatpipes traversing full heatsink length
   for (const [yOff, zOff] of [
     [0.145, 0.455],
     [0.245, 0.465],
@@ -571,56 +807,33 @@ export function buildRealisticGpu(mats: CadMaterialPalette): THREE.Group {
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 2.24, 14), mats.copperSintered);
     pipe.rotation.z = Math.PI / 2;
     pipe.position.set(0.02, yOff, zOff);
-    g.add(pipe);
+    heatsinkGrp.add(pipe);
   }
 
-  // Sculpted Multi-Faceted Shroud Perimeter + Inter-Fan Bridges + Brushed Aluminum Side Trim
-  addPart(g, createBeveledBoxGeometry(2.5, 0.1, 0.15, 0.02, 0.008, 2), mats.gunmetalAnodized, 0, 0.095, 0.49);
-  addPart(g, createBeveledBoxGeometry(2.5, 0.1, 0.15, 0.02, 0.008, 2), mats.gunmetalAnodized, 0, 0.095, -0.49);
-  // Sculpted fan divider bridges on underside shroud
+  // LAYER 4: Sculpted Shroud + Triple 9-Blade Axial Fans
+  const shroudGrp = new THREE.Group();
+  shroudGrp.name = 'td_gpu_shroud';
+  g.add(shroudGrp);
+
+  addPart(shroudGrp, createBeveledBoxGeometry(2.5, 0.1, 0.15, 0.02, 0.008, 2), mats.gunmetalAnodized, 0, 0.095, 0.49);
+  addPart(shroudGrp, createBeveledBoxGeometry(2.5, 0.1, 0.15, 0.02, 0.008, 2), mats.gunmetalAnodized, 0, 0.095, -0.49);
   for (const bx of [-0.38, 0.38]) {
-    addPart(g, createBeveledBoxGeometry(0.11, 0.055, 0.88, 0.012, 0.005, 1), mats.gunmetalAnodized, bx, 0.052, 0);
+    addPart(shroudGrp, createBeveledBoxGeometry(0.11, 0.055, 0.88, 0.012, 0.005, 1), mats.gunmetalAnodized, bx, 0.052, 0);
   }
-  // Front chamfered accent bar (leaves upper fin stack visibly exposed!)
-  addPart(g, createBeveledBoxGeometry(2.46, 0.125, 0.065, 0.02, 0.008, 2), mats.chassisPowder, 0, 0.1, 0.54);
-  addPart(g, createBeveledBoxGeometry(1.48, 0.036, 0.028, 0.008, 0.004, 1), mats.aluminumCnc, -0.3, 0.115, 0.57, false);
-  // Subtle illuminated sky-cyan status accent bar on front face
-  addPart(g, new THREE.BoxGeometry(0.55, 0.014, 0.015), mats.cablePowerAccent, -0.52, 0.145, 0.572, false);
-  // Sculpted end cap nose cover with angled vents
-  addPart(g, createBeveledBoxGeometry(0.075, 0.34, 1.06, 0.02, 0.008, 2), mats.gunmetalAnodized, 1.24, 0.22, 0);
+  addPart(shroudGrp, createBeveledBoxGeometry(2.46, 0.125, 0.065, 0.02, 0.008, 2), mats.chassisPowder, 0, 0.1, 0.54);
+  addPart(shroudGrp, createBeveledBoxGeometry(1.48, 0.036, 0.028, 0.008, 0.004, 1), mats.aluminumCnc, -0.3, 0.115, 0.57, false);
+  addPart(shroudGrp, new THREE.BoxGeometry(0.55, 0.014, 0.015), mats.cablePowerAccent, -0.52, 0.145, 0.572, false);
+  addPart(shroudGrp, createBeveledBoxGeometry(0.075, 0.34, 1.06, 0.02, 0.008, 2), mats.gunmetalAnodized, 1.24, 0.22, 0);
 
-  // 3 Real 9-blade curved axial fans mounted underneath with chamfered intake rings + spun-metal emblem hubs!
   for (const xOff of [-0.76, 0, 0.76]) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.355, 0.034, 12, 28), mats.aluminumCnc);
     ring.rotation.x = Math.PI / 2;
     ring.position.set(xOff, 0.044, 0);
-    g.add(ring);
+    shroudGrp.add(ring);
     const rotor = buildAxialFanRotor(0.34, 0.075, 9, mats.fanBlade, mats.chassisPowder, mats.gpuFanHub);
     rotor.rotation.x = Math.PI / 2;
     rotor.position.set(xOff, 0.056, 0);
-    g.add(rotor);
-  }
-
-  // Gold PCIe x16 edge connector fingers + keying notch + rear retention hook tab
-  addPart(g, new THREE.BoxGeometry(0.88, 0.018, 0.08), mats.goldFingers, -0.48, 0.36, -0.52, false);
-  addPart(g, new THREE.BoxGeometry(0.14, 0.018, 0.08), mats.goldFingers, -1.04, 0.36, -0.52, false);
-  addPart(g, createBeveledBoxGeometry(0.11, 0.02, 0.08, 0.006, 0.002, 1), mats.pcbMain, 0.03, 0.36, -0.52, false);
-
-  // 12V-2x6 (16-pin) recessed power header on front edge with visible internal gold pins
-  addPart(g, createBeveledBoxGeometry(0.26, 0.1, 0.115, 0.01, 0.004, 1), mats.mattePolymer, 0.32, 0.33, 0.515);
-  addPart(g, new THREE.BoxGeometry(0.2, 0.052, 0.04), mats.goldSolid, 0.32, 0.33, 0.562, false);
-
-  // Stamped brushed stainless steel 2.5-slot rear I/O bracket with exhaust louvers, 3× DP + 1× HDMI, and top mounting L-tab!
-  addPart(g, createBeveledBoxGeometry(0.035, 0.5, 1.14, 0.012, 0.004, 1), mats.nickelBrushed, -1.26, 0.21, 0);
-  // Bent top PCIe mounting L-tab with screw notches
-  addPart(g, createBeveledBoxGeometry(0.14, 0.032, 0.96, 0.01, 0.003, 1), mats.nickelBrushed, -1.32, 0.45, 0);
-  // Stamped honeycomb exhaust vents on lower half of rear bracket
-  addPart(g, new THREE.BoxGeometry(0.04, 0.14, 0.86), mats.chassisMesh, -1.265, 0.11, 0, false);
-  // 4 Recessed Video Output Ports (3× DisplayPort + 1× HDMI)
-  for (let i = 0; i < 4; i++) {
-    const pz = -0.34 + i * 0.225;
-    addPart(g, new THREE.BoxGeometry(0.044, 0.052, 0.155), mats.mattePolymer, -1.27, 0.295, pz, false);
-    addPart(g, new THREE.BoxGeometry(0.024, 0.016, 0.118), mats.goldSolid, -1.284, 0.295, pz, false);
+    shroudGrp.add(rotor);
   }
 
   tagNodeHierarchy(g, 'gpu', 'Dedicated GPU (Triple-Fan)', 'بطاقة الرسوميات (GPU)');

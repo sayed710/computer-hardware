@@ -18,9 +18,17 @@ export interface ScenePartHandle {
   cableEndpoints?: [string, string];
 }
 
+export interface TeardownLayerHandle {
+  name: string;
+  node: THREE.Object3D;
+  basePosition: THREE.Vector3;
+  explodeOffset: THREE.Vector3;
+}
+
 export interface BuiltHardwareScene {
   root: THREE.Group;
   parts: ScenePartHandle[];
+  teardownLayers?: TeardownLayerHandle[];
   lidPivot?: THREE.Group;
   dataFlowGroup?: THREE.Group;
   chassisMeshes: THREE.Mesh[];
@@ -767,17 +775,21 @@ export async function buildMotherboardExplorerSceneAsync(
 // ---------------------------------------------------------------------------
 const ISOLATED_MESH_MAP: Record<string, { assetId: string; scale: number; rotY?: number; rotX?: number }> = {
   cpu: { assetId: 'cpu_desktop', scale: 3.6, rotY: 0 },
+  cpu_pga: { assetId: 'cpu_desktop_pga', scale: 3.6, rotY: 0 },
+  cpu_bga: { assetId: 'cpu_mobile_bga', scale: 3.6, rotY: 0 },
   laptop_cpu: { assetId: 'cpu_mobile_bga', scale: 3.6, rotY: 0 },
-  ram: { assetId: 'ram_ddr4', scale: 1.9, rotY: Math.PI / 2 },
+  ram: { assetId: 'ram_ddr5', scale: 1.9, rotY: Math.PI / 2 },
+  ram_ddr4: { assetId: 'ram_ddr4', scale: 1.9, rotY: Math.PI / 2 },
   ram_ddr5: { assetId: 'ram_ddr5', scale: 1.9, rotY: Math.PI / 2 },
+  ram_ddr5_bare: { assetId: 'ram_ddr5_bare', scale: 1.9, rotY: Math.PI / 2 },
   sodimm: { assetId: 'ram_sodimm', scale: 2.9, rotY: 0 },
-  gpu: { assetId: 'gpu_triple_fan', scale: 1.24, rotY: 0 },
+  gpu: { assetId: 'gpu_triple_fan', scale: 1.18, rotY: 0 },
   cpu_cooler: { assetId: 'cooler_dual_tower', scale: 1.85, rotY: -0.35 },
   aio_cooler: { assetId: 'cooler_aio_240', scale: 1.15, rotY: 0 },
   psu: { assetId: 'psu_modular', scale: 1.32, rotY: 0 },
   nvme_ssd: { assetId: 'nvme_m2_2280', scale: 2.75, rotY: 0 },
   sata_ssd: { assetId: 'sata_ssd_25', scale: 2.05, rotY: 0 },
-  hdd: { assetId: 'hdd_35', scale: 1.55, rotY: 0 },
+  hdd: { assetId: 'hdd_35', scale: 1.48, rotY: 0 },
   case_fans: { assetId: 'case_fan_120', scale: 2.05, rotY: 0 },
   wifi_card: { assetId: 'wifi_m2_2230', scale: 4.3, rotY: 0 },
   laptop_battery: { assetId: 'laptop_battery', scale: 1.02, rotY: 0 },
@@ -785,6 +797,28 @@ const ISOLATED_MESH_MAP: Record<string, { assetId: string; scale: number; rotY?:
   motherboard_itx: { assetId: 'motherboard_itx', scale: 1.12, rotY: 0 },
   pc_case: { assetId: 'desktop_mid_tower', scale: 0.56, rotY: 0 },
   laptop_display: { assetId: 'laptop_business', scale: 0.74, rotY: 0 },
+};
+
+const TEARDOWN_OFFSETS: Record<string, THREE.Vector3> = {
+  // GPU 4-layer vertical teardown (framed cleanly at 100%)
+  td_gpu_backplate: new THREE.Vector3(0, 0.36, 0),
+  td_gpu_pcb: new THREE.Vector3(0, 0.11, 0),
+  td_gpu_heatsink: new THREE.Vector3(0, -0.14, 0),
+  td_gpu_shroud: new THREE.Vector3(0, -0.4, 0),
+  // CPU Educational IHS delid cutaway
+  td_cpu_ihs: new THREE.Vector3(0, 0.16, 0),
+  td_cpu_die: new THREE.Vector3(0, 0.04, 0),
+  // RAM Heatspreader lateral separation
+  td_ram_spreader_l: new THREE.Vector3(-0.2, 0, 0),
+  td_ram_spreader_r: new THREE.Vector3(0.2, 0, 0),
+  td_ram_spine: new THREE.Vector3(0, 0.15, 0),
+  // NVMe Thermal label shield lift
+  td_nvme_shield: new THREE.Vector3(0, 0.14, 0),
+  // HDD Internal Platter / Actuator Educational Cutaway (cover clearly visible above platters)
+  td_hdd_cover: new THREE.Vector3(0, 0.42, 0),
+  td_hdd_platters: new THREE.Vector3(0, 0.1, 0),
+  td_hdd_actuator: new THREE.Vector3(-0.1, 0.16, 0.06),
+  td_hdd_pcb: new THREE.Vector3(0, -0.18, 0),
 };
 
 export async function buildIsolatedComponentSceneAsync(
@@ -804,9 +838,22 @@ export async function buildIsolatedComponentSceneAsync(
   box.getCenter(center);
   model.position.x -= center.x;
   model.position.z -= center.z;
-  model.position.y -= box.min.y - 0.1;
+  model.position.y -= box.min.y - 0.42;
 
   root.add(model);
+
+  const teardownLayers: TeardownLayerHandle[] = [];
+  model.traverse((obj) => {
+    if (obj.name && TEARDOWN_OFFSETS[obj.name]) {
+      teardownLayers.push({
+        name: obj.name,
+        node: obj,
+        basePosition: obj.position.clone(),
+        explodeOffset: TEARDOWN_OFFSETS[obj.name].clone(),
+      });
+    }
+  });
+
   const parts: ScenePartHandle[] = [
     {
       componentId: meshKey,
@@ -818,5 +865,12 @@ export async function buildIsolatedComponentSceneAsync(
     },
   ];
 
-  return { root, parts, chassisMeshes: [], cableMeshes: [], loadedAssetIds: [cfg.assetId] };
+  return {
+    root,
+    parts,
+    teardownLayers,
+    chassisMeshes: [],
+    cableMeshes: [],
+    loadedAssetIds: [cfg.assetId],
+  };
 }

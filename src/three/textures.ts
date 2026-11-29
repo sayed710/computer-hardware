@@ -97,9 +97,12 @@ export function createProceduralTextures(
   maxAnisotropy: number,
   quality: GraphicsQuality = 'high'
 ): ProceduralTextures {
-  const aniso = quality === 'low' ? 1 : Math.min(maxAnisotropy || 1, quality === 'high' ? 8 : 4);
-  const pcbSize = quality === 'low' ? 512 : 1024;
-  const metalSize = quality === 'low' ? 256 : 512;
+  const aniso =
+    quality === 'low'
+      ? 1
+      : Math.min(maxAnisotropy || 1, quality === 'ultra' ? 16 : quality === 'high' ? 8 : 4);
+  const pcbSize = quality === 'ultra' ? 2048 : quality === 'low' ? 512 : 1024;
+  const metalSize = quality === 'ultra' ? 512 : quality === 'low' ? 256 : 512;
 
   let seed = 4219;
   const rand = () => {

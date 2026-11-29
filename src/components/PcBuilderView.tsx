@@ -1,15 +1,39 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Cpu, Play, Redo2, RotateCcw, ShieldAlert, Undo2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Cpu,
+  Crosshair,
+  Play,
+  Redo2,
+  RotateCcw,
+  RotateCw,
+  ShieldAlert,
+  Undo2,
+} from 'lucide-react';
 import { PC_BUILD_STEPS } from '../data/simulations';
-import { evaluateSimulatedPost, validatePcBuildStep } from '../engine/assemblyEngine';
+import {
+  evaluateSimulatedPost,
+  PC_STEP_TARGET_RULES,
+  validatePcBuildStep,
+  validatePcTargetPlacement,
+} from '../engine/assemblyEngine';
 import { bi, UI_STRINGS } from '../i18n/translations';
 import { useLabStore } from '../store/useLabStore';
 import { HardwareViewport3D } from '../three/HardwareViewport3D';
 import { PostDiagnosticState } from '../types/hardware';
 
+const PHYSICAL_TARGET_ZONES: Array<{ id: string; ar: string; en: string }> = [
+  { id: 'pc_case', ar: 'هيكل الصندوق (Chassis)', en: 'PC Chassis / Bays' },
+  { id: 'motherboard', ar: 'اللوحة الأم (Socket / DIMM / M.2 / PCIe)', en: 'Motherboard Slots' },
+  { id: 'cpu', ar: 'سطح المعالج (CPU IHS)', en: 'CPU IHS / Mount' },
+  { id: 'psu', ar: 'مزود الطاقة (PSU)', en: 'PSU Modular Headers' },
+];
+
 export const PcBuilderView: React.FC = () => {
   const language = useLabStore((s) => s.language);
   const theme = useLabStore((s) => s.theme);
+  const graphicsQuality = useLabStore((s) => s.graphicsQuality);
   const savedSteps = useLabStore((s) => s.progress.completedBuilderSteps);
   const setBuilderProgress = useLabStore((s) => s.setBuilderProgress);
 
@@ -22,10 +46,18 @@ export const PcBuilderView: React.FC = () => {
   const [biosTab, setBiosTab] = useState<'main' | 'boot' | 'monitor'>('main');
   const [draggedStepId, setDraggedStepId] = useState<string | null>(null);
 
+  // Selected part for physical slot targeting & orientation keying alignment
+  const [activePartStepId, setActivePartStepId] = useState<string | null>(null);
+  const [orientationDeg, setOrientationDeg] = useState<number>(0);
+
   const nextGuidedStep = useMemo(
     () => PC_BUILD_STEPS.find((s) => !completedSteps.includes(s.id)),
     [completedSteps]
   );
+
+  const selectedStepId = activePartStepId ?? nextGuidedStep?.id ?? null;
+  const selectedStep = PC_BUILD_STEPS.find((s) => s.id === selectedStepId) ?? null;
+  const selectedRule = selectedStepId ? PC_STEP_TARGET_RULES[selectedStepId] : null;
 
   // Map completed build steps to visible 3D component mesh IDs
   const visible3DIds = useMemo(() => {
@@ -43,18 +75,51 @@ export const PcBuilderView: React.FC = () => {
     return ids;
   }, [completedSteps]);
 
-  const attemptStep = (stepId: string) => {
+  const commitInstall = (stepId: string, okText: string) => {
+    const next = [...completedSteps, stepId];
+    setCompletedSteps(next);
+    setRedoStack([]);
+    setPostState(null);
+    setActivePartStepId(null);
+    setOrientationDeg(0);
+    setFeedback({ type: 'ok', text: okText });
+    setBuilderProgress(next, next.length === PC_BUILD_STEPS.length);
+  };
+
+  const attemptStepDirect = (stepId: string) => {
+    const rule = PC_STEP_TARGET_RULES[stepId];
+    if (mode === 'independent' && rule?.requiresKeyAlignment && orientationDeg !== 0) {
+      setActivePartStepId(stepId);
+      setFeedback({ type: 'err', text: bi(language, rule.keyingHint) });
+      return;
+    }
     const result = validatePcBuildStep(stepId, completedSteps);
     if (!result.valid) {
       setFeedback({ type: 'err', text: bi(language, result.reason) });
       return;
     }
-    const next = [...completedSteps, stepId];
-    setCompletedSteps(next);
-    setRedoStack([]);
-    setPostState(null);
-    setFeedback({ type: 'ok', text: bi(language, result.reason) });
-    setBuilderProgress(next, next.length === PC_BUILD_STEPS.length);
+    commitInstall(stepId, bi(language, result.reason));
+  };
+
+  const attemptTargetPlacement = (targetZone: string) => {
+    if (!selectedStepId) return;
+    const result = validatePcTargetPlacement(selectedStepId, completedSteps, targetZone, orientationDeg);
+    if (!result.valid) {
+      setFeedback({ type: 'err', text: bi(language, result.reason) });
+      return;
+    }
+    commitInstall(selectedStepId, bi(language, result.reason));
+  };
+
+  const handleSelectPart = (stepId: string) => {
+    setActivePartStepId(stepId);
+    const rule = PC_STEP_TARGET_RULES[stepId];
+    // Start keyed parts rotated 90° in independent mode so student practices real Pin-1/key notch alignment
+    if (mode === 'independent' && rule?.requiresKeyAlignment) {
+      setOrientationDeg(90);
+    } else {
+      setOrientationDeg(0);
+    }
   };
 
   const handleUndo = () => {
@@ -79,6 +144,8 @@ export const PcBuilderView: React.FC = () => {
   const handleReset = () => {
     setCompletedSteps([]);
     setRedoStack([]);
+    setActivePartStepId(null);
+    setOrientationDeg(0);
     setFeedback(null);
     setPostState(null);
     setBuilderProgress([], false);
@@ -104,8 +171,8 @@ export const PcBuilderView: React.FC = () => {
             <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
               {completedSteps.length} / {PC_BUILD_STEPS.length} ({progressPct}%) ·{' '}
               {language === 'ar'
-                ? 'اسحب المكون أو انقر لتركيبه بالترتيب الهندسي الصحيح'
-                : 'Drag a part onto the 3D chassis or click to install in valid order'}
+                ? 'اختر القطعة واضبط زاوية المحاذاة ثم انقر على موضعها الصحيح في المشهد 3D'
+                : 'Select a component, align keying angle, and click its physical target slot in 3D'}
             </p>
           </div>
 
@@ -114,7 +181,10 @@ export const PcBuilderView: React.FC = () => {
             <div className="flex p-0.5 rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
               <button
                 type="button"
-                onClick={() => setMode('guided')}
+                onClick={() => {
+                  setMode('guided');
+                  setOrientationDeg(0);
+                }}
                 className={`px-2.5 py-1 rounded-md font-medium whitespace-nowrap ${
                   mode === 'guided' ? 'bg-sky-600 text-white' : 'text-slate-600 dark:text-slate-400'
                 }`}
@@ -180,13 +250,71 @@ export const PcBuilderView: React.FC = () => {
           </div>
         </div>
 
-        {/* 3D Build Target Drop Zone */}
+        {/* Physical Slot Placement & Orientation Keying Bar */}
+        {selectedStep && !completedSteps.includes(selectedStep.id) && (
+          <div className="px-4 py-2 bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 font-semibold text-sky-700 dark:text-sky-400">
+                <Crosshair className="w-3.5 h-3.5" />
+                {language === 'ar' ? 'القطعة المختارة:' : 'Active Part:'}
+              </span>
+              <span className="font-semibold text-slate-900 dark:text-slate-100">
+                {bi(language, selectedStep.title)}
+              </span>
+
+              {selectedRule?.requiresKeyAlignment && (
+                <button
+                  type="button"
+                  data-testid="rotate-part-btn"
+                  onClick={() => setOrientationDeg((deg) => (deg + 90) % 360)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border font-mono text-[11px] font-medium transition-colors ${
+                    orientationDeg === 0
+                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-amber-500/15 border-amber-500/40 text-amber-700 dark:text-amber-300'
+                  }`}
+                >
+                  <RotateCw className="w-3 h-3" />
+                  <span>
+                    {language === 'ar' ? `الزاوية: ${orientationDeg}°` : `Keying: ${orientationDeg}°`}
+                    {orientationDeg === 0
+                      ? language === 'ar'
+                        ? ' (متطابق)'
+                        : ' (Aligned)'
+                      : language === 'ar'
+                        ? ' (أدر للمحاذاة)'
+                        : ' (Rotate)'}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            {/* Accessible Physical Target-Slot Buttons (mirroring direct 3D viewport click) */}
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[11px] text-slate-500 me-1">
+                {language === 'ar' ? 'ركّب في:' : 'Mount on:'}
+              </span>
+              {PHYSICAL_TARGET_ZONES.map((z) => (
+                <button
+                  key={z.id}
+                  type="button"
+                  data-testid={`target-zone-${z.id}`}
+                  onClick={() => attemptTargetPlacement(z.id)}
+                  className="px-2 py-1 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-sky-500 text-[11px] font-medium text-slate-700 dark:text-slate-200"
+                >
+                  {language === 'ar' ? z.ar : z.en}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 3D Build Target Drop & Click Zone */}
         <div
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
             const stepId = e.dataTransfer.getData('text/plain') || draggedStepId;
-            if (stepId) attemptStep(stepId);
+            if (stepId) attemptStepDirect(stepId);
             setDraggedStepId(null);
           }}
           className="relative flex-1 min-h-[260px]"
@@ -195,11 +323,13 @@ export const PcBuilderView: React.FC = () => {
             mode="desktop"
             language={language}
             theme={theme}
+            quality={graphicsQuality}
             desktopCoolerType={coolerChoice}
             sidePanelRemoved={completedSteps.includes('step-case-prep')}
             showLabels={false}
             showCables={completedSteps.includes('step-cables')}
             visibleOnlyComponentIds={visible3DIds}
+            onSelectComponent={(cid) => attemptTargetPlacement(cid)}
             testId="pc-builder-viewport"
           />
 
@@ -207,6 +337,7 @@ export const PcBuilderView: React.FC = () => {
           {feedback && (
             <div
               role="status"
+              data-testid="pc-builder-feedback"
               className={`absolute top-3 start-3 end-3 max-w-xl px-3.5 py-2.5 rounded-lg border text-xs font-medium flex items-start gap-2 ${
                 feedback.type === 'ok'
                   ? 'bg-emerald-950/95 border-emerald-700 text-emerald-100'
@@ -235,7 +366,6 @@ export const PcBuilderView: React.FC = () => {
                   ({language === 'ar' ? 'قراءات محاكاة تعليمية — Simulated' : 'Simulated Diagnostics'})
                 </span>
               </div>
-              {/* POST Debug LEDs */}
               <div className="flex items-center gap-3 font-mono text-[11px]">
                 {(['cpu', 'dram', 'vga', 'boot'] as const).map((led) => {
                   const st = postState.ledStatus[led];
@@ -330,7 +460,7 @@ export const PcBuilderView: React.FC = () => {
         <div className="flex-1 overflow-y-auto p-3 space-y-2">
           {PC_BUILD_STEPS.map((step) => {
             const done = completedSteps.includes(step.id);
-            const isNext = mode === 'guided' && nextGuidedStep?.id === step.id;
+            const isSelected = selectedStepId === step.id && !done;
             return (
               <div
                 key={step.id}
@@ -342,13 +472,18 @@ export const PcBuilderView: React.FC = () => {
                 className={`p-3 rounded-lg border transition-colors ${
                   done
                     ? 'bg-emerald-500/5 border-emerald-500/30'
-                    : isNext
+                    : isSelected
                       ? 'bg-sky-500/10 border-sky-500'
                       : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800'
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-0.5 min-w-0">
+                  <button
+                    type="button"
+                    disabled={done}
+                    onClick={() => handleSelectPart(step.id)}
+                    className="space-y-0.5 min-w-0 text-start flex-1 disabled:cursor-default"
+                  >
                     <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                       {bi(language, step.title)}
                     </div>
@@ -357,7 +492,7 @@ export const PcBuilderView: React.FC = () => {
                         {bi(language, step.instruction)}
                       </p>
                     )}
-                  </div>
+                  </button>
                   {done ? (
                     <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 shrink-0">
                       <CheckCircle2 className="w-3.5 h-3.5" />
@@ -366,7 +501,7 @@ export const PcBuilderView: React.FC = () => {
                   ) : (
                     <button
                       type="button"
-                      onClick={() => attemptStep(step.id)}
+                      onClick={() => attemptStepDirect(step.id)}
                       className="px-2.5 py-1 rounded-md text-xs font-medium bg-sky-600 hover:bg-sky-500 text-white shrink-0 whitespace-nowrap"
                     >
                       {language === 'ar' ? 'تركيب' : 'Install'}

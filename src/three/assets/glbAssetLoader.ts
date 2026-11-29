@@ -27,11 +27,23 @@ export interface ManifestAssetRecord {
   category: 'component' | 'board' | 'chassis';
   componentId: string;
   description: string;
+  author?: string;
+  sourceUrl?: string;
+  license: string;
+  redistributionPermissions?: string;
+  physicalReference?: string;
+  verifiedManufacturerModel?: string | null;
+  qualityClassification?: 'verified-reference-based' | 'high-fidelity-internal' | 'educational-approximation';
+  dimensionsMm?: { w: number; h: number; d: number };
+  coordinateSystem?: string;
   triangles: number;
   bytes: number;
   preserveEmbeddedMaterials: boolean;
   meshToComponentMap: Record<string, string>;
-  license: string;
+  teardownLayers?: string[];
+  installationAnchors?: string[];
+  animationPivots?: string[];
+  knownLimitations?: string;
   source: string;
 }
 
@@ -40,6 +52,12 @@ export interface HardwareAssetManifest {
   generator: string;
   generatedAt: string;
   notes: string;
+  environmentHdri?: {
+    path: string;
+    sourceUrl: string;
+    author: string;
+    license: string;
+  };
   summary: {
     assetCount: number;
     totalTriangles: number;
@@ -49,20 +67,43 @@ export interface HardwareAssetManifest {
   assets: ManifestAssetRecord[];
 }
 
+export interface AssetLoadTelemetry {
+  loadedGlbIds: string[];
+  fallbackAssetIds: string[];
+  qualityClassification: 'verified-reference-based' | 'high-fidelity-internal' | 'educational-approximation';
+  manifestVersion: string;
+}
+
 THREE.Cache.enabled = true;
 
 const gltfLoader = new GLTFLoader();
 let manifestPromise: Promise<HardwareAssetManifest | null> | null = null;
 const rawGlbCache = new Map<string, Promise<THREE.Group>>();
+const loadedGlbSet = new Set<string>();
+const fallbackAssetSet = new Set<string>();
+let latestManifestVersion = 'unknown';
+
+export function getAssetLoadTelemetry(): AssetLoadTelemetry {
+  return {
+    loadedGlbIds: Array.from(loadedGlbSet),
+    fallbackAssetIds: Array.from(fallbackAssetSet),
+    qualityClassification: fallbackAssetSet.size > 0 ? 'educational-approximation' : 'high-fidelity-internal',
+    manifestVersion: latestManifestVersion,
+  };
+}
 
 /**
  * Loads and caches /models/manifest.json documenting all GLB models, mesh-to-component
- * ID mappings, and open licenses.
+ * ID mappings, honest quality classification, and open licenses.
  */
 export function loadHardwareManifest(): Promise<HardwareAssetManifest | null> {
   if (!manifestPromise) {
     manifestPromise = fetch('/models/manifest.json')
       .then((res) => (res.ok ? (res.json() as Promise<HardwareAssetManifest>) : null))
+      .then((m) => {
+        if (m?.schemaVersion) latestManifestVersion = m.schemaVersion;
+        return m;
+      })
       .catch(() => null);
   }
   return manifestPromise;
@@ -70,8 +111,10 @@ export function loadHardwareManifest(): Promise<HardwareAssetManifest | null> {
 
 const DEFAULT_ASSET_PATHS: Record<string, string> = {
   cpu_desktop: '/models/components/cpu_desktop.glb',
+  cpu_desktop_pga: '/models/components/cpu_desktop_pga.glb',
   cpu_mobile_bga: '/models/components/cpu_mobile_bga.glb',
   ram_ddr5: '/models/components/ram_ddr5.glb',
+  ram_ddr5_bare: '/models/components/ram_ddr5_bare.glb',
   ram_ddr4: '/models/components/ram_ddr4.glb',
   ram_sodimm: '/models/components/ram_sodimm.glb',
   gpu_triple_fan: '/models/components/gpu_triple_fan.glb',
@@ -96,18 +139,24 @@ const DEFAULT_ASSET_PATHS: Record<string, string> = {
 };
 
 /**
- * Temporary fallback builder used ONLY if an external .glb file fails to fetch/parse.
+ * Explicit runtime fallback builder used ONLY if a .glb asset fails to fetch/parse.
+ * Any fallback usage is recorded in fallbackAssetSet so the UI truthfully warns the user.
  */
 function buildFallbackAsset(assetId: string, mats: HardwareMaterialLibrary): THREE.Group {
+  fallbackAssetSet.add(assetId);
   switch (assetId) {
     case 'cpu_desktop':
-      return buildRealisticCpu(mats, false);
+      return buildRealisticCpu(mats, 'lga');
+    case 'cpu_desktop_pga':
+      return buildRealisticCpu(mats, 'pga');
     case 'cpu_mobile_bga':
-      return buildRealisticCpu(mats, true);
+      return buildRealisticCpu(mats, 'bga');
     case 'ram_ddr5':
-      return buildRealisticRamStick(mats, true);
+      return buildRealisticRamStick(mats, true, false);
+    case 'ram_ddr5_bare':
+      return buildRealisticRamStick(mats, true, true);
     case 'ram_ddr4':
-      return buildRealisticRamStick(mats, false);
+      return buildRealisticRamStick(mats, false, false);
     case 'ram_sodimm':
       return buildRealisticSoDimm(mats);
     case 'gpu_triple_fan':
@@ -164,14 +213,10 @@ function buildFallbackAsset(assetId: string, mats: HardwareMaterialLibrary): THR
       return g;
     }
     default:
-      return buildRealisticCpu(mats, false);
+      return buildRealisticCpu(mats, 'lga');
   }
 }
 
-/**
- * Propagates stable educational `componentId` tags across the loaded GLB mesh
- * hierarchy using both embedded glTF node extras and manifest mesh-ID mappings.
- */
 function applyManifestComponentMappings(
   root: THREE.Object3D,
   record?: ManifestAssetRecord
@@ -213,19 +258,13 @@ export async function loadHardwareGlb(
   try {
     let cachedPromise = rawGlbCache.get(url);
     if (!cachedPromise) {
-      cachedPromise = gltfLoader.loadAsync(url).then((gltf) => {
-        const sceneRoot = gltf.scene;
-        // Unwrap single synthetic root wrapper if GLTFExporter nested it
-        return sceneRoot;
-      });
+      cachedPromise = gltfLoader.loadAsync(url).then((gltf) => gltf.scene);
       rawGlbCache.set(url, cachedPromise);
     }
 
     const template = await cachedPromise;
     const clone = template.clone(true);
 
-    // Clone geometry references cleanly? Note: template.clone(true) shares BufferGeometries
-    // (ideal for memory efficiency!), so mark geometries as shared so scene disposal won't kill cache!
     clone.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
         (child as THREE.Mesh).userData.sharedGlbGeometry = true;
@@ -234,10 +273,11 @@ export async function loadHardwareGlb(
 
     applyManifestComponentMappings(clone, record);
     hydrateGltfMaterials(clone, mats, Boolean(record?.preserveEmbeddedMaterials));
+    loadedGlbSet.add(assetId);
+    fallbackAssetSet.delete(assetId);
     return clone;
   } catch (err) {
-    // Graceful temporary fallback if offline or asset missing
-    console.warn(`[HardwareLab GLB] Falling back to procedural CAD for ${assetId}:`, err);
+    console.warn(`[HardwareLab GLB] Fallback active for ${assetId}:`, err);
     return buildFallbackAsset(assetId, mats);
   }
 }

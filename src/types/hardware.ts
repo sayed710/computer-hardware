@@ -1,7 +1,19 @@
 export type Language = 'ar' | 'en';
 export type ThemeMode = 'dark' | 'light';
 export type LearningDepth = 'beginner' | 'intermediate' | 'advanced';
-export type GraphicsQuality = 'high' | 'balanced' | 'low';
+export type GraphicsQuality = 'ultra' | 'high' | 'medium' | 'low';
+export type ViewingMode = 'realistic' | 'study' | 'exploded' | 'xray' | 'macro';
+export type CameraProjection = 'perspective' | 'orthographic';
+export type CpuPackageVariant = 'lga' | 'pga' | 'bga';
+export type RamModuleVariant = 'heatspreader' | 'bare-pcb';
+export type AssetQualityClassification =
+  | 'verified-reference-based'
+  | 'high-fidelity-internal'
+  | 'educational-approximation';
+export type ComponentSafetyClass =
+  | 'user-serviceable'
+  | 'technician-caution'
+  | 'factory-sealed-cutaway';
 
 export type AppModuleId =
   | 'desktop'
@@ -91,14 +103,29 @@ export interface GlossaryEntry {
   category: string;
 }
 
-export type CameraPreset = 'iso' | 'macro' | 'front' | 'back' | 'top' | 'bottom' | 'left' | 'right';
+export type CameraPreset =
+  | 'iso'
+  | 'macro'
+  | 'internal'
+  | 'connectors'
+  | 'pcb'
+  | 'front'
+  | 'back'
+  | 'top'
+  | 'bottom'
+  | 'left'
+  | 'right';
 export type LightingPreset = 'studio' | 'bright' | 'contrast';
 export type LaptopProfile = 'business' | 'gaming' | 'ultrabook';
 export type MotherboardFormFactor = 'ATX' | 'Micro-ATX' | 'Mini-ITX';
 export type DesktopCoolerType = 'air' | 'liquid';
 
 export interface SceneControlState {
+  viewingMode: ViewingMode;
+  cameraProjection: CameraProjection;
+  exposure: number; // 0.7..1.6
   explodeFactor: number; // 0..1
+  componentExplodeFactor: number; // 0..1 for isolated component layer teardown
   xrayMode: boolean;
   showLabels: boolean;
   showCables: boolean;

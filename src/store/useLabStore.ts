@@ -3,6 +3,7 @@ import { createDefaultProgress, updateSpacedRepetition, validateImportedProgress
 import {
   AppModuleId,
   CameraPreset,
+  CameraProjection,
   DesktopCoolerType,
   GraphicsQuality,
   Language,
@@ -14,6 +15,7 @@ import {
   QuizAttemptRecord,
   SceneControlState,
   ThemeMode,
+  ViewingMode,
 } from '../types/hardware';
 
 const STORAGE_KEY = 'hardwarelab3d_progress_v1';
@@ -49,6 +51,12 @@ function saveProgress(progress: LearningProgress) {
   }
 }
 
+function normalizeQuality(val: unknown): GraphicsQuality {
+  if (val === 'ultra' || val === 'high' || val === 'medium' || val === 'low') return val;
+  if (val === 'balanced') return 'medium';
+  return 'high';
+}
+
 function loadPrefs(): StoredPrefs {
   const defaults: StoredPrefs = {
     language: 'ar',
@@ -69,10 +77,7 @@ function loadPrefs(): StoredPrefs {
         parsed.learningDepth === 'intermediate' || parsed.learningDepth === 'advanced'
           ? parsed.learningDepth
           : 'beginner',
-      graphicsQuality:
-        parsed.graphicsQuality === 'balanced' || parsed.graphicsQuality === 'low'
-          ? parsed.graphicsQuality
-          : 'high',
+      graphicsQuality: normalizeQuality(parsed.graphicsQuality),
       reducedMotion: Boolean(parsed.reducedMotion),
     };
   } catch {
@@ -90,7 +95,11 @@ function savePrefs(prefs: StoredPrefs) {
 }
 
 const DEFAULT_SCENE: SceneControlState = {
+  viewingMode: 'study',
+  cameraProjection: 'perspective',
+  exposure: 1.12,
   explodeFactor: 0,
+  componentExplodeFactor: 0,
   xrayMode: false,
   showLabels: false,
   showCables: true,
@@ -144,6 +153,8 @@ interface LabStoreState {
 
   // Scene mutations
   updateScene: (patch: Partial<SceneControlState>) => void;
+  setViewingMode: (mode: ViewingMode) => void;
+  setCameraProjection: (proj: CameraProjection) => void;
   setCameraPreset: (preset: CameraPreset) => void;
   toggleHideComponent: (componentId: string) => void;
   showAllComponents: () => void;
@@ -266,6 +277,37 @@ export const useLabStore = create<LabStoreState>((set, get) => ({
   setInfoPanelOpen: (infoPanelOpen) => set({ infoPanelOpen }),
 
   updateScene: (patch) => set((state) => ({ scene: { ...state.scene, ...patch } })),
+  setViewingMode: (viewingMode) =>
+    set((state) => {
+      const next = { ...state.scene, viewingMode };
+      if (viewingMode === 'realistic') {
+        next.showLabels = false;
+        next.xrayMode = false;
+        next.explodeFactor = 0;
+        next.componentExplodeFactor = 0;
+      } else if (viewingMode === 'study') {
+        next.showLabels = true;
+        next.xrayMode = false;
+        next.explodeFactor = 0;
+      } else if (viewingMode === 'exploded') {
+        next.xrayMode = false;
+        if (state.scene.isolatedComponentId) {
+          next.componentExplodeFactor = 0.85;
+        } else {
+          next.explodeFactor = 0.72;
+        }
+      } else if (viewingMode === 'xray') {
+        next.xrayMode = true;
+        next.explodeFactor = 0;
+      } else if (viewingMode === 'macro') {
+        next.xrayMode = false;
+        next.cameraPreset = 'macro';
+        next.cameraTrigger = state.scene.cameraTrigger + 1;
+      }
+      return { scene: next };
+    }),
+  setCameraProjection: (cameraProjection) =>
+    set((state) => ({ scene: { ...state.scene, cameraProjection } })),
   setCameraPreset: (cameraPreset) =>
     set((state) => ({
       scene: { ...state.scene, cameraPreset, cameraTrigger: state.scene.cameraTrigger + 1 },

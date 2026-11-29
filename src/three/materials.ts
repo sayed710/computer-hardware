@@ -23,7 +23,7 @@ export function createMaterialLibrary(
   quality: GraphicsQuality = 'high'
 ): HardwareMaterialLibrary {
   const isLow = quality === 'low';
-  const usePhysical = !isLow && !isSoftwareGl;
+  const usePhysical = (quality === 'ultra' || quality === 'high') && !isSoftwareGl;
   const mats: THREE.Material[] = [];
   const track = <T extends THREE.Material>(m: T, slotName?: string): T => {
     if (slotName) m.name = slotName;

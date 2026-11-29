@@ -1,32 +1,43 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Box,
   Cable,
+  Camera,
   ChevronDown,
   ChevronUp,
   Crosshair,
   Eye,
   EyeOff,
   Gauge,
-  Image as ImageIcon,
   Info,
   Layers,
   Maximize2,
   RotateCcw,
+  Ruler,
   Search,
+  ShieldAlert,
+  SlidersHorizontal,
   Sun,
   Tag,
-  X,
 } from 'lucide-react';
 import { HARDWARE_COMPONENTS } from '../data/components';
+import { PHYSICAL_DIMENSION_SPECS } from '../data/referenceGallery';
 import { bi, UI_STRINGS } from '../i18n/translations';
 import { useLabStore } from '../store/useLabStore';
 import { HardwareViewport3D, ViewportMode } from '../three/HardwareViewport3D';
-import { CameraPreset, GraphicsQuality, LaptopProfile, LightingPreset, MotherboardFormFactor } from '../types/hardware';
+import {
+  CameraPreset,
+  CpuPackageVariant,
+  GraphicsQuality,
+  LaptopProfile,
+  LightingPreset,
+  MotherboardFormFactor,
+  RamModuleVariant,
+  ViewingMode,
+} from '../types/hardware';
 import { ComponentInfoPanel } from './ComponentInfoPanel';
-
-const DESKTOP_REF_IMAGE = '/src/assets/images/desktop_internals_ref_1795961637373.jpg';
-const LAPTOP_REF_IMAGE = '/src/assets/images/laptop_internals_ref_1795961637183.jpg';
+import { ReferenceGalleryModal } from './ReferenceGalleryModal';
 
 interface ExplorerViewProps {
   mode: 'desktop' | 'laptop' | 'motherboard';
@@ -35,6 +46,7 @@ interface ExplorerViewProps {
 const DESKTOP_IDS = ['pc_case', 'motherboard', 'cpu', 'cpu_cooler', 'ram', 'gpu', 'nvme_ssd', 'sata_ssd', 'hdd', 'psu', 'case_fans', 'atx_24pin', 'front_panel'];
 const LAPTOP_IDS = ['laptop_display', 'motherboard', 'cpu', 'sodimm', 'nvme_ssd', 'laptop_battery', 'laptop_cooling', 'wifi_card', 'front_panel'];
 const MOBO_IDS = ['motherboard', 'cpu', 'vrm', 'ram', 'gpu', 'nvme_ssd', 'chipset', 'cmos_battery', 'bios_chip', 'atx_24pin', 'sata_ssd', 'front_panel'];
+const TEARDOWN_CAPABLE_IDS = new Set(['gpu', 'cpu', 'ram', 'nvme_ssd', 'hdd']);
 
 export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
   const language = useLabStore((s) => s.language);
@@ -50,6 +62,8 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
   const scene = useLabStore((s) => s.scene);
   const updateScene = useLabStore((s) => s.updateScene);
   const setCameraPreset = useLabStore((s) => s.setCameraPreset);
+  const setViewingMode = useLabStore((s) => s.setViewingMode);
+  const setCameraProjection = useLabStore((s) => s.setCameraProjection);
   const toggleHideComponent = useLabStore((s) => s.toggleHideComponent);
   const showAllComponents = useLabStore((s) => s.showAllComponents);
   const setLaptopProfile = useLabStore((s) => s.setLaptopProfile);
@@ -61,8 +75,12 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
   const [dockExpanded, setDockExpanded] = useState(true);
   const [treeOpen, setTreeOpen] = useState(false);
   const [treeQuery, setTreeQuery] = useState('');
-  const [refPhotoOpen, setRefPhotoOpen] = useState(false);
+  const [refGalleryOpen, setRefGalleryOpen] = useState(false);
+  const [refGalleryDocked, setRefGalleryDocked] = useState(true);
   const [focusTrigger, setFocusTrigger] = useState(0);
+  const [cpuVariant, setCpuVariant] = useState<CpuPackageVariant>('lga');
+  const [ramVariant, setRamVariant] = useState<RamModuleVariant>('heatspreader');
+  const [viewportTel, setViewportTel] = useState({ hdriLoaded: false, fallbackCount: 0, loadedGlbCount: 0 });
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   const modeComponentIds = mode === 'desktop' ? DESKTOP_IDS : mode === 'laptop' ? LAPTOP_IDS : MOBO_IDS;
@@ -77,7 +95,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
     );
   }, [modeComponentIds, treeQuery]);
 
-  // Keyboard shortcuts for 3D accessibility (R reset, E explode, X x-ray, L labels, H dock)
+  // Keyboard shortcuts for 3D accessibility (R reset, E explode, X x-ray, L labels, H dock, O ortho)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
@@ -87,10 +105,11 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
       else if (k === 'x') updateScene({ xrayMode: !scene.xrayMode });
       else if (k === 'l') updateScene({ showLabels: !scene.showLabels });
       else if (k === 'h') setDockExpanded((v) => !v);
+      else if (k === 'o') setCameraProjection(scene.cameraProjection === 'perspective' ? 'orthographic' : 'perspective');
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [scene.explodeFactor, scene.xrayMode, scene.showLabels, setCameraPreset, updateScene]);
+  }, [scene.explodeFactor, scene.xrayMode, scene.showLabels, scene.cameraProjection, setCameraPreset, setCameraProjection, updateScene]);
 
   const handleFullscreen = () => {
     if (!stageRef.current) return;
@@ -103,14 +122,45 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
 
   const handleIsolateToggle = (componentId: string) => {
     if (scene.isolatedComponentId === componentId) {
-      updateScene({ isolatedComponentId: null });
+      updateScene({ isolatedComponentId: null, componentExplodeFactor: 0 });
     } else {
-      updateScene({ isolatedComponentId: componentId });
+      updateScene({ isolatedComponentId: componentId, componentExplodeFactor: 0 });
     }
   };
 
-  const cameraPresets: CameraPreset[] = ['iso', 'macro', 'front', 'back', 'top', 'bottom', 'left', 'right'];
+  const resolvedIsolatedMeshKey = useMemo(() => {
+    if (!scene.isolatedComponentId) return null;
+    if (scene.isolatedComponentId === 'cpu') {
+      if (cpuVariant === 'pga') return 'cpu_pga';
+      if (cpuVariant === 'bga') return 'cpu_bga';
+      return 'cpu';
+    }
+    if (scene.isolatedComponentId === 'ram') {
+      return ramVariant === 'bare-pcb' ? 'ram_ddr5_bare' : 'ram';
+    }
+    return scene.isolatedComponentId;
+  }, [scene.isolatedComponentId, cpuVariant, ramVariant]);
+
+  const activeSpecKey = scene.isolatedComponentId ?? selectedComponentId ?? mode;
+  const activeDimSpec = PHYSICAL_DIMENSION_SPECS[activeSpecKey] ?? PHYSICAL_DIMENSION_SPECS[mode];
+  const supportsTeardown = Boolean(scene.isolatedComponentId && TEARDOWN_CAPABLE_IDS.has(scene.isolatedComponentId));
+
+  const viewingModes: ViewingMode[] = ['realistic', 'study', 'exploded', 'xray', 'macro'];
+  const cameraPresets: CameraPreset[] = [
+    'iso',
+    'macro',
+    'internal',
+    'connectors',
+    'pcb',
+    'front',
+    'back',
+    'top',
+    'bottom',
+    'left',
+    'right',
+  ];
   const effectiveViewportMode: ViewportMode = scene.isolatedComponentId ? 'isolated' : mode;
+  const refSubject = scene.isolatedComponentId ?? mode;
 
   return (
     <div className="h-full w-full flex overflow-hidden relative">
@@ -122,7 +172,11 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
           theme={theme}
           quality={graphicsQuality}
           reducedMotion={reducedMotion}
+          viewingMode={scene.viewingMode}
+          cameraProjection={scene.cameraProjection}
+          exposure={scene.exposure}
           explodeFactor={scene.explodeFactor}
+          componentExplodeFactor={scene.componentExplodeFactor}
           xrayMode={scene.xrayMode}
           showLabels={scene.showLabels}
           showCables={scene.showCables}
@@ -134,7 +188,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
           showDataFlow={scene.showDataFlow}
           desktopCoolerType={scene.desktopCoolerType}
           lightingPreset={scene.lightingPreset}
-          isolatedMeshKey={scene.isolatedComponentId}
+          isolatedMeshKey={resolvedIsolatedMeshKey}
           selectedComponentId={selectedComponentId}
           hiddenComponentIds={scene.hiddenComponentIds}
           tracedComponentId={scene.tracedComponentId}
@@ -142,26 +196,65 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
           cameraTrigger={scene.cameraTrigger}
           focusComponentTrigger={focusTrigger}
           onSelectComponent={(cid) => selectComponent(cid, true)}
+          onTelemetryUpdate={setViewportTel}
           testId={`viewport-${mode}`}
         />
 
-        {/* Minimal Top-Start Context Strip (No backdrop-blur over WebGL) */}
-        <div className="absolute top-3 start-3 z-10 flex flex-wrap items-center gap-2 max-w-[calc(100%-24px)]">
-          <div className="px-3 py-1.5 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5 text-xs">
+        {/* Minimal Top-Start Context Stack (Zero row collision when side-by-side panels open) */}
+        <div className="absolute top-3 start-3 z-10 flex flex-col items-start gap-1.5 max-w-[calc(100%-24px)] pointer-events-none">
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+          <div className="px-3 py-1.5 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 flex items-center gap-2 text-xs">
             <span className="font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
               {bi(language, UI_STRINGS.modules[mode])}
             </span>
             <span className="text-slate-400 hidden sm:inline" aria-hidden="true">·</span>
-            <span className="text-slate-500 dark:text-slate-400 hidden sm:inline whitespace-nowrap">
-              {scene.isolatedComponentId
+            <span
+              data-testid="asset-quality-status"
+              className={`hidden sm:inline whitespace-nowrap font-mono text-[11px] ${
+                viewportTel.fallbackCount > 0
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+              title={
+                language === 'ar'
+                  ? 'نماذج CAD GLB داخلية عالية الدقة مع إضاءة استوديو HDRI حقيقية'
+                  : 'High-fidelity internally authored CAD GLB models with CC0 Studio HDRI'
+              }
+            >
+              {viewportTel.fallbackCount > 0
                 ? language === 'ar'
-                  ? 'وضع العزل 360° (GLB)'
-                  : '360° Isolated GLB Part'
-                : language === 'ar'
-                  ? 'نموذج GLB ثلاثي الأبعاد PBR'
-                  : 'PBR GLB 3D Hardware Model'}
+                  ? `وضع احتياطي (${viewportTel.fallbackCount})`
+                  : `Fallback (${viewportTel.fallbackCount})`
+                : viewportTel.hdriLoaded
+                  ? 'CAD GLB · CC0 HDRI'
+                  : 'CAD GLB · Studio IBL'}
             </span>
           </div>
+
+          {/* 5 Viewing Modes Segmented Control */}
+          {!scene.isolatedComponentId && (
+            <div
+              role="group"
+              aria-label={language === 'ar' ? 'أوضاع العرض' : 'Viewing Modes'}
+              className="flex items-center p-0.5 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 text-xs"
+            >
+              {viewingModes.map((vm) => (
+                <button
+                  key={vm}
+                  type="button"
+                  data-testid={`viewing-mode-${vm}`}
+                  onClick={() => setViewingMode(vm)}
+                  className={`px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
+                    scene.viewingMode === vm
+                      ? 'bg-sky-600 text-white'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {bi(language, UI_STRINGS.controls.viewingModes[vm])}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Mode-specific configuration selector */}
           {mode === 'desktop' && !scene.isolatedComponentId && (
@@ -204,14 +297,14 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                 >
                   {prof === 'business'
                     ? language === 'ar'
-                      ? 'أعمال (قابل للترقية)'
+                      ? 'أعمال'
                       : 'Business'
                     : prof === 'gaming'
                       ? language === 'ar'
-                        ? 'ألعاب (مروحتان)'
+                        ? 'ألعاب'
                         : 'Gaming'
                       : language === 'ar'
-                        ? 'نحيف (ذاكرة ملحومة)'
+                        ? 'نحيف'
                         : 'Thin & Light'}
                 </button>
               ))}
@@ -237,7 +330,52 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
             </div>
           )}
 
-          {/* Component Hierarchy & Info Panel Toggle Buttons */}
+          {/* Isolated CPU / RAM Architecture Variant Switchers */}
+          {scene.isolatedComponentId === 'cpu' && (
+            <div className="flex items-center p-0.5 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 text-xs">
+              {(['lga', 'pga', 'bga'] as CpuPackageVariant[]).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setCpuVariant(v)}
+                  className={`px-2.5 py-1 rounded-md font-mono uppercase font-medium transition-colors ${
+                    cpuVariant === v
+                      ? 'bg-sky-600 text-white'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {scene.isolatedComponentId === 'ram' && (
+            <div className="flex items-center p-0.5 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 text-xs">
+              {(['heatspreader', 'bare-pcb'] as RamModuleVariant[]).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setRamVariant(v)}
+                  className={`px-2.5 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
+                    ramVariant === v
+                      ? 'bg-sky-600 text-white'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {v === 'heatspreader'
+                    ? language === 'ar'
+                      ? 'بمشتت حراري'
+                      : 'Heatspreader'
+                    : language === 'ar'
+                      ? 'لوحة PCB مكشوفة'
+                      : 'Bare PCB'}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Component Hierarchy, Inspector & Verified Real Reference Gallery Buttons */}
           <button
             type="button"
             onClick={() => setTreeOpen((v) => !v)}
@@ -264,21 +402,19 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
             {language === 'ar' ? 'تفاصيل المكون' : 'Inspector'}
           </button>
 
-          {(mode === 'desktop' || mode === 'laptop') && !scene.isolatedComponentId && (
-            <button
-              type="button"
-              data-testid="toggle-reference-photo-btn"
-              onClick={() => setRefPhotoOpen((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap ${
-                refPhotoOpen
-                  ? 'bg-emerald-600 text-white border-emerald-500'
-                  : 'bg-white/95 dark:bg-slate-900/95 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-sky-500'
-              }`}
-            >
-              <ImageIcon className="w-3.5 h-3.5" />
-              {language === 'ar' ? 'صورة مرجعية حقيقية' : 'Real Reference Photo'}
-            </button>
-          )}
+          <button
+            type="button"
+            data-testid="toggle-reference-photo-btn"
+            onClick={() => setRefGalleryOpen((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap ${
+              refGalleryOpen
+                ? 'bg-emerald-600 text-white border-emerald-500'
+                : 'bg-white/95 dark:bg-slate-900/95 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-sky-500'
+            }`}
+          >
+            <Camera className="w-3.5 h-3.5" />
+            {language === 'ar' ? 'صور العتاد الحقيقية' : 'Real Reference Photos'}
+          </button>
 
           {selectedComponentId && !scene.isolatedComponentId && (
             <button
@@ -293,105 +429,81 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
             </button>
           )}
 
-          {scene.isolatedComponentId && (
-            <button
-              type="button"
-              onClick={() => updateScene({ isolatedComponentId: null })}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-600 text-white hover:bg-amber-500 transition-colors whitespace-nowrap"
-            >
-              <Box className="w-3.5 h-3.5" />
-              {bi(language, UI_STRINGS.controls.exitIsolate)}
-            </button>
+            {scene.isolatedComponentId && (
+              <button
+                type="button"
+                onClick={() => updateScene({ isolatedComponentId: null, componentExplodeFactor: 0 })}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-600 text-white hover:bg-amber-500 transition-colors whitespace-nowrap"
+              >
+                <Box className="w-3.5 h-3.5" />
+                {bi(language, UI_STRINGS.controls.exitIsolate)}
+              </button>
+            )}
+          </div>
+
+          {/* Physical Real-World Dimensions + Safety Classification Strip (Never overlaps wrapped controls) */}
+          {scene.viewingMode !== 'realistic' && activeDimSpec && (
+            <div className="flex flex-col items-start gap-1.5 max-w-md">
+              <div className="pointer-events-auto inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-700 dark:text-slate-300 w-fit">
+                <Ruler className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                <span className="font-mono font-medium">{activeDimSpec.dimensionsMm}</span>
+                <span className="text-slate-400" aria-hidden="true">·</span>
+                <span className="text-slate-500 dark:text-slate-400">{activeDimSpec.standardRef}</span>
+              </div>
+
+              {scene.isolatedComponentId && activeDimSpec.safetyClass === 'factory-sealed-cutaway' && (
+                <div
+                  data-testid="factory-sealed-banner"
+                  className="pointer-events-auto flex items-start gap-2 px-3 py-1.5 rounded-lg bg-amber-950/95 border border-amber-700 text-amber-100 text-[11px]"
+                >
+                  <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <span>{bi(language, activeDimSpec.safetyNote)}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Educational Legend for Motherboard Data-Flow Diagram vs Physical Topology */}
+          {mode === 'motherboard' && scene.showDataFlow && scene.viewingMode !== 'realistic' && (
+            <div className="pointer-events-auto p-3 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 text-xs max-w-xs space-y-1.5">
+              <div className="font-semibold text-slate-900 dark:text-slate-100">
+                {language === 'ar'
+                  ? 'مخطط تدفق البيانات التعليمي (منفصل عن المسارات الفيزيائية)'
+                  : 'Conceptual Data-Flow Overlay (Educational Diagram)'}
+              </div>
+              <div className="space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-1.5 rounded bg-sky-500 inline-block" />
+                  <span>{language === 'ar' ? 'أزرق: اتصال مباشر CPU ↔ RAM (Dual Channel)' : 'Blue: Direct CPU ↔ RAM (Dual Channel)'}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-1.5 rounded bg-emerald-500 inline-block" />
+                  <span>{language === 'ar' ? 'أخضر: خطوط PCIe مباشرة CPU ↔ GPU و M.2 الرئيسي' : 'Green: Direct CPU PCIe ↔ GPU & Primary M.2'}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-1.5 rounded bg-amber-500 inline-block" />
+                  <span>{language === 'ar' ? 'كهرماني: رابط الشريحة CPU ↔ Chipset ↔ SATA/USB' : 'Amber: Chipset Uplink ↔ SATA / USB / Peripherals'}</span>
+                </div>
+              </div>
+            </div>
           )}
         </div>
 
-        {/* Real Studio Reference Photo Comparison Card (No backdrop-blur over WebGL) */}
-        {refPhotoOpen && (mode === 'desktop' || mode === 'laptop') && !scene.isolatedComponentId && (
-          <div
-            data-testid="reference-photo-card"
-            className="absolute top-14 end-3 z-20 w-72 sm:w-80 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden"
-          >
-            <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-semibold">
-              <span>
-                {mode === 'desktop'
-                  ? language === 'ar'
-                    ? 'مرجع فوتوغرافي: داخل الحاسوب المكتبي'
-                    : 'Studio Reference: Desktop PC Internals'
-                  : language === 'ar'
-                    ? 'مرجع فوتوغرافي: داخل الحاسوب المحمول'
-                    : 'Studio Reference: Laptop Internals'}
-              </span>
-              <button
-                type="button"
-                onClick={() => setRefPhotoOpen(false)}
-                aria-label="Close reference photo"
-                className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <img
-              src={mode === 'desktop' ? DESKTOP_REF_IMAGE : LAPTOP_REF_IMAGE}
-              alt={mode === 'desktop' ? 'Real desktop PC internal hardware reference' : 'Real laptop internal hardware teardown reference'}
-              className="w-full h-48 object-cover bg-slate-950"
-            />
-            <div className="px-3 py-2 text-[11px] text-slate-600 dark:text-slate-400">
-              {mode === 'desktop'
-                ? language === 'ar'
-                  ? 'قارن تموضع المبرد الهوائي، بطاقة GPU ثلاثية المراوح، نافذة PSU وكابلات الطاقة المجدولة مع النموذج 3D.'
-                  : 'Compare the dual-tower cooler, triple-fan GPU heatsink, PSU shroud window, and combed cables with the 3D GLB model.'
-                : language === 'ar'
-                  ? 'اختر زاوية «سفلي» مع فك الغطاء السفلي لمقارنة أنابيب النحاس المسطحة، المروحتين، SO-DIMM والبطارية.'
-                  : 'Switch camera to "Bottom" with Bottom Cover removed to compare flattened copper heatpipes, radial blowers, SO-DIMM, and battery.'}
-            </div>
-          </div>
-        )}
-
-        {/* Educational Legend for Motherboard Data-Flow Diagram vs Physical Topology */}
-        {mode === 'motherboard' && scene.showDataFlow && (
-          <div className="absolute top-14 start-3 z-10 p-3 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 text-xs max-w-xs space-y-1.5">
-            <div className="font-semibold text-slate-900 dark:text-slate-100">
+        {/* Fallback Warning Banner if any GLB fell back to procedural */}
+        {viewportTel.fallbackCount > 0 && (
+          <div className="absolute top-3 end-3 z-20 px-3 py-1.5 rounded-lg bg-amber-950/95 border border-amber-700 text-amber-100 text-[11px] flex items-center gap-1.5">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span>
               {language === 'ar'
-                ? 'مخطط تدفق البيانات التعليمي (مبسط — منفصل عن المسارات الفيزيائية)'
-                : 'Conceptual Data-Flow Overlay (Educational Diagram)'}
-            </div>
-            <div className="space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-1.5 rounded bg-sky-500 inline-block" />
-                <span>{language === 'ar' ? 'أزرق: اتصال مباشر CPU ↔ RAM (Dual Channel)' : 'Blue: Direct CPU ↔ RAM (Dual Channel)'}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-1.5 rounded bg-emerald-500 inline-block" />
-                <span>{language === 'ar' ? 'أخضر: خطوط PCIe مباشرة CPU ↔ GPU و M.2 الرئيسي' : 'Green: Direct CPU PCIe ↔ GPU & Primary M.2'}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-1.5 rounded bg-amber-500 inline-block" />
-                <span>{language === 'ar' ? 'كهرماني: رابط الشريحة CPU ↔ Chipset ↔ SATA/USB' : 'Amber: Chipset Uplink ↔ SATA / USB / Peripherals'}</span>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Laptop Profile Educational Note */}
-        {mode === 'laptop' && !scene.isolatedComponentId && (
-          <div className="absolute top-14 start-3 z-10 px-3 py-1.5 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300 max-w-sm">
-            {scene.laptopProfile === 'business'
-              ? language === 'ar'
-                ? 'محمول أعمال: فتحتا SO-DIMM قابلتان للترقية + M.2 2280 + مروحة واحدة. المعالج ملحوم (BGA).'
-                : 'Business Laptop: 2× upgradeable SO-DIMM slots + M.2 2280 + single blower. CPU is BGA soldered.'
-              : scene.laptopProfile === 'gaming'
-                ? language === 'ar'
-                  ? 'محمول ألعاب: مروحتان + غرفة بخار/أنابيب متعددة + dGPU + بطارية كبيرة + SO-DIMM.'
-                  : 'Gaming Laptop: Dual blower fans + vapor chamber/heatpipes + dGPU + high-Wh battery + SO-DIMM.'
-                : language === 'ar'
-                  ? 'محمول نحيف وخفيف: ذاكرة LPDDR5X ملحومة غير قابلة للترقية + قرص M.2 2230 قصير + تبريد مضغوط.'
-                  : 'Thin-and-Light: Soldered non-upgradeable LPDDR5X + compact M.2 2230 SSD + slim cooling.'}
+                ? 'تم استخدام نموذج إجرائي احتياطي لبعض الأجزاء لتعذر تحميل ملف GLB.'
+                : 'Procedural fallback active for assets that failed to load via GLB.'}
+            </span>
           </div>
         )}
 
         {/* Collapsible Component Hierarchy Panel */}
         {treeOpen && (
-          <div className="absolute top-14 start-3 z-20 w-72 max-h-[60%] flex flex-col rounded-xl bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 shadow-lg overflow-hidden">
+          <div className="absolute top-24 start-3 z-20 w-72 max-h-[55%] flex flex-col rounded-xl bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 shadow-lg overflow-hidden">
             <div className="p-2.5 border-b border-slate-200 dark:border-slate-800 space-y-2">
               <div className="flex items-center justify-between text-xs font-semibold">
                 <span>{bi(language, UI_STRINGS.common.components)}</span>
@@ -453,6 +565,17 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
           </div>
         )}
 
+        {/* Expanded Overlay Reference Gallery (when undocked) */}
+        {refGalleryOpen && !refGalleryDocked && (
+          <ReferenceGalleryModal
+            subject={refSubject}
+            language={language}
+            docked={false}
+            onToggleDocked={() => setRefGalleryDocked(true)}
+            onClose={() => setRefGalleryOpen(false)}
+          />
+        )}
+
         {/* Unified Collapsible Bottom Control Dock (Zero Center Occlusion) */}
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center max-w-[96%]">
           <button
@@ -465,9 +588,9 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
           </button>
 
           {dockExpanded && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 shadow-lg flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs">
-              {/* Exploded View Slider */}
-              {!scene.isolatedComponentId && (
+            <div className="px-3.5 py-2.5 rounded-xl bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 shadow-lg flex flex-wrap items-center justify-center gap-x-3.5 gap-y-2 text-xs">
+              {/* Exploded View Slider (Assembly) OR Layer Teardown Slider (Isolated Part) */}
+              {!scene.isolatedComponentId ? (
                 <label className="flex items-center gap-2 whitespace-nowrap">
                   <span className="text-slate-600 dark:text-slate-400 font-medium">{bi(language, UI_STRINGS.controls.explode)}</span>
                   <input
@@ -481,7 +604,23 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                   />
                   <span className="font-mono text-[11px] w-8 tabular-nums">{Math.round(scene.explodeFactor * 100)}%</span>
                 </label>
-              )}
+              ) : supportsTeardown ? (
+                <label className="flex items-center gap-2 whitespace-nowrap">
+                  <span className="text-sky-600 dark:text-sky-400 font-semibold">{bi(language, UI_STRINGS.controls.teardown)}</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={Math.round(scene.componentExplodeFactor * 100)}
+                    onChange={(e) => updateScene({ componentExplodeFactor: Number(e.target.value) / 100 })}
+                    className="w-24 accent-sky-600"
+                    aria-label={bi(language, UI_STRINGS.controls.teardown)}
+                  />
+                  <span className="font-mono text-[11px] w-8 tabular-nums">
+                    {Math.round(scene.componentExplodeFactor * 100)}%
+                  </span>
+                </label>
+              ) : null}
 
               {/* Laptop Hinge Angle Slider */}
               {mode === 'laptop' && !scene.isolatedComponentId && (
@@ -506,7 +645,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                   <button
                     type="button"
                     onClick={() => updateScene({ xrayMode: !scene.xrayMode })}
-                    className={`px-2.5 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
+                    className={`px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
                       scene.xrayMode
                         ? 'bg-sky-600 text-white'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
@@ -521,7 +660,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                     <button
                       type="button"
                       onClick={() => updateScene({ sidePanelRemoved: !scene.sidePanelRemoved })}
-                      className={`px-2.5 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
+                      className={`px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
                         scene.sidePanelRemoved
                           ? 'bg-sky-600 text-white'
                           : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
@@ -537,7 +676,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                             scene.tracedComponentId ? null : selectedComponentId || 'psu',
                         })
                       }
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
                         scene.tracedComponentId
                           ? 'bg-sky-600 text-white'
                           : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
@@ -553,7 +692,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                   <button
                     type="button"
                     onClick={() => updateScene({ bottomCoverRemoved: !scene.bottomCoverRemoved })}
-                    className={`px-2.5 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
+                    className={`px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
                       scene.bottomCoverRemoved
                         ? 'bg-sky-600 text-white'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
@@ -567,7 +706,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                   <button
                     type="button"
                     onClick={() => updateScene({ showDataFlow: !scene.showDataFlow })}
-                    className={`px-2.5 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
+                    className={`px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
                       scene.showDataFlow
                         ? 'bg-sky-600 text-white'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
@@ -580,7 +719,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                 <button
                   type="button"
                   onClick={() => updateScene({ showLabels: !scene.showLabels })}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
                     scene.showLabels
                       ? 'bg-sky-600 text-white'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
@@ -592,13 +731,13 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
               </div>
 
               {/* Camera Presets */}
-              <div className="flex items-center gap-1 border-s border-slate-200 dark:border-slate-800 ps-3">
+              <div className="flex items-center gap-0.5 border-s border-slate-200 dark:border-slate-800 ps-2.5 flex-wrap">
                 {cameraPresets.map((preset) => (
                   <button
                     key={preset}
                     type="button"
                     onClick={() => setCameraPreset(preset)}
-                    className={`px-2 py-1 rounded text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    className={`px-1.5 py-1 rounded text-[11px] font-medium transition-colors whitespace-nowrap ${
                       scene.cameraPreset === preset
                         ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900'
                         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -609,20 +748,56 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                 ))}
               </div>
 
-              {/* Fidelity Mode, Lighting, Reset, Fullscreen */}
-              <div className="flex items-center gap-1 border-s border-slate-200 dark:border-slate-800 ps-3">
+              {/* Projection Toggle (Persp/Ortho), Exposure, 4-Tier Quality, Lighting, Reset, Fullscreen */}
+              <div className="flex items-center gap-1.5 border-s border-slate-200 dark:border-slate-800 ps-2.5 flex-wrap">
+                <button
+                  type="button"
+                  data-testid="toggle-projection-btn"
+                  onClick={() =>
+                    setCameraProjection(scene.cameraProjection === 'perspective' ? 'orthographic' : 'perspective')
+                  }
+                  className={`px-2 py-1 rounded text-[11px] font-mono font-medium transition-colors whitespace-nowrap ${
+                    scene.cameraProjection === 'orthographic'
+                      ? 'bg-sky-600 text-white'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  }`}
+                  title={
+                    language === 'ar'
+                      ? 'تبديل الكاميرا (منظوري ↔ هندسي متعامد) [O]'
+                      : 'Toggle Perspective / Orthographic Camera [O]'
+                  }
+                >
+                  {bi(language, UI_STRINGS.controls.projection[scene.cameraProjection])}
+                </button>
+
+                <label
+                  className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-400 whitespace-nowrap"
+                  title={bi(language, UI_STRINGS.controls.exposure)}
+                >
+                  <SlidersHorizontal className="w-3 h-3" />
+                  <input
+                    type="range"
+                    min={70}
+                    max={160}
+                    value={Math.round(scene.exposure * 100)}
+                    onChange={(e) => updateScene({ exposure: Number(e.target.value) / 100 })}
+                    className="w-14 accent-sky-600"
+                    aria-label={bi(language, UI_STRINGS.controls.exposure)}
+                  />
+                </label>
+
                 <button
                   type="button"
                   data-testid="cycle-fidelity-btn"
                   onClick={() => {
-                    const order: GraphicsQuality[] = ['high', 'balanced', 'low'];
+                    const order: GraphicsQuality[] = ['ultra', 'high', 'medium', 'low'];
                     const next = order[(order.indexOf(graphicsQuality) + 1) % order.length];
                     setGraphicsQuality(next);
                   }}
                   title={
                     language === 'ar'
-                      ? 'تبديل دقة العرض (عالية / متوازنة / وضع الأجهزة الضعيفة)'
-                      : 'Switch Graphics Fidelity (High / Balanced / Low-End Fallback)'
+                      ? 'تبديل دقة الرسوميات (فائقة / عالية / متوسطة / اقتصادية)'
+                      : 'Switch 4-Tier Graphics Quality (Ultra / High / Medium / Low)'
                   }
                   className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium transition-colors whitespace-nowrap ${
                     graphicsQuality === 'low'
@@ -631,20 +806,9 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                   }`}
                 >
                   <Gauge className="w-3.5 h-3.5" />
-                  <span>
-                    {graphicsQuality === 'high'
-                      ? language === 'ar'
-                        ? 'دقة عالية'
-                        : 'High PBR'
-                      : graphicsQuality === 'balanced'
-                        ? language === 'ar'
-                          ? 'متوازن'
-                          : 'Balanced'
-                        : language === 'ar'
-                          ? 'أداء خفيف'
-                          : 'Low-End'}
-                  </span>
+                  <span>{bi(language, UI_STRINGS.controls.quality[graphicsQuality])}</span>
                 </button>
+
                 <button
                   type="button"
                   onClick={() => {
@@ -681,6 +845,17 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
           )}
         </div>
       </div>
+
+      {/* Side-by-Side Docked Real Hardware Reference Gallery */}
+      {refGalleryOpen && refGalleryDocked && (
+        <ReferenceGalleryModal
+          subject={refSubject}
+          language={language}
+          docked
+          onToggleDocked={() => setRefGalleryDocked(false)}
+          onClose={() => setRefGalleryOpen(false)}
+        />
+      )}
 
       {/* Contextual Component Educational Drawer */}
       {infoPanelOpen && (

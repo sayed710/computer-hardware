@@ -9,6 +9,7 @@ import { HardwareViewport3D } from '../three/HardwareViewport3D';
 export const LaptopRepairView: React.FC = () => {
   const language = useLabStore((s) => s.language);
   const theme = useLabStore((s) => s.theme);
+  const graphicsQuality = useLabStore((s) => s.graphicsQuality);
   const markLaptopRepairCompleted = useLabStore((s) => s.markLaptopRepairCompleted);
 
   const [completed, setCompleted] = useState<string[]>([]);
@@ -34,6 +35,31 @@ export const LaptopRepairView: React.FC = () => {
     }
   };
 
+  const handleViewportComponentClick = (componentId: string) => {
+    // Map clicked 3D laptop part to its corresponding repair step
+    if (componentId === 'laptop_battery') {
+      if (!completed.includes('lap-disconnect-battery')) {
+        handlePerformStep('lap-disconnect-battery');
+      } else if (!completed.includes('lap-reconnect-battery')) {
+        handlePerformStep('lap-reconnect-battery');
+      }
+      return;
+    }
+    const map: Record<string, string> = {
+      sodimm: 'lap-upgrade-ram',
+      nvme_ssd: 'lap-upgrade-ssd',
+      wifi_card: 'lap-wifi',
+      laptop_cooling: 'lap-clean-cooling',
+      front_panel: 'lap-power-drain',
+      laptop_display: 'lap-power-off',
+      motherboard: 'lap-bottom-cover',
+    };
+    const targetStep = map[componentId];
+    if (targetStep) {
+      handlePerformStep(targetStep);
+    }
+  };
+
   return (
     <div className="h-full flex flex-col lg:flex-row overflow-hidden">
       {/* Left 3D Laptop Repair Stage */}
@@ -45,8 +71,8 @@ export const LaptopRepairView: React.FC = () => {
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {language === 'ar'
-                ? 'ورشة صيانة آمنة: الالتزام بترتيب فصل البطارية وإدارة المسامير ودليل الشركة المصنعة.'
-                : 'Guided virtual repair bench enforcing ESD safety, battery disconnect, and screw discipline.'}
+                ? 'ورشة صيانة آمنة: انقر مباشرة على المكونات في العرض 3D أو استخدم قائمة الخطوات مع احترام فصل البطارية.'
+                : 'Guided virtual repair bench: click 3D internal parts directly or use the checklist while enforcing battery disconnect safety.'}
             </p>
           </div>
           <button
@@ -77,6 +103,7 @@ export const LaptopRepairView: React.FC = () => {
             mode="laptop"
             language={language}
             theme={theme}
+            quality={graphicsQuality}
             laptopProfile="business"
             laptopLidAngle={bottomCoverRemoved ? 15 : 108}
             bottomCoverRemoved={bottomCoverRemoved}
@@ -84,6 +111,7 @@ export const LaptopRepairView: React.FC = () => {
             cameraPreset={bottomCoverRemoved ? 'bottom' : 'iso'}
             cameraTrigger={completed.length}
             showLabels={bottomCoverRemoved}
+            onSelectComponent={handleViewportComponentClick}
             testId="laptop-repair-viewport"
           />
 

@@ -1,0 +1,1169 @@
+# HardwareLab 3D — Professional Photorealistic Hardware Reconstruction
+
+## 1. Your role
+
+Act as a senior team consisting of:
+
+- Principal 3D Software Engineer.
+- Professional Hard-Surface 3D Artist.
+- Senior Blender Artist.
+- Computer Hardware Engineer.
+- Industrial Product Visualization Specialist.
+- PBR Material and Lighting Specialist.
+- Three.js Performance Engineer.
+- Senior QA Engineer.
+
+Treat this project as a professional hardware training simulator, not a casual educational game.
+
+## 2. Existing project and independent audit
+
+Repository:
+https://github.com/sayed710/computer-hardware
+
+Previously reviewed commit:
+`a4f936cce3a51f297a35f3bec7902bf6673ec4c7`
+
+Inspect the latest repository state before implementation.
+
+An independent review identified the following:
+
+- The application architecture and educational modules are already established.
+- The existing UI is generally acceptable.
+- There are 24 GLB hardware assets.
+- The existing GLB models are internally generated from procedural geometry.
+- The models rely heavily on runtime-generated materials and textures.
+- Previous improvements increased geometric complexity but did not achieve convincing real-world realism.
+- Simply exporting procedural geometry into GLB does not make it a realistic hardware model.
+- Increasing polygon counts alone does not solve the problem.
+- The current visual quality remains noticeably below professional product visualization standards.
+
+Relevant files include:
+
+- `scripts/generateGlbAssets.ts`
+- `src/three/builders/cadHardwareModels.ts`
+- `src/three/builders/cadPrimitives.ts`
+- `src/three/builders/hardwareScenes.ts`
+- `src/three/assets/glbAssetLoader.ts`
+- `src/three/HardwareViewport3D.tsx`
+- `src/three/materials.ts`
+- `src/three/textures.ts`
+- `public/models/manifest.json`
+
+## 3. Main objective
+
+Completely transform the visual quality of the existing hardware models.
+
+I want to feel as if I am sitting in front of a real laptop or desktop computer, physically inspecting actual hardware components.
+
+When I zoom into a motherboard, GPU, RAM module, CPU, SSD, connector, or cooling assembly, I want to see recognizable real-world details rather than approximate shapes.
+
+The visual target is a combination of:
+
+- Professional industrial product visualization.
+- High-end interactive product configurators.
+- Professional hardware repair training.
+- Manufacturer-quality product rendering.
+- Realistic PC building simulation.
+- Detailed technical teardown visualization.
+
+The final experience must NOT resemble:
+
+- Roblox.
+- Minecraft.
+- Low-poly educational games.
+- Toy computers.
+- Simplified geometric representations.
+- Cartoon hardware.
+- Procedurally generated placeholder assets.
+
+Realism and hardware accuracy are the highest priorities in this development phase.
+
+## 4. Fundamental change in asset production strategy
+
+Do not repeat the previous approach of adding more boxes, cylinders, bevels, and procedural details to the same generated models.
+
+Do not simply regenerate the existing GLB assets with a larger polygon count.
+
+Instead, establish a professional asset production pipeline based on:
+
+1. Real hardware reference photography.
+2. Official manufacturer specifications.
+3. Official service manuals and teardown documentation.
+4. High-quality externally authored 3D models.
+5. Professional hard-surface modeling.
+6. Blender-based asset preparation where the environment supports it.
+7. Accurate UV mapping.
+8. Realistic PBR textures.
+9. Physically accurate materials.
+10. Web-optimized GLB export.
+
+Search for suitable legally reusable hardware assets from sources such as:
+
+- Sketchfab.
+- BlenderKit.
+- CGTrader.
+- TurboSquid.
+- GrabCAD.
+- Manufacturer-provided CAD resources.
+- Other legitimate open-license 3D asset repositories.
+
+Verify the license of every individual asset before using it.
+
+Do not assume that a downloadable asset is automatically licensed for redistribution.
+
+Do not use paid assets, paid APIs, or paid services without explicit approval.
+
+Do not fabricate asset URLs, licenses, authors, downloads, or claims of successful asset acquisition.
+
+If the current environment cannot access asset repositories, download binary files, execute Blender, or author the required models, explicitly report that limitation.
+
+Do not silently return to procedural toy-like models and claim that the realism requirement has been completed.
+
+## 5. Real hardware reference configurations
+
+Build coherent reference devices based on real hardware layouts rather than imaginary combinations of components.
+
+### Desktop computer
+
+Create a premium, realistically assembled modern desktop computer using a consistent ATX reference configuration.
+
+The configuration should include:
+
+- Realistic mid-tower chassis.
+- Modern ATX motherboard.
+- Desktop CPU.
+- Dual-channel RAM.
+- Dedicated graphics card.
+- NVMe storage.
+- SATA storage where appropriate.
+- Modular PSU.
+- Air or liquid cooling.
+- Realistic case fans.
+- Accurate cable connections.
+
+### Gaming laptop
+
+Use a modern gaming laptop as a real-world reference.
+
+Prefer an HP OMEN 16-class gaming laptop if accurate references and legally usable assets are available.
+
+Do not claim exact manufacturer or model accuracy without validating the actual model and official service documentation.
+
+### Business laptop
+
+Use a realistic serviceable business laptop configuration.
+
+### Thin-and-light laptop
+
+Use a realistic ultrabook configuration with appropriate soldered components and compact cooling.
+
+These devices must have genuinely different chassis designs and internal layouts, not merely recolored versions of the same generic model.
+
+## 6. Physical accuracy and scale
+
+Use consistent real-world measurements across the complete scene.
+
+Requirements:
+
+- Establish a consistent unit system.
+- Prefer millimeters for hardware specifications and meters for glTF scene units.
+- Validate dimensions against manufacturer specifications.
+- Maintain accurate proportions between components.
+- Validate component placement.
+- Validate orientation.
+- Avoid physically impossible intersections.
+- Ensure connectors align with their intended sockets.
+- Ensure mounting screws align with mounting points.
+- Ensure component thickness and clearances are believable.
+- Ensure cooling systems make physical sense.
+- Ensure cable paths are physically plausible.
+
+Where standards apply, use documented reference dimensions for ATX, Micro-ATX, Mini-ITX, M.2, DIMM, SO-DIMM, case fans, storage drives, and power supplies.
+
+Do not independently resize every component merely to make the scene look visually balanced.
+
+A component must maintain consistent physical scale throughout the application.
+
+## 7. Desktop computer — complete external reconstruction
+
+Create a desktop chassis that looks like a genuine manufactured product.
+
+Include realistic:
+
+- Steel or aluminum construction.
+- Chassis frame.
+- Rounded and beveled edges.
+- Tempered-glass side panel.
+- Panel mounting mechanisms.
+- Front mesh or intake panel.
+- Front power button.
+- Front USB ports.
+- USB-C connector.
+- Headphone and microphone connections.
+- Top ventilation.
+- Bottom ventilation.
+- Dust filters.
+- Rubber feet.
+- Rear expansion slot covers.
+- Rear motherboard I/O openings.
+- PSU mounting opening.
+- Fan mounting holes.
+- Screws and fasteners.
+- Cable management openings.
+- Rubber cable-routing grommets.
+- Motherboard tray.
+- Drive mounting cages.
+- PSU shroud.
+- Internal mounting points.
+
+Allow users to inspect the desktop from all sides, including the rear and bottom.
+
+The closed desktop must look like a real computer case, not a transparent box containing floating objects.
+
+## 8. Desktop computer — detailed internal reconstruction
+
+Create an internally coherent and realistic assembled PC.
+
+Include:
+
+- Accurately mounted motherboard.
+- CPU socket and installed processor.
+- Realistic RAM orientation.
+- GPU seated inside its PCIe slot.
+- GPU rear mounting bracket.
+- GPU support bracket where appropriate.
+- Realistic PSU mounting.
+- CPU cooling assembly.
+- Thermal paste interface where visible during teardown.
+- M.2 mounting screw.
+- SATA drive mounts.
+- Case fans.
+- Radiator mounting.
+- Fan direction indicators.
+- Correctly routed power cables.
+- SATA data and power connections.
+- Front panel header cables.
+- Internal USB cables.
+- Fan cables.
+- Motherboard standoffs.
+- Realistic screw locations.
+
+Model the cable connectors themselves, not merely curved lines representing cables.
+
+Include detailed representations of:
+
+- 24-pin ATX.
+- 8-pin EPS.
+- PCIe power connectors.
+- 12V-2x6.
+- SATA power.
+- SATA data.
+- Fan headers.
+- Front panel connectors.
+
+Users must be able to follow each cable from its source to its destination.
+
+## 9. Laptop — professional external modeling
+
+Reconstruct the laptop exterior to professional product-rendering quality.
+
+Include:
+
+- Accurate chassis thickness.
+- Realistic display aspect ratio.
+- Thin and believable screen bezels.
+- Screen glass and display surface.
+- Webcam lens.
+- Microphone openings.
+- Individually modeled keyboard keys.
+- Realistic keycap profiles.
+- Keyboard legends.
+- Function keys.
+- Spacebar.
+- Arrow keys.
+- Power button.
+- Appropriate keyboard layout.
+- Realistic touchpad.
+- Palm rest.
+- Speaker grilles.
+- Hinges.
+- Rear exhaust vents.
+- Side intake vents where appropriate.
+- USB-A ports.
+- USB-C ports.
+- HDMI.
+- Ethernet where applicable.
+- Audio jack.
+- Charging connector.
+- Rubber feet.
+- Bottom cover.
+- Screw recesses.
+- Ventilation patterns.
+- Realistic chassis seams.
+
+The keyboard must not look like a flat rectangle or a collection of oversized blocks.
+
+The laptop must look believable when viewed from the front, rear, sides, top, and bottom.
+
+Implement realistic lid-opening animation around the actual hinge axis.
+
+Prevent the display from intersecting the keyboard or chassis during animation.
+
+## 10. Laptop — professional internal reconstruction
+
+The laptop interior must resemble a real manufacturer teardown.
+
+Include, where appropriate to each reference device:
+
+- Irregularly shaped laptop motherboard.
+- Realistic PCB topology.
+- CPU package.
+- GPU package.
+- VRAM chips.
+- Power delivery components.
+- Memory slots or soldered memory.
+- SO-DIMM retention clips.
+- NVMe SSD.
+- SSD mounting screw.
+- Wi-Fi card.
+- Antenna cables.
+- Battery pack.
+- Battery connector.
+- Battery protection circuitry where safely represented.
+- Cooling fans.
+- Curved fan blades.
+- Fan housings.
+- Copper heatpipes.
+- Vapor chamber where applicable.
+- Cooling fin stacks.
+- CPU and GPU cold plates.
+- Thermal pads.
+- Speaker modules.
+- Display cable.
+- Keyboard ribbon cable.
+- Touchpad ribbon cable.
+- I/O daughterboards.
+- Flexible flat cables.
+- Cable retention clips.
+- Screw mounting points.
+- Chassis reinforcement structures.
+
+Use a reference-driven layout.
+
+Do not place internal components randomly or symmetrically simply because it is easier to generate them.
+
+Show meaningful differences between:
+
+- Gaming laptop cooling.
+- Business laptop cooling.
+- Ultrabook cooling.
+- Replaceable RAM.
+- Soldered RAM.
+- Replaceable storage.
+- Integrated hardware.
+
+## 11. Motherboard — professional component-level detail
+
+The motherboard must remain convincing when viewed at macro distance.
+
+Include:
+
+- Accurate PCB shape and thickness.
+- Mounting holes.
+- Realistic solder mask.
+- Physically believable PCB traces.
+- Silkscreen markings.
+- SMD resistors.
+- SMD capacitors.
+- Integrated circuits.
+- MOSFETs.
+- Chokes.
+- VRM heatsinks.
+- Chipset and chipset heatsink.
+- CPU socket.
+- CPU socket retention mechanism.
+- Socket locking lever where appropriate.
+- DIMM slots.
+- RAM locking clips.
+- PCIe slots.
+- PCIe locking mechanisms.
+- Reinforced GPU slots where appropriate.
+- M.2 sockets.
+- M.2 mounting positions.
+- SATA ports.
+- BIOS flash chip.
+- CMOS battery and holder.
+- Rear I/O cluster.
+- USB headers.
+- CPU fan headers.
+- Case fan headers.
+- Front panel headers.
+- Front audio headers.
+- 24-pin power connector.
+- EPS power connector.
+- Diagnostic LEDs.
+
+Create meaningful visual differences between:
+
+- ATX.
+- Micro-ATX.
+- Mini-ITX.
+
+Do not make PCB traces look like random decorative lines.
+
+Where exact circuit routing is unknown, use physically plausible educational detail and clearly distinguish it from a verified manufacturer PCB layout.
+
+## 12. Individual hardware component realism
+
+Every major component must have an independent, high-quality inspection model.
+
+### CPU
+
+Include:
+
+- Correct package shape.
+- Substrate layers.
+- Integrated heat spreader.
+- Manufacturer-style surface markings without false product identification.
+- Contact pads or pins, depending on package type.
+- Small capacitors where appropriate.
+- Distinct LGA, PGA, and BGA package examples.
+- Realistic underside inspection.
+
+### GPU
+
+Include:
+
+- Detailed shroud.
+- Correct fan blade profiles.
+- Fan hubs.
+- GPU PCB.
+- PCIe edge connector.
+- PCIe mounting bracket.
+- HDMI and DisplayPort connectors.
+- Backplate.
+- Heatsink fin stacks.
+- Heatpipes or vapor chamber where applicable.
+- GPU chip.
+- VRAM packages.
+- VRMs.
+- Power connectors.
+- Mounting screws.
+
+### RAM
+
+Include:
+
+- Accurate PCB.
+- Memory chips.
+- Gold contacts.
+- Correct key notch.
+- Correct DIMM or SO-DIMM proportions.
+- Heatspreader where applicable.
+- SPD-related components where appropriate.
+- Distinct DDR4 and DDR5 examples.
+- Bare PCB and heatspreader variants.
+
+### SSD
+
+Include:
+
+- Accurate M.2 form factor.
+- Controller.
+- NAND flash packages.
+- DRAM cache where applicable.
+- Power management components.
+- Gold contacts.
+- Physical key notch.
+- Mounting notch.
+- Product-style label.
+- SATA power and data connectors for 2.5-inch models.
+
+### HDD
+
+Include:
+
+- Accurate metal housing.
+- PCB underside.
+- SATA connectors.
+- Screw locations.
+- Educational internal cutaway showing platters, spindle motor, actuator arm, and read/write heads.
+
+Clearly identify the internal cutaway as an educational view, not a safe real-world disassembly procedure.
+
+### PSU
+
+Include:
+
+- Realistic metal housing.
+- Fan grille.
+- Cooling fan.
+- AC input.
+- Power switch.
+- Ventilation openings.
+- Modular connector panel.
+- Accurate connector geometry.
+- Realistic attached cables.
+
+Do not provide unsafe real-world PSU disassembly instructions.
+
+### Cooling systems
+
+Include:
+
+- Detailed aluminum fin stacks.
+- Realistic heatpipes.
+- Cold plates.
+- Fan blades.
+- Mounting brackets.
+- Retention screws.
+- Radiators.
+- Pump housings.
+- Tubing.
+- Appropriate surface finishes.
+
+### Laptop battery and Wi-Fi card
+
+Include accurate proportions, labels, connector placement, mounting points, antenna connectors, and realistic material finishes.
+
+Do not encourage opening lithium-ion battery packs.
+
+## 13. Component teardown and internal inspection
+
+Add detailed, interactive exploded views of individual components, not only complete computers.
+
+Support educational teardown for:
+
+- GPU.
+- Desktop CPU package.
+- RAM.
+- NVMe SSD.
+- HDD.
+- CPU air cooler.
+- AIO cooling system.
+- Case fans.
+- Laptop cooling assembly.
+- Motherboard socket area.
+
+Allow users to inspect separate internal parts and understand their functions.
+
+Distinguish:
+
+- Physical serviceable assemblies.
+- Factory-sealed components.
+- Conceptual internal structures.
+- Actual user-replaceable parts.
+
+Do not imply that all educationally illustrated internal components can be safely disassembled in reality.
+
+## 14. Professional PBR material pipeline
+
+Implement a high-quality physically based rendering workflow.
+
+Use appropriate textures and material channels:
+
+- Base color.
+- Roughness.
+- Metallic.
+- Normal.
+- Ambient occlusion.
+- Emissive where applicable.
+- Transparency or transmission where applicable.
+
+Use realistic material definitions for:
+
+- Brushed aluminum.
+- Anodized aluminum.
+- Powder-coated steel.
+- Matte plastic.
+- ABS plastic.
+- Tempered glass.
+- Screen glass.
+- PCB solder mask.
+- Fiberglass substrate.
+- Gold contacts.
+- Nickel-plated metal.
+- Copper.
+- Silicon.
+- Ceramic.
+- Rubber.
+- Braided cables.
+
+Requirements:
+
+- Real UV mapping.
+- Physically believable roughness.
+- Accurate metalness.
+- Subtle surface variation.
+- Correct material scale.
+- Fine manufacturing detail.
+- Realistic surface reflections.
+- High-quality text and markings.
+- No exaggerated gloss.
+- No cartoon-like colors.
+- No artificial neon outlines in normal inspection mode.
+- No excessive wear, scratches, or dirt.
+
+Models should look like professionally photographed physical hardware in good condition.
+
+Preserve embedded PBR materials when they are superior to runtime-generated materials.
+
+Do not automatically overwrite high-quality imported materials with generic project materials.
+
+## 15. Geometry and manufacturing details
+
+Use professional hard-surface modeling techniques where needed:
+
+- Controlled bevels.
+- Accurate edge profiles.
+- Weighted normals.
+- Clean shading.
+- Realistic panel gaps.
+- Proper thickness.
+- Accurate recessed holes.
+- Connector cavities.
+- Screw threads where visible and appropriate.
+- Surface engravings.
+- Fine grille and ventilation patterns.
+- Believable molded plastic details.
+- Correct mechanical mounting.
+
+Use geometry where silhouette and close-up inspection require it.
+
+Use high-quality baked normal maps and textures for fine details where appropriate.
+
+Do not rely on polygon count as the primary measure of quality.
+
+Do not create unnecessarily heavy models simply to claim higher detail.
+
+## 16. Professional lighting and rendering
+
+Upgrade the Three.js rendering pipeline to professional product visualization quality.
+
+Implement, where appropriate:
+
+- Licensed HDRI environment maps.
+- Physically plausible studio lighting.
+- Key light.
+- Fill light.
+- Rim light.
+- Soft shadows.
+- Contact shadows.
+- Ambient occlusion.
+- Accurate reflections.
+- Correct color-space handling.
+- Appropriate tone mapping.
+- Exposure control.
+- High-quality antialiasing.
+- Correct transparent material rendering.
+- Stable shading during camera movement.
+
+Provide a neutral, realistic inspection environment.
+
+Avoid:
+
+- Oversaturated lighting.
+- Excessive bloom.
+- Strong game-like glow.
+- Artificial depth-of-field that hides educational details.
+- Unrealistic reflections.
+- Excessively dark scenes.
+- Flat ambient-only lighting.
+
+Make the hardware itself the focus of the experience.
+
+## 17. Professional camera and inspection system
+
+Create an inspection experience that feels like holding and rotating real hardware.
+
+Include:
+
+- Smooth 360-degree rotation.
+- Precise orbit controls.
+- Smooth pan.
+- Continuous zoom.
+- Macro inspection.
+- Automatic framing of the selected object.
+- Independent isolated component rotation.
+- Orthographic inspection mode.
+- Perspective inspection mode.
+- Front, rear, side, top, and bottom presets.
+- Internal device inspection preset.
+- Connector inspection preset.
+- PCB inspection preset.
+- Reset camera.
+- Fullscreen inspection.
+
+Ensure:
+
+- The selected component fills an appropriate portion of the viewport.
+- Small components are easy to inspect.
+- Camera clipping does not hide parts during macro inspection.
+- The camera cannot accidentally move inside geometry without a deliberate inspection mode.
+- Default camera angles present the hardware attractively.
+- Users do not need to manually zoom excessively every time they select a component.
+
+Add a visible scale reference or dimension display when useful.
+
+## 18. Realistic and educational viewing modes
+
+Create distinct viewing modes.
+
+### Realistic Mode
+
+- Clean, realistic presentation.
+- No unnecessary overlays.
+- Physical materials.
+- Realistic lighting.
+- Assembled hardware.
+
+### Study Mode
+
+- Component labels.
+- Selection outlines.
+- Component information.
+- Technical annotations.
+- Connector identification.
+- Educational overlays.
+
+### Exploded Mode
+
+- Accurate part separation.
+- Physically coherent movement.
+- Adjustable exploded distance.
+- Reversible animation.
+
+### X-Ray Mode
+
+- Controlled transparency.
+- Internal component visibility.
+- Clear distinction between visible and hidden parts.
+
+### Macro Mode
+
+- Close-up physical inspection.
+- Fine detail.
+- Connectors.
+- Contacts.
+- Chips.
+- Screws.
+- PCB markings.
+
+Allow switching between modes without losing the current selected component.
+
+## 19. Real reference photo comparison
+
+Add a reference gallery alongside the 3D inspection experience.
+
+For major devices and components, provide legally usable and correctly attributed real reference photographs when available.
+
+Allow the user to switch between:
+
+- Interactive 3D model.
+- Real hardware photographs.
+- Annotated reference photographs.
+- Side-by-side model and photograph comparison.
+
+Use this feature to help learners recognize hardware in real life.
+
+Do not present AI-generated images as actual hardware photographs.
+
+Clearly identify generated visual references and conceptual illustrations.
+
+Do not use a static image as a substitute for an interactive 3D model.
+
+## 20. Preserve existing application architecture
+
+Do not rebuild the complete application unnecessarily.
+
+Preserve:
+
+- React.
+- TypeScript.
+- Vite.
+- Three.js.
+- Zustand.
+- Existing educational datasets.
+- Existing bilingual Arabic/English support.
+- Existing UI navigation.
+- Existing module structure.
+- Existing learning progress.
+- Existing component IDs.
+- Existing quizzes and flashcards.
+- Existing compatibility module.
+- Existing troubleshooting module.
+- Existing maintenance module.
+- Existing comparison module.
+
+Refactor the 3D architecture where necessary, but avoid unrelated application changes.
+
+The main development scope is hardware realism, physical accuracy, asset quality, and inspection usability.
+
+## 21. Integration with educational interactions
+
+All new assets must remain functional within the existing educational experience.
+
+Preserve and verify:
+
+- Clickable components.
+- Hover highlighting.
+- Component labels.
+- Information panels.
+- Component isolation.
+- Exploded views.
+- Hardware comparison.
+- PC building simulation.
+- Laptop disassembly simulation.
+- Hardware identification quizzes.
+- Learning progress tracking.
+
+Assign stable semantic mesh IDs.
+
+Do not merge an entire motherboard or computer into one unselectable mesh.
+
+Create meaningful object hierarchies, including parent-child relationships and unique instance IDs for repeated components.
+
+Allow users to distinguish individual RAM sticks, fans, storage devices, and other repeated parts.
+
+## 22. Physically meaningful assembly and disassembly
+
+Correct the existing limitations where practical as part of integrating realistic assets.
+
+A component should not count as installed simply because the user dropped it anywhere inside the viewport.
+
+Implement:
+
+- Actual component placement targets.
+- Correct socket and connector targets.
+- Orientation validation.
+- Snap-to-position.
+- Installation prerequisites.
+- Visual alignment feedback.
+- Incorrect-placement rejection.
+- Component-specific installation animations.
+- Collision or clearance validation where appropriate.
+
+For laptop disassembly:
+
+- Make removable components genuinely interactive.
+- Model the correct disassembly order for the selected reference device.
+- Include screw and connector interactions where supported.
+- Preserve battery-disconnection safety requirements.
+- Preserve manufacturer service-manual warnings.
+
+Do not turn educational safety procedures into superficial button-click checklists when realistic interaction is technically feasible.
+
+## 23. Asset manifest and quality tracking
+
+Maintain an improved asset registry.
+
+Document every asset with:
+
+- Asset ID.
+- File path.
+- Author.
+- Original source URL.
+- License.
+- Redistribution permissions.
+- Physical reference.
+- Manufacturer and model, if verified.
+- Asset dimensions.
+- Coordinate system.
+- Triangle count.
+- Texture resolutions.
+- Material channels.
+- Mesh-to-component mapping.
+- Installation anchors.
+- Animation pivots.
+- Known limitations.
+- Quality classification.
+
+Use clear quality classifications:
+
+- Verified reference-based model.
+- High-fidelity externally authored model.
+- High-fidelity internally authored model.
+- Educational approximation.
+- Temporary fallback.
+
+Do not classify internally generated primitive models as verified real hardware.
+
+Display fallback status clearly when the high-quality asset fails to load.
+
+Never silently substitute a low-quality placeholder while reporting successful high-fidelity rendering.
+
+## 24. Performance and graphics settings
+
+Realism must not make the application unnecessarily slow.
+
+Provide:
+
+- Ultra quality.
+- High quality.
+- Medium quality.
+- Low quality.
+
+Use High or an appropriate automatically selected setting as the default.
+
+Optimize for modern laptops, including systems with dedicated GPUs such as an RTX 4060.
+
+Use:
+
+- Lazy loading.
+- Model caching.
+- Texture caching.
+- Efficient mesh instancing.
+- Geometry reuse where safe.
+- Mesh compression where appropriate.
+- KTX2/Basis texture compression where supported.
+- Level of detail.
+- Frustum culling.
+- Adaptive rendering resolution.
+- On-demand rendering where appropriate.
+- Proper GPU resource disposal.
+- Loading progress indicators.
+- Graceful WebGL error handling.
+
+Use high-resolution textures for close-up hero assets where justified, but avoid unnecessary 4K textures on every tiny component.
+
+Measure real performance rather than inventing FPS results.
+
+## 25. Interface refinements
+
+Preserve the existing visual identity while improving the hardware inspection workspace.
+
+Prioritize:
+
+- Larger 3D viewport.
+- Better component framing.
+- Collapsible side panels.
+- Improved fullscreen inspection.
+- Readable information panels.
+- Clearly organized controls.
+- Convenient zoom and rotation.
+- Clear loading states.
+- Professional asset-quality indicators.
+- High-resolution model presentation.
+
+The hardware must remain the primary focus.
+
+Do not spend this phase redesigning dashboards or adding unrelated application modules.
+
+## 26. Engineering execution strategy
+
+Execute in quality-gated stages.
+
+### Stage 1: Baseline audit
+
+Inspect the latest repository.
+
+Capture actual baseline browser screenshots of:
+
+- Desktop exterior.
+- Desktop interior.
+- Laptop exterior.
+- Laptop interior.
+- Motherboard.
+- CPU.
+- GPU.
+- RAM.
+- NVMe SSD.
+
+Identify exactly why each model looks unrealistic.
+
+### Stage 2: Reference and asset acquisition
+
+Identify coherent real-world reference configurations.
+
+Find, verify, acquire, or professionally author suitable assets.
+
+Document sources and licensing.
+
+Determine whether the environment has the necessary asset acquisition and Blender capabilities.
+
+### Stage 3: High-fidelity pilot
+
+Complete one genuinely high-fidelity gaming laptop and one genuinely high-fidelity desktop computer.
+
+Include realistic exterior and interior views.
+
+Validate visual quality against real hardware references before applying the same approach to every other asset.
+
+Do not multiply low-quality assets across the application.
+
+### Stage 4: Component reconstruction
+
+Upgrade motherboard, CPU, GPU, RAM, SSD, HDD, PSU, cooling systems, and connectors.
+
+Prioritize assets that learners inspect at close range.
+
+### Stage 5: Rendering integration
+
+Implement professional materials, lighting, cameras, labels, isolation, and exploded views.
+
+Integrate the new assets with the existing application.
+
+### Stage 6: Validation
+
+Verify:
+
+- Visual realism.
+- Physical dimensions.
+- Component placement.
+- Connector alignment.
+- Material accuracy.
+- Interaction correctness.
+- Performance.
+- Regression safety.
+- Asset licensing.
+
+Continue through all stages that can genuinely be completed within the available environment.
+
+Report blocked stages explicitly.
+
+## 27. Mandatory testing
+
+Run and report actual results for:
+
+- Dependency installation.
+- TypeScript type checking.
+- Existing unit tests.
+- Production build.
+- Browser testing.
+- Asset loading.
+- Mesh selection.
+- Component ID mapping.
+- Camera controls.
+- Macro inspection.
+- Exploded views.
+- Laptop hinge animation.
+- Bottom cover removal.
+- Desktop side panel removal.
+- Assembly placement.
+- Language switching.
+- Graphics quality switching.
+- Missing-asset handling.
+- Repeated navigation.
+- GPU resource cleanup.
+- Responsive layouts.
+
+Add automated regression tests for critical asset mappings and interaction flows.
+
+Where supported, add Playwright browser tests and GitHub Actions CI.
+
+Do not claim that tests passed unless they actually ran successfully.
+
+## 28. Mandatory visual quality review
+
+Inspect real browser screenshots at high resolution.
+
+Do not judge visual quality solely by source code, polygon counts, GLB file sizes, or the presence of PBR-related properties.
+
+Review the models from:
+
+- Front.
+- Rear.
+- Side.
+- Top.
+- Bottom.
+- Interior.
+- Macro close-up.
+
+Compare against actual hardware reference images.
+
+Evaluate:
+
+- Silhouette accuracy.
+- Physical proportions.
+- Manufacturing details.
+- Connector accuracy.
+- PCB realism.
+- Material credibility.
+- Surface quality.
+- Lighting.
+- Mechanical accuracy.
+- Close-up credibility.
+- Educational usefulness.
+
+A model is not acceptable merely because it is better than the previous model.
+
+It must satisfy the intended visual and educational quality standard.
+
+## 29. Strict acceptance criteria
+
+The task must not be considered complete unless the following requirements are genuinely met:
+
+1. Desktop exterior resembles a real manufactured computer.
+2. Desktop interior resembles a correctly assembled PC.
+3. Laptop exterior resembles a real commercial laptop.
+4. Laptop internals resemble a credible hardware teardown.
+5. Motherboard remains convincing at close inspection distances.
+6. CPU, GPU, RAM, SSD, and other major components are recognizable from their real-world physical details.
+7. Materials distinguish real metals, plastics, glass, PCB surfaces, and electronic contacts.
+8. Connectors and mounting positions are physically coherent.
+9. Educational interactions remain functional.
+10. The application no longer relies on toy-like models as its primary high-quality presentation.
+11. Asset sources and licenses are documented.
+12. No unsupported claims of realism, manufacturer accuracy, or successful testing are made.
+
+If any requirement remains incomplete, classify it as incomplete rather than lowering the acceptance standard.
+
+## 30. Deliverables
+
+Provide:
+
+- Updated functional source code.
+- Actual high-quality 3D assets.
+- Updated asset pipeline.
+- Asset manifest.
+- Reference documentation.
+- License inventory.
+- Updated README.
+- Updated architecture documentation.
+- Automated test results.
+- Browser verification results.
+- Performance measurements.
+- Before-and-after screenshots.
+- High-resolution close-up screenshots.
+- List of upgraded assets.
+- List of replaced assets.
+- List of remaining approximate assets.
+- Known limitations.
+- Technical blockers.
+- Clear completion status for every major requirement.
+
+Do not use generated concept images as evidence that the interactive implementation has been completed.
+
+All implementation screenshots must come from the actual running application.
+
+## 31. Repository safety
+
+Work on an isolated feature branch when Git workflow is available.
+
+Do not push directly to main.
+
+Do not force push.
+
+Do not merge pull requests.
+
+Do not publish or deploy the application without approval.
+
+Preserve unrelated files and functionality.
+
+## Final instruction
+
+The previous development iterations improved the existing procedural models, but they did not fully solve the fundamental realism problem.
+
+Do not repeat the same strategy.
+
+I am not asking for slightly better primitive models, more polygons, more procedural textures, or another cosmetic lighting upgrade.
+
+I am asking for a professional, reference-driven, high-fidelity interactive hardware reconstruction that feels as close as reasonably possible to inspecting real physical computer hardware.
+
+Prioritize actual model quality over the number of completed features.
+
+If the available environment cannot produce or obtain assets that satisfy this standard, state exactly what external assets, tools, or capabilities are required.
+
+Do not falsely declare success.
+
+Begin by inspecting the existing project, then implement the actual improvements. Do not stop at a proposal or explanation.

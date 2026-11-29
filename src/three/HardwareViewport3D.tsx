@@ -2,8 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import {
   CameraPreset,
+  CameraProjection,
   DesktopCoolerType,
   GraphicsQuality,
   Language,
@@ -11,7 +13,9 @@ import {
   LightingPreset,
   MotherboardFormFactor,
   ThemeMode,
+  ViewingMode,
 } from '../types/hardware';
+import { getAssetLoadTelemetry } from './assets/glbAssetLoader';
 import { createProceduralTextures, ProceduralTextures } from './textures';
 import { createMaterialLibrary, HardwareMaterialLibrary } from './materials';
 import {
@@ -22,6 +26,8 @@ import {
   BuiltHardwareScene,
 } from './builders/hardwareScenes';
 
+const STUDIO_HDRI_PATH = '/env/studio_small_09_1k.hdr';
+
 export type ViewportMode = 'desktop' | 'laptop' | 'motherboard' | 'isolated';
 
 export interface HardwareViewport3DProps {
@@ -30,7 +36,11 @@ export interface HardwareViewport3DProps {
   theme: ThemeMode;
   quality?: GraphicsQuality;
   reducedMotion?: boolean;
+  viewingMode?: ViewingMode;
+  cameraProjection?: CameraProjection;
+  exposure?: number;
   explodeFactor?: number;
+  componentExplodeFactor?: number;
   xrayMode?: boolean;
   showLabels?: boolean;
   showCables?: boolean;
@@ -52,6 +62,7 @@ export interface HardwareViewport3DProps {
   focusComponentTrigger?: number;
   compact?: boolean;
   onSelectComponent?: (componentId: string) => void;
+  onTelemetryUpdate?: (info: { hdriLoaded: boolean; fallbackCount: number; loadedGlbCount: number }) => void;
   testId?: string;
 }
 
@@ -154,10 +165,25 @@ function getPresetCameraCoords(
 
   switch (preset) {
     case 'macro':
-      if (isDesktop) return { pos: [1.45, 2.75, 2.7], target: [-0.45, 2.55, -0.05] };
-      if (mode === 'laptop') return { pos: [1.9, 1.55, 2.1], target: [0, 0.36, -0.08] };
-      if (mode === 'motherboard') return { pos: [1.1, 1.65, 1.15], target: [-0.15, 0.14, -0.35] };
-      return { pos: [1.35, 1.05, 1.65], target: [0, 0.34, 0] };
+      if (isDesktop) return { pos: [1.35, 2.7, 2.45], target: [-0.45, 2.55, -0.05] };
+      if (mode === 'laptop') return { pos: [1.65, 1.35, 1.85], target: [0, 0.36, -0.08] };
+      if (mode === 'motherboard') return { pos: [0.95, 1.45, 1.05], target: [-0.15, 0.14, -0.35] };
+      return { pos: [1.15, 0.92, 1.4], target: [0, 0.34, 0] };
+    case 'internal':
+      if (isDesktop) return { pos: [0.35, 2.32, 3.65], target: [-0.15, 2.25, -0.25] };
+      if (mode === 'laptop') return { pos: [0.25, -3.55, 0.72], target: [0, 0.08, -0.05] };
+      if (mode === 'motherboard') return { pos: [0.1, 2.35, 1.45], target: [0, 0.14, -0.1] };
+      return { pos: [0.3, 1.25, 2.05], target: [0, 0.34, 0] };
+    case 'connectors':
+      if (isDesktop) return { pos: [-3.8, 2.15, -3.6], target: [-0.6, 2.05, -0.15] };
+      if (mode === 'laptop') return { pos: [-3.4, 0.95, 1.2], target: [-0.4, 0.2, 0] };
+      if (mode === 'motherboard') return { pos: [-2.4, 1.45, -1.8], target: [-0.85, 0.18, -0.35] };
+      return { pos: [-1.85, 0.75, 1.55], target: [0, 0.34, 0] };
+    case 'pcb':
+      if (isDesktop) return { pos: [0.15, 2.48, 2.9], target: [-0.1, 2.42, -0.32] };
+      if (mode === 'laptop') return { pos: [0, -3.85, 0.15], target: [0, 0.08, -0.05] };
+      if (mode === 'motherboard') return { pos: [0, 3.85, 0.05], target: [0, 0.12, 0] };
+      return { pos: [0, 2.45, 0.32], target: [0, 0.34, 0] };
     case 'front':
       return { pos: [0, target[1] + 0.14, dist], target };
     case 'back':
@@ -178,7 +204,7 @@ function getPresetCameraCoords(
       if (isDesktop) return { pos: [3.85, 3.05, 5.9], target };
       if (mode === 'laptop') return { pos: [3.95, 2.95, 4.75], target: [0, 0.72, -0.05] };
       if (mode === 'motherboard') return { pos: [2.4, 3.35, 3.05], target };
-      return { pos: [2.05, 1.55, 2.55], target };
+      return { pos: [2.42, 1.85, 3.0], target: [0, 0.54, 0] };
   }
 }
 
@@ -201,7 +227,11 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     theme,
     quality = 'high',
     reducedMotion = false,
+    viewingMode = 'study',
+    cameraProjection = 'perspective',
+    exposure = 1.12,
     explodeFactor = 0,
+    componentExplodeFactor = 0,
     xrayMode = false,
     showLabels = false,
     showCables = true,
@@ -232,6 +262,8 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
   const [labels, setLabels] = useState<LabelMarker[]>([]);
   const [loadingModels, setLoadingModels] = useState(false);
   const [loadedAssetCount, setLoadedAssetCount] = useState(0);
+  const [hdriLoaded, setHdriLoaded] = useState(false);
+  const [fallbackCount, setFallbackCount] = useState(0);
 
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -241,6 +273,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     rebuildScene: () => void;
     rebuildQualityMaterials: () => void;
     applyVisualState: () => void;
+    applyProjection: () => void;
     triggerCameraPreset: (preset: CameraPreset) => void;
     focusComponent: (componentId: string) => void;
     updateThemeLighting: () => void;
@@ -265,20 +298,20 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = propsRef.current.exposure ?? 1.12;
     renderer.shadowMap.enabled = !isSoftwareGl && (propsRef.current.quality ?? 'high') !== 'low';
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const applyPixelRatio = () => {
       const q = propsRef.current.quality ?? 'high';
-      const maxDpr = isSoftwareGl ? 1 : q === 'high' ? 2 : q === 'low' ? 1 : 1.5;
+      const maxDpr = isSoftwareGl ? 1 : q === 'ultra' || q === 'high' ? 2 : q === 'low' ? 1 : 1.5;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     };
     applyPixelRatio();
 
-    const width = Math.max(container.clientWidth, 300);
-    const height = Math.max(container.clientHeight, 220);
-    renderer.setSize(width, height);
+    let viewportW = Math.max(container.clientWidth, 300);
+    let viewportH = Math.max(container.clientHeight, 220);
+    renderer.setSize(viewportW, viewportH);
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -288,12 +321,12 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
 
     const scene = new THREE.Scene();
 
-    // Custom Procedural Studio Softbox PMREM Environment (active on ALL devices including software WebGL)
+    // Immediate procedural studio softbox PMREM (zero black frame + offline fallback)
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    pmremGenerator.compileEquirectangularShader();
     const studioEnvScene = createStudioSoftboxEnvironmentScene();
-    const envTarget = pmremGenerator.fromScene(studioEnvScene, 0.035);
-    scene.environment = envTarget.texture;
-    pmremGenerator.dispose();
+    const fallbackEnvTarget = pmremGenerator.fromScene(studioEnvScene, 0.035);
+    scene.environment = fallbackEnvTarget.texture;
     studioEnvScene.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) {
         (o as THREE.Mesh).geometry?.dispose();
@@ -303,17 +336,72 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       }
     });
 
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.08, 100);
-    const initialCam = getPresetCameraCoords(propsRef.current.mode, propsRef.current.cameraPreset ?? 'iso');
-    camera.position.set(...initialCam.pos);
+    // Upgrade asynchronously to real CC0 Poly Haven Studio HDRI (/public/env/studio_small_09_1k.hdr)
+    let hdriEnvTarget: THREE.WebGLRenderTarget | null = null;
+    let isHdriActive = false;
+    const hdrLoader = new HDRLoader();
+    hdrLoader.load(
+      STUDIO_HDRI_PATH,
+      (hdrTexture) => {
+        if (disposed) {
+          hdrTexture.dispose();
+          return;
+        }
+        try {
+          hdrTexture.mapping = THREE.EquirectangularReflectionMapping;
+          const nextTarget = pmremGenerator.fromEquirectangular(hdrTexture);
+          hdrTexture.dispose();
+          hdriEnvTarget = nextTarget;
+          scene.environment = hdriEnvTarget.texture;
+          isHdriActive = true;
+          setHdriLoaded(true);
+          const tel = getAssetLoadTelemetry();
+          propsRef.current.onTelemetryUpdate?.({
+            hdriLoaded: true,
+            fallbackCount: tel.fallbackAssetIds.length,
+            loadedGlbCount: tel.loadedGlbIds.length,
+          });
+          requestRender();
+        } catch {
+          hdrTexture.dispose();
+        }
+      },
+      undefined,
+      () => {
+        // Keep procedural studio softbox PMREM if HDRI fetch fails
+      }
+    );
 
-    const controls = new OrbitControls(camera, renderer.domElement);
+    // Dual-camera inspection rig: Perspective (near=0.02 macro anti-clipping) + Orthographic
+    const perspCamera = new THREE.PerspectiveCamera(40, viewportW / viewportH, 0.02, 100);
+    const orthoCamera = new THREE.OrthographicCamera(-3, 3, 2, -2, 0.02, 100);
+    const initialCam = getPresetCameraCoords(propsRef.current.mode, propsRef.current.cameraPreset ?? 'iso');
+    perspCamera.position.set(...initialCam.pos);
+    orthoCamera.position.set(...initialCam.pos);
+
+    let activeCamera: THREE.PerspectiveCamera | THREE.OrthographicCamera =
+      propsRef.current.cameraProjection === 'orthographic' ? orthoCamera : perspCamera;
+
+    const controls = new OrbitControls(activeCamera, renderer.domElement);
     controls.target.set(...initialCam.target);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.07;
-    controls.minDistance = 0.72;
-    controls.maxDistance = 14.5;
+    controls.minDistance = 0.35;
+    controls.maxDistance = 15.5;
     controls.enablePan = true;
+
+    const syncOrthoFrustum = () => {
+      const aspect = viewportW / Math.max(viewportH, 1);
+      const dist = Math.max(activeCamera.position.distanceTo(controls.target), 0.5);
+      const halfH = dist * Math.tan(THREE.MathUtils.degToRad(perspCamera.fov * 0.5));
+      const halfW = halfH * aspect;
+      orthoCamera.left = -halfW;
+      orthoCamera.right = halfW;
+      orthoCamera.top = halfH;
+      orthoCamera.bottom = -halfH;
+      orthoCamera.updateProjectionMatrix();
+    };
+    syncOrthoFrustum();
     controls.update();
 
     // Studio 3-Point Key / Cool Fill / Rim Lighting Rig + Optional Softbox RectAreaLight on GPU
@@ -323,7 +411,10 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     const keyLight = new THREE.DirectionalLight(0xfff6ea, 1.75);
     keyLight.position.set(5.2, 8.8, 6.2);
     keyLight.castShadow = !isSoftwareGl && (propsRef.current.quality ?? 'high') !== 'low';
-    const initShadowRes = (propsRef.current.quality ?? 'high') === 'high' ? 2048 : 1024;
+    const initShadowRes =
+      (propsRef.current.quality ?? 'high') === 'ultra' || (propsRef.current.quality ?? 'high') === 'high'
+        ? 2048
+        : 1024;
     keyLight.shadow.mapSize.set(initShadowRes, initShadowRes);
     keyLight.shadow.camera.left = -4.8;
     keyLight.shadow.camera.right = 4.8;
@@ -397,6 +488,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     scene.add(hoverBox);
 
     let curExplode = propsRef.current.explodeFactor ?? 0;
+    let curTeardown = propsRef.current.componentExplodeFactor ?? 0;
     let curLidDeg = propsRef.current.laptopLidAngle ?? 112;
     let curPanelSlide = propsRef.current.sidePanelRemoved ? 1 : 0;
     let curBottomSlide = propsRef.current.bottomCoverRemoved ? 1 : 0;
@@ -409,6 +501,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     let disposed = false;
     let buildSequence = 0;
     let lastTickTime = performance.now();
+    let lastSceneLoadMs = 0;
 
     function afterDraw(cb: () => void) {
       if (disposed) return;
@@ -437,7 +530,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
 
     function updateProjectedLabels() {
       const p = propsRef.current;
-      if (!p.showLabels || !builtScene || p.compact) {
+      if (!p.showLabels || p.viewingMode === 'realistic' || !builtScene || p.compact) {
         setLabels((prev) => (prev.length === 0 ? prev : []));
         return;
       }
@@ -452,7 +545,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         _box3.setFromObject(part.group);
         if (_box3.isEmpty()) continue;
         _box3.getCenter(_vec3A);
-        _vec3A.project(camera);
+        _vec3A.project(activeCamera);
         const inFront = _vec3A.z < 1 && _vec3A.z > -1;
         const sx = Math.round(((_vec3A.x + 1) / 2) * rect.width);
         let sy = Math.round(((-_vec3A.y + 1) / 2) * rect.height);
@@ -493,18 +586,21 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       const p = propsRef.current;
       const instant = isSoftwareGl || Boolean(p.reducedMotion);
       const targetExplode = p.explodeFactor ?? 0;
+      const targetTeardown = p.componentExplodeFactor ?? 0;
       const targetLid = p.laptopLidAngle ?? 112;
       const targetPanel = p.sidePanelRemoved ? 1 : 0;
       const targetBottom = p.bottomCoverRemoved ? 1 : 0;
 
       const lambda = 9;
       curExplode = instant ? targetExplode : THREE.MathUtils.damp(curExplode, targetExplode, lambda, dt);
+      curTeardown = instant ? targetTeardown : THREE.MathUtils.damp(curTeardown, targetTeardown, lambda, dt);
       curLidDeg = instant ? targetLid : THREE.MathUtils.damp(curLidDeg, targetLid, lambda, dt);
       curPanelSlide = instant ? targetPanel : THREE.MathUtils.damp(curPanelSlide, targetPanel, lambda, dt);
       curBottomSlide = instant ? targetBottom : THREE.MathUtils.damp(curBottomSlide, targetBottom, lambda, dt);
 
       let moving =
         Math.abs(curExplode - targetExplode) > 0.005 ||
+        Math.abs(curTeardown - targetTeardown) > 0.005 ||
         Math.abs(curLidDeg - targetLid) > 0.25 ||
         Math.abs(curPanelSlide - targetPanel) > 0.005 ||
         Math.abs(curBottomSlide - targetBottom) > 0.005;
@@ -524,6 +620,12 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
           }
         }
 
+        if (builtScene.teardownLayers && builtScene.teardownLayers.length > 0) {
+          for (const layer of builtScene.teardownLayers) {
+            layer.node.position.copy(layer.basePosition).addScaledVector(layer.explodeOffset, curTeardown);
+          }
+        }
+
         if (builtScene.lidPivot) {
           builtScene.lidPivot.rotation.x = -THREE.MathUtils.degToRad(curLidDeg);
         }
@@ -531,18 +633,20 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
 
       if (camTransition) {
         if (instant) {
-          camera.position.copy(camTransition.pos);
+          activeCamera.position.copy(camTransition.pos);
           controls.target.copy(camTransition.target);
           camTransition = null;
+          if (activeCamera === orthoCamera) syncOrthoFrustum();
         } else {
           const factor = 1 - Math.exp(-8 * dt);
-          camera.position.lerp(camTransition.pos, factor);
+          activeCamera.position.lerp(camTransition.pos, factor);
           controls.target.lerp(camTransition.target, factor);
+          if (activeCamera === orthoCamera) syncOrthoFrustum();
           if (
-            camera.position.distanceTo(camTransition.pos) < 0.025 &&
+            activeCamera.position.distanceTo(camTransition.pos) < 0.025 &&
             controls.target.distanceTo(camTransition.target) < 0.025
           ) {
-            camera.position.copy(camTransition.pos);
+            activeCamera.position.copy(camTransition.pos);
             controls.target.copy(camTransition.target);
             camTransition = null;
           } else {
@@ -556,7 +660,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
 
     function updateSelectionOutlines() {
       const p = propsRef.current;
-      if (!builtScene) {
+      if (!builtScene || p.viewingMode === 'realistic') {
         selectionBox.visible = false;
         hoverBox.visible = false;
         return;
@@ -588,6 +692,30 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       }
     }
 
+    function publishMetrics(renderMs: number) {
+      const p = propsRef.current;
+      const tel = getAssetLoadTelemetry();
+      (window as unknown as Record<string, unknown>).__HARDWARELAB_METRICS__ = {
+        mode: p.isolatedMeshKey ? 'isolated' : p.mode,
+        isolatedMeshKey: p.isolatedMeshKey ?? null,
+        quality: activeQuality,
+        viewingMode: p.viewingMode ?? 'study',
+        projection: p.cameraProjection ?? 'perspective',
+        hdriActive: isHdriActive,
+        hdriPath: isHdriActive ? STUDIO_HDRI_PATH : 'procedural-fallback',
+        manifestVersion: tel.manifestVersion,
+        loadedGlbCount: tel.loadedGlbIds.length,
+        fallbackAssetIds: tel.fallbackAssetIds,
+        triangles: renderer.info.render.triangles,
+        drawCalls: renderer.info.render.calls,
+        geometries: renderer.info.memory.geometries,
+        textures: renderer.info.memory.textures,
+        lastRenderMs: Number(renderMs.toFixed(2)),
+        lastSceneLoadMs: Number(lastSceneLoadMs.toFixed(1)),
+        isSoftwareGl,
+      };
+    }
+
     let labelTimer = 0;
     function requestRender() {
       if (disposed) return;
@@ -606,7 +734,11 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         const stillMoving = applyTransformsAndCheckSettled(dt);
         controls.update();
         updateSelectionOutlines();
-        renderer.render(scene, camera);
+
+        const t0 = performance.now();
+        renderer.render(scene, activeCamera);
+        const renderMs = performance.now() - t0;
+        publishMetrics(renderMs);
 
         if (now - labelTimer > 120 || !stillMoving) {
           labelTimer = now;
@@ -634,6 +766,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
 
       const isIsoTurntable = p.mode === 'isolated' || Boolean(p.isolatedMeshKey);
       const isoBoost = isIsoTurntable ? 1.18 : 1.0;
+      const userExp = p.exposure ?? 1.12;
 
       const preset = p.lightingPreset ?? 'studio';
       if (preset === 'bright') {
@@ -643,7 +776,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         rimLight.intensity = 1.15 * isoBoost;
         underLight.intensity = 1.45 * isoBoost;
         if (overheadSoftbox) overheadSoftbox.intensity = 2.9 * isoBoost;
-        renderer.toneMappingExposure = 1.24;
+        renderer.toneMappingExposure = userExp * 1.1;
       } else if (preset === 'contrast') {
         keyLight.intensity = 2.15 * isoBoost;
         hemiLight.intensity = 0.54 * isoBoost;
@@ -651,7 +784,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         rimLight.intensity = 1.45 * isoBoost;
         underLight.intensity = 1.0 * isoBoost;
         if (overheadSoftbox) overheadSoftbox.intensity = 1.8 * isoBoost;
-        renderer.toneMappingExposure = 1.1;
+        renderer.toneMappingExposure = userExp * 0.96;
       } else {
         keyLight.intensity = 1.95 * isoBoost;
         hemiLight.intensity = (isDark ? 0.92 : 1.08) * isoBoost;
@@ -659,8 +792,27 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         rimLight.intensity = 1.08 * isoBoost;
         underLight.intensity = 1.3 * isoBoost;
         if (overheadSoftbox) overheadSoftbox.intensity = 2.35 * isoBoost;
-        renderer.toneMappingExposure = isIsoTurntable ? 1.24 : 1.16;
+        renderer.toneMappingExposure = isIsoTurntable ? userExp * 1.08 : userExp;
       }
+      requestRender();
+    }
+
+    function applyProjection() {
+      const wantOrtho = (propsRef.current.cameraProjection ?? 'perspective') === 'orthographic';
+      const nextCam = wantOrtho ? orthoCamera : perspCamera;
+      if (nextCam === activeCamera) return;
+      nextCam.position.copy(activeCamera.position);
+      nextCam.quaternion.copy(activeCamera.quaternion);
+      activeCamera = nextCam;
+      if (wantOrtho) {
+        orthoCamera.zoom = 1;
+        syncOrthoFrustum();
+      } else {
+        perspCamera.aspect = viewportW / Math.max(viewportH, 1);
+        perspCamera.updateProjectionMatrix();
+      }
+      controls.object = activeCamera;
+      controls.update();
       requestRender();
     }
 
@@ -708,6 +860,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     async function rebuildScene() {
       const seq = ++buildSequence;
       const p = propsRef.current;
+      const buildStart = performance.now();
 
       const loadingTimer = window.setTimeout(() => {
         if (!disposed && seq === buildSequence) {
@@ -735,6 +888,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         }
 
         window.clearTimeout(loadingTimer);
+        lastSceneLoadMs = performance.now() - buildStart;
 
         if (disposed || seq !== buildSequence) {
           disposeSceneObject3D(nextScene.root);
@@ -749,11 +903,18 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
 
         builtScene = nextScene;
         contentHolder.add(builtScene.root);
+        const tel = getAssetLoadTelemetry();
         setLoadedAssetCount(builtScene.loadedAssetIds.length);
+        setFallbackCount(tel.fallbackAssetIds.length);
+        propsRef.current.onTelemetryUpdate?.({
+          hdriLoaded: isHdriActive,
+          fallbackCount: tel.fallbackAssetIds.length,
+          loadedGlbCount: tel.loadedGlbIds.length,
+        });
         setLoadingModels(false);
 
         if (!isSoftwareGl) {
-          renderer.compile(scene, camera);
+          renderer.compile(scene, activeCamera);
         }
         applyVisualState();
       } catch (err) {
@@ -833,6 +994,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       rebuildScene,
       rebuildQualityMaterials,
       applyVisualState,
+      applyProjection,
       triggerCameraPreset,
       focusComponent,
       updateThemeLighting,
@@ -854,7 +1016,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       const rect = renderer.domElement.getBoundingClientRect();
       _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(_ndc, camera);
+      raycaster.setFromCamera(_ndc, activeCamera);
 
       const targets = builtScene.parts
         .filter((pt) => pt.group.visible && !pt.isRemovablePanel)
@@ -936,11 +1098,12 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
 
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        const w = Math.max(Math.floor(entry.contentRect.width), 200);
-        const h = Math.max(Math.floor(entry.contentRect.height), 180);
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
+        viewportW = Math.max(Math.floor(entry.contentRect.width), 200);
+        viewportH = Math.max(Math.floor(entry.contentRect.height), 180);
+        perspCamera.aspect = viewportW / viewportH;
+        perspCamera.updateProjectionMatrix();
+        syncOrthoFrustum();
+        renderer.setSize(viewportW, viewportH);
         requestRender();
       }
     });
@@ -968,7 +1131,9 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       shadowPlaneMat.dispose();
       mats.dispose();
       textures.dispose();
-      envTarget.dispose();
+      fallbackEnvTarget.dispose();
+      hdriEnvTarget?.dispose();
+      pmremGenerator.dispose();
       renderer.dispose();
       engineRef.current = null;
     };
@@ -997,6 +1162,8 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     engineRef.current?.applyVisualState();
   }, [
     explodeFactor,
+    componentExplodeFactor,
+    viewingMode,
     xrayMode,
     showLabels,
     showCables,
@@ -1012,8 +1179,12 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
   ]);
 
   useEffect(() => {
+    engineRef.current?.applyProjection();
+  }, [cameraProjection]);
+
+  useEffect(() => {
     engineRef.current?.updateThemeLighting();
-  }, [theme, lightingPreset, mode, isolatedMeshKey]);
+  }, [theme, lightingPreset, exposure, mode, isolatedMeshKey]);
 
   useEffect(() => {
     if (cameraTrigger > 0) {
@@ -1048,6 +1219,10 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       data-selected-component={selectedComponentId ?? 'none'}
       data-glb-assets-loaded={loadedAssetCount}
       data-graphics-quality={quality}
+      data-hdri-loaded={hdriLoaded ? 'true' : 'false'}
+      data-fallback-count={fallbackCount}
+      data-camera-projection={cameraProjection}
+      data-viewing-mode={viewingMode}
       className="relative w-full h-full overflow-hidden select-none"
     >
       {/* Dedicated isolated container for Three.js WebGL canvas */}

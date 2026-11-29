@@ -44,6 +44,141 @@ export function validatePcBuildStep(stepId: string, completedStepIds: string[]):
   };
 }
 
+export interface PcStepTargetRule {
+  allowedTargets: string[];
+  targetLabel: BilingualText;
+  requiresKeyAlignment: boolean;
+  keyingHint: BilingualText;
+}
+
+export const PC_STEP_TARGET_RULES: Record<string, PcStepTargetRule> = {
+  'step-case-prep': {
+    allowedTargets: ['pc_case'],
+    targetLabel: { ar: 'صندوق الحاسوب (الغطاء الجانبي)', en: 'PC Chassis Side Panel' },
+    requiresKeyAlignment: false,
+    keyingHint: { ar: 'افتح اللوحة الجانبية وتأكد من تركيب الدعائم النحاسية.', en: 'Open the side panel and verify brass standoffs.' },
+  },
+  'step-standoffs': {
+    allowedTargets: ['pc_case'],
+    targetLabel: { ar: 'صينية اللوحة الأم داخل الصندوق', en: 'PC Chassis Motherboard Tray' },
+    requiresKeyAlignment: false,
+    keyingHint: { ar: 'ثبّت الدعائم النحاسية التسع في مواضع ATX فقط.', en: 'Install the 9 brass standoffs in ATX positions only.' },
+  },
+  'step-motherboard': {
+    allowedTargets: ['pc_case', 'motherboard'],
+    targetLabel: { ar: 'صينية اللوحة الأم ATX', en: 'ATX Motherboard Tray' },
+    requiresKeyAlignment: false,
+    keyingHint: { ar: 'طابق فتحات اللوحة الأم مع الدعائم ودرع I/O الخلفي.', en: 'Align mounting holes with standoffs and rear I/O shield.' },
+  },
+  'step-cpu': {
+    allowedTargets: ['motherboard', 'cpu'],
+    targetLabel: { ar: 'مقبس المعالج (LGA Socket)', en: 'Motherboard LGA CPU Socket' },
+    requiresKeyAlignment: true,
+    keyingHint: {
+      ar: 'زاوية المعالج غير متطابقة! طابق مثلث Pin-1 الذهبي وشقوق المحاذاة على الزاوية 0° قبل إنزال الذراع.',
+      en: 'CPU orientation misaligned! Rotate to 0° so the gold Pin-1 triangle and keying notches align with the LGA socket.',
+    },
+  },
+  'step-nvme': {
+    allowedTargets: ['motherboard', 'nvme_ssd'],
+    targetLabel: { ar: 'فتحة M.2_1 NVMe على اللوحة الأم', en: 'Motherboard M.2_1 Slot' },
+    requiresKeyAlignment: true,
+    keyingHint: {
+      ar: 'شق M-Key غير محاذٍ! أدر القرص إلى 0° بحيث يدخل الموصل الذهبي في فتحة M.2 بزاوية 30°.',
+      en: 'NVMe M-Key misaligned! Rotate to 0° so the 5-pin M-Key edge seats into the M.2 slot.',
+    },
+  },
+  'step-ram': {
+    allowedTargets: ['motherboard', 'ram'],
+    targetLabel: { ar: 'فتحات الذاكرة DIMM A2 / B2', en: 'Motherboard DIMM A2 / B2 Slots' },
+    requiresKeyAlignment: true,
+    keyingHint: {
+      ar: 'شق محاذاة DDR5 معكوس! أدر الشريحة إلى 0° لتطابق الشق غير المركزي في فتحة DIMM.',
+      en: 'DDR5 key notch reversed! Rotate to 0° so the off-center notch aligns with the DIMM slot bridge.',
+    },
+  },
+  'step-paste': {
+    allowedTargets: ['cpu', 'motherboard'],
+    targetLabel: { ar: 'سطح غطاء المعالج (CPU IHS)', en: 'CPU Integrated Heat Spreader (IHS)' },
+    requiresKeyAlignment: false,
+    keyingHint: { ar: 'ضع نقطة بحجم حبة البازلاء في منتصف سطح المعالج.', en: 'Apply a pea-sized dot at the center of the CPU IHS.' },
+  },
+  'step-cooler': {
+    allowedTargets: ['cpu', 'motherboard', 'cpu_cooler'],
+    targetLabel: { ar: 'قاعدة تثبيت مبرد المعالج', en: 'CPU Cooler Mounting Bracket' },
+    requiresKeyAlignment: false,
+    keyingHint: { ar: 'ثبت المبرد فوق المعالج واربط المسامير بنمط متقاطع.', en: 'Seat cooler coldplate onto the CPU IHS and torque evenly.' },
+  },
+  'step-psu': {
+    allowedTargets: ['pc_case', 'psu'],
+    targetLabel: { ar: 'حجرة مزود الطاقة السفلية (PSU Bay)', en: 'Lower Chassis PSU Bay' },
+    requiresKeyAlignment: false,
+    keyingHint: { ar: 'ثبّت مزود الطاقة في الحجرة السفلية بمروحة متجهة لأسفل.', en: 'Seat PSU into bottom bay with intake facing filtered vent.' },
+  },
+  'step-sata': {
+    allowedTargets: ['pc_case', 'sata_ssd'],
+    targetLabel: { ar: 'حاضنة الأقراص 2.5" في الصندوق', en: 'Chassis 2.5" Drive Bay' },
+    requiresKeyAlignment: false,
+    keyingHint: { ar: 'ثبت قرص SATA SSD في الحاضنة الجانبية أو حاضنة الأقراص.', en: 'Mount 2.5" SATA SSD into the chassis drive bay.' },
+  },
+  'step-gpu': {
+    allowedTargets: ['motherboard', 'gpu'],
+    targetLabel: { ar: 'فتحة PCIe x16 العلوية المسلحة', en: 'Primary Reinforced PCIe x16 Slot' },
+    requiresKeyAlignment: true,
+    keyingHint: {
+      ar: 'اتجاه بطاقة الرسوميات خاطئ! أدر البطاقة إلى 0° بحيث تواجه المخارج الخلفية الفتحة الخلفية للصندوق.',
+      en: 'GPU orientation misaligned! Rotate to 0° so the PCIe x16 key notch and rear I/O bracket align.',
+    },
+  },
+  'step-cables': {
+    allowedTargets: ['psu', 'motherboard', 'atx_24pin', 'gpu'],
+    targetLabel: { ar: 'مقابس 24-Pin ATX و 8-Pin EPS و PCIe', en: '24-Pin ATX / 8-Pin EPS / GPU Power Headers' },
+    requiresKeyAlignment: false,
+    keyingHint: { ar: 'وصّل كابلات الطاقة الرئيسية من PSU إلى اللوحة الأم والبطاقة.', en: 'Route 24-pin ATX, 8-pin EPS, and PCIe power cables.' },
+  },
+  'step-airflow': {
+    allowedTargets: ['pc_case', 'case_fans'],
+    targetLabel: { ar: 'حوامل المراوح الأمامية والخلفية', en: 'Chassis Intake & Exhaust Fan Mounts' },
+    requiresKeyAlignment: false,
+    keyingHint: { ar: 'ركّب مراوح الإدخال الأمامية ومروحة الطرد الخلفية.', en: 'Install front intake fans and rear exhaust fan.' },
+  },
+};
+
+export function validatePcTargetPlacement(
+  stepId: string,
+  completedStepIds: string[],
+  targetZone: string,
+  orientationDeg = 0
+): StepValidationResult {
+  const base = validatePcBuildStep(stepId, completedStepIds);
+  if (!base.valid) return base;
+
+  const rule = PC_STEP_TARGET_RULES[stepId];
+  if (!rule) return base;
+
+  if (!rule.allowedTargets.includes(targetZone)) {
+    return {
+      valid: false,
+      reason: {
+        ar: `موضع تركيب خاطئ! هذا المكون لا يُركّب هنا؛ انقر على الموضع الصحيح: ${rule.targetLabel.ar}.`,
+        en: `Wrong physical target slot! This component mounts at: ${rule.targetLabel.en}.`,
+      },
+      missingPrerequisites: [],
+    };
+  }
+
+  const normalizedAngle = ((orientationDeg % 360) + 360) % 360;
+  if (rule.requiresKeyAlignment && normalizedAngle !== 0) {
+    return {
+      valid: false,
+      reason: rule.keyingHint,
+      missingPrerequisites: [],
+    };
+  }
+
+  return base;
+}
+
 export function validateLaptopRepairStep(stepId: string, completedStepIds: string[]): StepValidationResult {
   const step = LAPTOP_REPAIR_STEPS.find((s) => s.id === stepId);
   if (!step) {

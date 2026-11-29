@@ -1,15 +1,37 @@
-import React, { useMemo, useState } from 'react';
-import { Bookmark, BookOpen, CheckCircle2, Search } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Bookmark,
+  BookOpen,
+  Camera,
+  CheckCircle2,
+  ExternalLink,
+  Layers,
+  Ruler,
+  Search,
+  ShieldAlert,
+} from 'lucide-react';
 import { GLOSSARY_ENTRIES, HARDWARE_COMPONENTS } from '../data/components';
+import {
+  getReferencePhotosForSubject,
+  PHYSICAL_DIMENSION_SPECS,
+} from '../data/referenceGallery';
 import { bi, UI_STRINGS } from '../i18n/translations';
 import { useLabStore } from '../store/useLabStore';
 import { HardwareViewport3D } from '../three/HardwareViewport3D';
-import { DeviceScope, HardwareCategory, LearningDepth } from '../types/hardware';
+import {
+  CpuPackageVariant,
+  DeviceScope,
+  HardwareCategory,
+  LearningDepth,
+} from '../types/hardware';
 import { ComponentInfoPanel } from './ComponentInfoPanel';
+
+const TEARDOWN_IDS = new Set(['gpu', 'cpu', 'ram', 'nvme_ssd', 'hdd']);
 
 export const LibraryView: React.FC = () => {
   const language = useLabStore((s) => s.language);
   const theme = useLabStore((s) => s.theme);
+  const graphicsQuality = useLabStore((s) => s.graphicsQuality);
   const progress = useLabStore((s) => s.progress);
   const selectedComponentId = useLabStore((s) => s.selectedComponentId);
   const selectComponent = useLabStore((s) => s.selectComponent);
@@ -20,6 +42,12 @@ export const LibraryView: React.FC = () => {
   const [device, setDevice] = useState<DeviceScope | 'all'>('all');
   const [difficulty, setDifficulty] = useState<LearningDepth | 'all'>('all');
   const [bookmarksOnly, setBookmarksOnly] = useState(false);
+
+  // Interactive 3D teardown, variant & real reference photo state
+  const [teardownFactor, setTeardownFactor] = useState(0);
+  const [cpuVariant, setCpuVariant] = useState<CpuPackageVariant>('lga');
+  const [ramVariant, setRamVariant] = useState<'ddr5' | 'bare' | 'ddr4'>('ddr5');
+  const [previewMode, setPreviewMode] = useState<'3d' | 'photo'>('3d');
 
   const filteredComponents = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -53,6 +81,32 @@ export const LibraryView: React.FC = () => {
 
   const activeComp = HARDWARE_COMPONENTS.find((c) => c.id === selectedComponentId) ?? HARDWARE_COMPONENTS[0];
 
+  useEffect(() => {
+    setTeardownFactor(0);
+  }, [activeComp?.id]);
+
+  const isolatedMeshKey = useMemo(() => {
+    if (!activeComp) return 'cpu';
+    if (activeComp.id === 'cpu') {
+      if (cpuVariant === 'pga') return 'cpu_pga';
+      if (cpuVariant === 'bga') return 'cpu_bga';
+      return 'cpu';
+    }
+    if (activeComp.id === 'ram') {
+      if (ramVariant === 'bare') return 'ram_ddr5_bare';
+      if (ramVariant === 'ddr4') return 'ram_ddr4';
+      return 'ram';
+    }
+    return activeComp.meshId;
+  }, [activeComp, cpuVariant, ramVariant]);
+
+  const hasTeardown = Boolean(activeComp && TEARDOWN_IDS.has(activeComp.id));
+  const dimSpec = activeComp ? PHYSICAL_DIMENSION_SPECS[activeComp.id] : undefined;
+  const refPhoto = useMemo(
+    () => getReferencePhotosForSubject(activeComp?.id ?? 'cpu')[0],
+    [activeComp?.id]
+  );
+
   return (
     <div className="h-full flex flex-col lg:flex-row overflow-hidden">
       {/* Main Library Area */}
@@ -64,8 +118,8 @@ export const LibraryView: React.FC = () => {
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
               {language === 'ar'
-                ? 'موسوعة تقنية ثنائية اللغة لكل مكون عتادي مع معاينة ثلاثية الأبعاد قابلة للتدوير وقاموس مصطلحات IT.'
-                : 'Bilingual hardware encyclopedia with interactive 3D previews, bookmarks, and technical IT glossary.'}
+                ? 'موسوعة تقنية ثنائية اللغة لكل مكون مع معاينة 3D تفكيكية للطبقات، صور حقيقية مرخصة، وقاموس مصطلحات IT.'
+                : 'Bilingual hardware encyclopedia with interactive 3D layer teardowns, verified real photographs, and IT glossary.'}
             </p>
           </div>
 
@@ -185,6 +239,7 @@ export const LibraryView: React.FC = () => {
                   <button
                     key={comp.id}
                     type="button"
+                    data-testid={`library-card-${comp.id}`}
                     onClick={() => selectComponent(comp.id, true)}
                     className={`text-start p-4 rounded-xl border transition-colors flex flex-col justify-between gap-3 ${
                       isSelected
@@ -198,6 +253,11 @@ export const LibraryView: React.FC = () => {
                           {language === 'ar' ? comp.nameAr : comp.nameEn}
                         </h3>
                         <div className="flex items-center gap-1 shrink-0">
+                          {TEARDOWN_IDS.has(comp.id) && (
+                            <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-400 text-[10px] font-mono">
+                              3D+
+                            </span>
+                          )}
                           {isMastered && <CheckCircle2 className="w-4 h-4 text-emerald-500" />}
                           {isBookmarked && <Bookmark className="w-4 h-4 text-amber-500" />}
                         </div>
@@ -238,21 +298,174 @@ export const LibraryView: React.FC = () => {
         )}
       </div>
 
-      {/* Right Interactive 3D Preview + Inspector Drawer */}
-      <div className="w-full lg:w-[400px] xl:w-[430px] shrink-0 border-t lg:border-t-0 lg:border-s border-slate-200 dark:border-slate-800 flex flex-col h-[520px] lg:h-full bg-white dark:bg-slate-900">
-        <div className="h-52 border-b border-slate-200 dark:border-slate-800 relative bg-slate-100 dark:bg-slate-950">
-          <HardwareViewport3D
-            mode="isolated"
-            isolatedMeshKey={activeComp?.meshId ?? 'cpu'}
-            language={language}
-            theme={theme}
-            compact
-            testId="library-3d-preview"
-          />
-          <div className="absolute bottom-2 start-2 px-2 py-0.5 rounded bg-slate-950/80 text-[11px] font-mono text-slate-200">
-            360° · {activeComp?.abbreviation}
+      {/* Right Interactive 3D Teardown Preview + Real Photo Toggle + Inspector Drawer */}
+      <div className="w-full lg:w-[420px] xl:w-[460px] shrink-0 border-t lg:border-t-0 lg:border-s border-slate-200 dark:border-slate-800 flex flex-col h-[580px] lg:h-full bg-white dark:bg-slate-900">
+        {/* Preview Mode Header */}
+        <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-950/60 text-xs">
+          <div className="flex items-center p-0.5 rounded-md bg-slate-200/70 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setPreviewMode('3d')}
+              className={`px-2 py-0.5 rounded text-[11px] font-medium transition-colors ${
+                previewMode === '3d'
+                  ? 'bg-sky-600 text-white'
+                  : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              3D GLB
+            </button>
+            <button
+              type="button"
+              data-testid="library-real-photo-toggle"
+              onClick={() => setPreviewMode('photo')}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium transition-colors ${
+                previewMode === 'photo'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              <Camera className="w-3 h-3" />
+              {language === 'ar' ? 'صورة حقيقية' : 'Real Photo'}
+            </button>
           </div>
+
+          {/* CPU / RAM Architecture Variant Switchers */}
+          {previewMode === '3d' && activeComp?.id === 'cpu' && (
+            <div className="flex items-center gap-0.5 font-mono text-[10px]">
+              {(['lga', 'pga', 'bga'] as CpuPackageVariant[]).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  data-testid={`cpu-variant-${v}`}
+                  onClick={() => setCpuVariant(v)}
+                  className={`px-2 py-0.5 rounded uppercase border ${
+                    cpuVariant === v
+                      ? 'bg-sky-600 text-white border-sky-500'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {previewMode === '3d' && activeComp?.id === 'ram' && (
+            <div className="flex items-center gap-0.5 text-[10px]">
+              {(
+                [
+                  { id: 'ddr5', label: 'DDR5' },
+                  { id: 'bare', label: language === 'ar' ? 'PCB مكشوف' : 'Bare PCB' },
+                  { id: 'ddr4', label: 'DDR4' },
+                ] as const
+              ).map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  data-testid={`ram-variant-${v.id}`}
+                  onClick={() => setRamVariant(v.id)}
+                  className={`px-2 py-0.5 rounded border ${
+                    ramVariant === v.id
+                      ? 'bg-sky-600 text-white border-sky-500'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
+
+        {/* 3D Viewport OR Verified Real Wikimedia Photograph */}
+        <div className="h-60 border-b border-slate-200 dark:border-slate-800 relative bg-slate-100 dark:bg-slate-950">
+          {previewMode === '3d' ? (
+            <>
+              <HardwareViewport3D
+                mode="isolated"
+                isolatedMeshKey={isolatedMeshKey}
+                componentExplodeFactor={teardownFactor}
+                quality={graphicsQuality}
+                language={language}
+                theme={theme}
+                compact
+                testId="library-3d-preview"
+              />
+              <div className="absolute bottom-2 start-2 px-2 py-0.5 rounded bg-slate-950/85 text-[11px] font-mono text-slate-200">
+                360° · {isolatedMeshKey}
+              </div>
+            </>
+          ) : (
+            <div className="w-full h-full flex flex-col bg-slate-950">
+              <img
+                src={refPhoto.localPath}
+                alt={bi(language, refPhoto.title)}
+                className="w-full flex-1 min-h-0 object-contain"
+              />
+              <div className="px-3 py-1.5 bg-slate-900 border-t border-slate-800 flex items-center justify-between gap-2 text-[10px] text-slate-300">
+                <span className="truncate">
+                  {refPhoto.author} · {refPhoto.license}
+                </span>
+                <a
+                  href={refPhoto.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-sky-400 hover:underline shrink-0"
+                >
+                  Wikimedia
+                  <ExternalLink className="w-2.5 h-2.5" />
+                </a>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Layer Teardown Slider + Dimensions & Factory-Sealed Cutaway Warning */}
+        <div className="px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 space-y-2 bg-slate-50/70 dark:bg-slate-950/40">
+          {previewMode === '3d' && hasTeardown && (
+            <label className="flex items-center justify-between gap-3 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-sky-700 dark:text-sky-400 whitespace-nowrap">
+                <Layers className="w-3.5 h-3.5" />
+                {bi(language, UI_STRINGS.controls.teardown)}
+              </span>
+              <input
+                type="range"
+                data-testid="library-teardown-slider"
+                min={0}
+                max={100}
+                value={Math.round(teardownFactor * 100)}
+                onChange={(e) => setTeardownFactor(Number(e.target.value) / 100)}
+                className="flex-1 accent-sky-600"
+                aria-label={bi(language, UI_STRINGS.controls.teardown)}
+              />
+              <span className="font-mono text-[11px] w-8 text-end tabular-nums">
+                {Math.round(teardownFactor * 100)}%
+              </span>
+            </label>
+          )}
+
+          {dimSpec && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+                <span className="inline-flex items-center gap-1 font-mono">
+                  <Ruler className="w-3 h-3 text-sky-500" />
+                  {dimSpec.dimensionsMm}
+                </span>
+                <span className="text-[10px] text-slate-500">{dimSpec.standardRef}</span>
+              </div>
+              {dimSpec.safetyClass === 'factory-sealed-cutaway' && (
+                <div
+                  data-testid="library-safety-warning"
+                  className="flex items-start gap-1.5 px-2.5 py-1.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-800 dark:text-amber-200"
+                >
+                  <ShieldAlert className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <span>{bi(language, dimSpec.safetyNote)}</span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
         <div className="flex-1 min-h-0">
           <ComponentInfoPanel />
         </div>
