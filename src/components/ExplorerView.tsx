@@ -4,8 +4,11 @@ import {
   Cable,
   ChevronDown,
   ChevronUp,
+  Crosshair,
   Eye,
   EyeOff,
+  Gauge,
+  Image as ImageIcon,
   Info,
   Layers,
   Maximize2,
@@ -13,13 +16,17 @@ import {
   Search,
   Sun,
   Tag,
+  X,
 } from 'lucide-react';
 import { HARDWARE_COMPONENTS } from '../data/components';
 import { bi, UI_STRINGS } from '../i18n/translations';
 import { useLabStore } from '../store/useLabStore';
 import { HardwareViewport3D, ViewportMode } from '../three/HardwareViewport3D';
-import { CameraPreset, LaptopProfile, LightingPreset, MotherboardFormFactor } from '../types/hardware';
+import { CameraPreset, GraphicsQuality, LaptopProfile, LightingPreset, MotherboardFormFactor } from '../types/hardware';
 import { ComponentInfoPanel } from './ComponentInfoPanel';
+
+const DESKTOP_REF_IMAGE = '/src/assets/images/desktop_internals_ref_1795961637373.jpg';
+const LAPTOP_REF_IMAGE = '/src/assets/images/laptop_internals_ref_1795961637183.jpg';
 
 interface ExplorerViewProps {
   mode: 'desktop' | 'laptop' | 'motherboard';
@@ -33,6 +40,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
   const language = useLabStore((s) => s.language);
   const theme = useLabStore((s) => s.theme);
   const graphicsQuality = useLabStore((s) => s.graphicsQuality);
+  const setGraphicsQuality = useLabStore((s) => s.setGraphicsQuality);
   const reducedMotion = useLabStore((s) => s.reducedMotion);
   const selectedComponentId = useLabStore((s) => s.selectedComponentId);
   const infoPanelOpen = useLabStore((s) => s.infoPanelOpen);
@@ -53,6 +61,8 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
   const [dockExpanded, setDockExpanded] = useState(true);
   const [treeOpen, setTreeOpen] = useState(false);
   const [treeQuery, setTreeQuery] = useState('');
+  const [refPhotoOpen, setRefPhotoOpen] = useState(false);
+  const [focusTrigger, setFocusTrigger] = useState(0);
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   const modeComponentIds = mode === 'desktop' ? DESKTOP_IDS : mode === 'laptop' ? LAPTOP_IDS : MOBO_IDS;
@@ -130,6 +140,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
           tracedComponentId={scene.tracedComponentId}
           cameraPreset={scene.cameraPreset}
           cameraTrigger={scene.cameraTrigger}
+          focusComponentTrigger={focusTrigger}
           onSelectComponent={(cid) => selectComponent(cid, true)}
           testId={`viewport-${mode}`}
         />
@@ -144,11 +155,11 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
             <span className="text-slate-500 dark:text-slate-400 hidden sm:inline whitespace-nowrap">
               {scene.isolatedComponentId
                 ? language === 'ar'
-                  ? 'وضع العزل 360°'
-                  : '360° Isolated Part'
+                  ? 'وضع العزل 360° (GLB)'
+                  : '360° Isolated GLB Part'
                 : language === 'ar'
-                  ? 'نموذج تعليمي إجرائي 3D'
-                  : 'Procedural 3D Educational Model'}
+                  ? 'نموذج GLB ثلاثي الأبعاد PBR'
+                  : 'PBR GLB 3D Hardware Model'}
             </span>
           </div>
 
@@ -253,6 +264,35 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
             {language === 'ar' ? 'تفاصيل المكون' : 'Inspector'}
           </button>
 
+          {(mode === 'desktop' || mode === 'laptop') && !scene.isolatedComponentId && (
+            <button
+              type="button"
+              data-testid="toggle-reference-photo-btn"
+              onClick={() => setRefPhotoOpen((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap ${
+                refPhotoOpen
+                  ? 'bg-emerald-600 text-white border-emerald-500'
+                  : 'bg-white/95 dark:bg-slate-900/95 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-sky-500'
+              }`}
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+              {language === 'ar' ? 'صورة مرجعية حقيقية' : 'Real Reference Photo'}
+            </button>
+          )}
+
+          {selectedComponentId && !scene.isolatedComponentId && (
+            <button
+              type="button"
+              onClick={() => setFocusTrigger((n) => n + 1)}
+              aria-label={language === 'ar' ? 'تركيز الكاميرا على المكون' : 'Focus Selected Component'}
+              title={language === 'ar' ? 'تركيز الكاميرا على المكون' : 'Focus Selected Component'}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border bg-white/95 dark:bg-slate-900/95 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-sky-500 transition-colors whitespace-nowrap"
+            >
+              <Crosshair className="w-3.5 h-3.5" />
+              {language === 'ar' ? 'تركيز' : 'Focus'}
+            </button>
+          )}
+
           {scene.isolatedComponentId && (
             <button
               type="button"
@@ -264,6 +304,48 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
             </button>
           )}
         </div>
+
+        {/* Real Studio Reference Photo Comparison Card (No backdrop-blur over WebGL) */}
+        {refPhotoOpen && (mode === 'desktop' || mode === 'laptop') && !scene.isolatedComponentId && (
+          <div
+            data-testid="reference-photo-card"
+            className="absolute top-14 end-3 z-20 w-72 sm:w-80 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden"
+          >
+            <div className="px-3 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-semibold">
+              <span>
+                {mode === 'desktop'
+                  ? language === 'ar'
+                    ? 'مرجع فوتوغرافي: داخل الحاسوب المكتبي'
+                    : 'Studio Reference: Desktop PC Internals'
+                  : language === 'ar'
+                    ? 'مرجع فوتوغرافي: داخل الحاسوب المحمول'
+                    : 'Studio Reference: Laptop Internals'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setRefPhotoOpen(false)}
+                aria-label="Close reference photo"
+                className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <img
+              src={mode === 'desktop' ? DESKTOP_REF_IMAGE : LAPTOP_REF_IMAGE}
+              alt={mode === 'desktop' ? 'Real desktop PC internal hardware reference' : 'Real laptop internal hardware teardown reference'}
+              className="w-full h-48 object-cover bg-slate-950"
+            />
+            <div className="px-3 py-2 text-[11px] text-slate-600 dark:text-slate-400">
+              {mode === 'desktop'
+                ? language === 'ar'
+                  ? 'قارن تموضع المبرد الهوائي، بطاقة GPU ثلاثية المراوح، نافذة PSU وكابلات الطاقة المجدولة مع النموذج 3D.'
+                  : 'Compare the dual-tower cooler, triple-fan GPU heatsink, PSU shroud window, and combed cables with the 3D GLB model.'
+                : language === 'ar'
+                  ? 'اختر زاوية «سفلي» مع فك الغطاء السفلي لمقارنة أنابيب النحاس المسطحة، المروحتين، SO-DIMM والبطارية.'
+                  : 'Switch camera to "Bottom" with Bottom Cover removed to compare flattened copper heatpipes, radial blowers, SO-DIMM, and battery.'}
+            </div>
+          </div>
+        )}
 
         {/* Educational Legend for Motherboard Data-Flow Diagram vs Physical Topology */}
         {mode === 'motherboard' && scene.showDataFlow && (
@@ -347,7 +429,10 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                   >
                     <button
                       type="button"
-                      onClick={() => selectComponent(comp.id, true)}
+                      onClick={() => {
+                        selectComponent(comp.id, true);
+                        setFocusTrigger((n) => n + 1);
+                      }}
                       className="flex-1 text-start truncate hover:text-sky-600 dark:hover:text-sky-400"
                     >
                       <span>{language === 'ar' ? comp.nameAr : comp.nameEn}</span>
@@ -524,8 +609,42 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                 ))}
               </div>
 
-              {/* Lighting, Reset, Fullscreen */}
+              {/* Fidelity Mode, Lighting, Reset, Fullscreen */}
               <div className="flex items-center gap-1 border-s border-slate-200 dark:border-slate-800 ps-3">
+                <button
+                  type="button"
+                  data-testid="cycle-fidelity-btn"
+                  onClick={() => {
+                    const order: GraphicsQuality[] = ['high', 'balanced', 'low'];
+                    const next = order[(order.indexOf(graphicsQuality) + 1) % order.length];
+                    setGraphicsQuality(next);
+                  }}
+                  title={
+                    language === 'ar'
+                      ? 'تبديل دقة العرض (عالية / متوازنة / وضع الأجهزة الضعيفة)'
+                      : 'Switch Graphics Fidelity (High / Balanced / Low-End Fallback)'
+                  }
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium transition-colors whitespace-nowrap ${
+                    graphicsQuality === 'low'
+                      ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  <Gauge className="w-3.5 h-3.5" />
+                  <span>
+                    {graphicsQuality === 'high'
+                      ? language === 'ar'
+                        ? 'دقة عالية'
+                        : 'High PBR'
+                      : graphicsQuality === 'balanced'
+                        ? language === 'ar'
+                          ? 'متوازن'
+                          : 'Balanced'
+                        : language === 'ar'
+                          ? 'أداء خفيف'
+                          : 'Low-End'}
+                  </span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {

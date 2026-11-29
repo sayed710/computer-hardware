@@ -1,0 +1,243 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { HardwareMaterialLibrary, hydrateGltfMaterials } from '../materials';
+import {
+  buildRealisticAioCooler,
+  buildRealisticAirCooler,
+  buildRealisticCaseFan,
+  buildRealisticCpu,
+  buildRealisticDesktopChassis,
+  buildRealisticGpu,
+  buildRealisticHdd,
+  buildRealisticLaptopBattery,
+  buildRealisticLaptopChassisParts,
+  buildRealisticLaptopCooling,
+  buildRealisticMotherboard,
+  buildRealisticNvmeSsd,
+  buildRealisticPsu,
+  buildRealisticRamStick,
+  buildRealisticSataSsd,
+  buildRealisticSoDimm,
+  buildRealisticWifiCard,
+} from '../builders/cadHardwareModels';
+
+export interface ManifestAssetRecord {
+  id: string;
+  path: string;
+  category: 'component' | 'board' | 'chassis';
+  componentId: string;
+  description: string;
+  triangles: number;
+  bytes: number;
+  preserveEmbeddedMaterials: boolean;
+  meshToComponentMap: Record<string, string>;
+  license: string;
+  source: string;
+}
+
+export interface HardwareAssetManifest {
+  schemaVersion: string;
+  generator: string;
+  generatedAt: string;
+  notes: string;
+  summary: {
+    assetCount: number;
+    totalTriangles: number;
+    totalBytes: number;
+    totalKilobytes: number;
+  };
+  assets: ManifestAssetRecord[];
+}
+
+THREE.Cache.enabled = true;
+
+const gltfLoader = new GLTFLoader();
+let manifestPromise: Promise<HardwareAssetManifest | null> | null = null;
+const rawGlbCache = new Map<string, Promise<THREE.Group>>();
+
+/**
+ * Loads and caches /models/manifest.json documenting all GLB models, mesh-to-component
+ * ID mappings, and open licenses.
+ */
+export function loadHardwareManifest(): Promise<HardwareAssetManifest | null> {
+  if (!manifestPromise) {
+    manifestPromise = fetch('/models/manifest.json')
+      .then((res) => (res.ok ? (res.json() as Promise<HardwareAssetManifest>) : null))
+      .catch(() => null);
+  }
+  return manifestPromise;
+}
+
+const DEFAULT_ASSET_PATHS: Record<string, string> = {
+  cpu_desktop: '/models/components/cpu_desktop.glb',
+  cpu_mobile_bga: '/models/components/cpu_mobile_bga.glb',
+  ram_ddr5: '/models/components/ram_ddr5.glb',
+  ram_ddr4: '/models/components/ram_ddr4.glb',
+  ram_sodimm: '/models/components/ram_sodimm.glb',
+  gpu_triple_fan: '/models/components/gpu_triple_fan.glb',
+  nvme_m2_2280: '/models/components/nvme_m2_2280.glb',
+  sata_ssd_25: '/models/components/sata_ssd_25.glb',
+  hdd_35: '/models/components/hdd_35.glb',
+  psu_modular: '/models/components/psu_modular.glb',
+  cooler_dual_tower: '/models/components/cooler_dual_tower.glb',
+  cooler_aio_240: '/models/components/cooler_aio_240.glb',
+  case_fan_120: '/models/components/case_fan_120.glb',
+  wifi_m2_2230: '/models/components/wifi_m2_2230.glb',
+  laptop_battery: '/models/components/laptop_battery.glb',
+  laptop_cooling_dual: '/models/components/laptop_cooling_dual.glb',
+  laptop_cooling_single: '/models/components/laptop_cooling_single.glb',
+  motherboard_atx: '/models/boards/motherboard_atx.glb',
+  motherboard_matx: '/models/boards/motherboard_matx.glb',
+  motherboard_itx: '/models/boards/motherboard_itx.glb',
+  desktop_mid_tower: '/models/chassis/desktop_mid_tower.glb',
+  laptop_business: '/models/chassis/laptop_business.glb',
+  laptop_gaming: '/models/chassis/laptop_gaming.glb',
+  laptop_ultrabook: '/models/chassis/laptop_ultrabook.glb',
+};
+
+/**
+ * Temporary fallback builder used ONLY if an external .glb file fails to fetch/parse.
+ */
+function buildFallbackAsset(assetId: string, mats: HardwareMaterialLibrary): THREE.Group {
+  switch (assetId) {
+    case 'cpu_desktop':
+      return buildRealisticCpu(mats, false);
+    case 'cpu_mobile_bga':
+      return buildRealisticCpu(mats, true);
+    case 'ram_ddr5':
+      return buildRealisticRamStick(mats, true);
+    case 'ram_ddr4':
+      return buildRealisticRamStick(mats, false);
+    case 'ram_sodimm':
+      return buildRealisticSoDimm(mats);
+    case 'gpu_triple_fan':
+      return buildRealisticGpu(mats);
+    case 'nvme_m2_2280':
+      return buildRealisticNvmeSsd(mats);
+    case 'sata_ssd_25':
+      return buildRealisticSataSsd(mats);
+    case 'hdd_35':
+      return buildRealisticHdd(mats);
+    case 'psu_modular':
+      return buildRealisticPsu(mats);
+    case 'cooler_dual_tower':
+      return buildRealisticAirCooler(mats);
+    case 'cooler_aio_240':
+      return buildRealisticAioCooler(mats);
+    case 'case_fan_120':
+      return buildRealisticCaseFan(mats, 0.96);
+    case 'wifi_m2_2230':
+      return buildRealisticWifiCard(mats);
+    case 'laptop_battery':
+      return buildRealisticLaptopBattery(mats);
+    case 'laptop_cooling_dual':
+      return buildRealisticLaptopCooling(mats, true);
+    case 'laptop_cooling_single':
+      return buildRealisticLaptopCooling(mats, false);
+    case 'motherboard_atx':
+      return buildRealisticMotherboard(mats, 'ATX', true);
+    case 'motherboard_matx':
+      return buildRealisticMotherboard(mats, 'Micro-ATX', true);
+    case 'motherboard_itx':
+      return buildRealisticMotherboard(mats, 'Mini-ITX', true);
+    case 'desktop_mid_tower': {
+      const { shellGroup, sidePanelGroup } = buildRealisticDesktopChassis(mats);
+      shellGroup.name = 'hw_pc_case_shell';
+      sidePanelGroup.name = 'hw_pc_case_panel';
+      const g = new THREE.Group();
+      g.add(shellGroup, sidePanelGroup);
+      return g;
+    }
+    case 'laptop_business':
+    case 'laptop_gaming':
+    case 'laptop_ultrabook': {
+      const prof = assetId.replace('laptop_', '') as 'business' | 'gaming' | 'ultrabook';
+      const p = buildRealisticLaptopChassisParts(mats, prof);
+      p.deckGroup.name = 'hw_laptop_deck';
+      p.lidPivot.name = 'hw_laptop_lid_pivot';
+      p.lidGroup.name = 'hw_laptop_lid';
+      p.internalMotherboardGroup.name = 'hw_laptop_board';
+      p.bottomCoverGroup.name = 'hw_laptop_bottom';
+      const g = new THREE.Group();
+      g.userData.dims = p.dims;
+      g.add(p.deckGroup, p.lidPivot, p.internalMotherboardGroup, p.bottomCoverGroup);
+      return g;
+    }
+    default:
+      return buildRealisticCpu(mats, false);
+  }
+}
+
+/**
+ * Propagates stable educational `componentId` tags across the loaded GLB mesh
+ * hierarchy using both embedded glTF node extras and manifest mesh-ID mappings.
+ */
+function applyManifestComponentMappings(
+  root: THREE.Object3D,
+  record?: ManifestAssetRecord
+): void {
+  const meshMap = record?.meshToComponentMap ?? {};
+  const fallbackCid = record?.componentId;
+
+  const walk = (node: THREE.Object3D, inheritedCid?: string) => {
+    const mapped = node.name ? meshMap[node.name] : undefined;
+    const explicit = typeof node.userData?.componentId === 'string' ? node.userData.componentId : undefined;
+    const cid = mapped || explicit || inheritedCid || fallbackCid;
+    if (cid) {
+      node.userData.componentId = cid;
+    }
+    for (const child of node.children) {
+      walk(child, cid);
+    }
+  };
+  walk(root);
+}
+
+/**
+ * Lazily loads a binary GLB hardware asset from /public/models/, caches the parsed
+ * scene graph in memory, clones a fresh instance, maps mesh IDs to educational
+ * component IDs, and hydrates full 5-channel PBR materials.
+ */
+export async function loadHardwareGlb(
+  assetId: string,
+  mats: HardwareMaterialLibrary
+): Promise<THREE.Group> {
+  const manifest = await loadHardwareManifest();
+  const record = manifest?.assets.find((a) => a.id === assetId);
+  const url = record?.path || DEFAULT_ASSET_PATHS[assetId];
+
+  if (!url) {
+    return buildFallbackAsset(assetId, mats);
+  }
+
+  try {
+    let cachedPromise = rawGlbCache.get(url);
+    if (!cachedPromise) {
+      cachedPromise = gltfLoader.loadAsync(url).then((gltf) => {
+        const sceneRoot = gltf.scene;
+        // Unwrap single synthetic root wrapper if GLTFExporter nested it
+        return sceneRoot;
+      });
+      rawGlbCache.set(url, cachedPromise);
+    }
+
+    const template = await cachedPromise;
+    const clone = template.clone(true);
+
+    // Clone geometry references cleanly? Note: template.clone(true) shares BufferGeometries
+    // (ideal for memory efficiency!), so mark geometries as shared so scene disposal won't kill cache!
+    clone.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        (child as THREE.Mesh).userData.sharedGlbGeometry = true;
+      }
+    });
+
+    applyManifestComponentMappings(clone, record);
+    hydrateGltfMaterials(clone, mats, Boolean(record?.preserveEmbeddedMaterials));
+    return clone;
+  } catch (err) {
+    // Graceful temporary fallback if offline or asset missing
+    console.warn(`[HardwareLab GLB] Falling back to procedural CAD for ${assetId}:`, err);
+    return buildFallbackAsset(assetId, mats);
+  }
+}

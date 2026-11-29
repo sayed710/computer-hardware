@@ -3,50 +3,50 @@
 ## Stack & Design Principles
 
 - **Frontend**: React 19, TypeScript, Vite 8, Tailwind CSS v4 (`@custom-variant dark`), Lucide icons.
-- **3D Engine**: Native `three` (`THREE.WebGLRenderer`, `OrbitControls`, `RoomEnvironment` PMREM studio lighting) wrapped in a single-mount React component (`src/three/HardwareViewport3D.tsx`) to guarantee deterministic GPU resource lifecycle and smooth rendering on both hardware GPUs and software WebGL (`SwiftShader`/`llvmpipe`).
+- **3D Engine & GLB Asset Pipeline**: Native `three` (`THREE.WebGLRenderer`, `GLTFLoader`, `OrbitControls`, custom Procedural Studio Softbox `PMREMGenerator` environment lighting, `RectAreaLight` studio key on GPU) wrapped in a single-mount React component (`src/three/HardwareViewport3D.tsx`). All 24 hardware components, motherboards, and desktop/laptop chassis assemblies are loaded lazily as real **binary glTF 2.0 (`.glb`)** files from `/public/models/` indexed by `/public/models/manifest.json`.
+- **5-Channel PBR Materials**: `src/three/textures.ts` and `src/three/materials.ts` synthesize multi-channel BaseColor (sRGB), Sobel tangent-space Normal, Roughness, Metalness, and Ambient Occlusion maps at runtime and hydrate loaded `.glb` material slots (`mat_*`) while supporting `preserveEmbeddedMaterials: true` for externally authored CC0/Blender models.
+- **High-Fidelity Default & Low-End Fallback**: Defaults to High PBR mode (`2048px` soft shadows, `1024px` PCB maps, clearcoat physical glass/silicon/aluminum), with instant 1-click switching to Balanced or Low-End Fallback mode (`512px` maps, standard materials, shadows disabled) without tearing down the WebGL context.
 - **State & Local-First Persistence**: Zustand (`src/store/useLabStore.ts`) persisted to `localStorage` with schema validation (`validateImportedProgress`) for JSON export/import. Zero mandatory external APIs, accounts, or paid backend services.
-- **Bilingual RTL/LTR**: Arabic (`ar`, `dir="rtl"`) is default; English (`en`, `dir="ltr"`) is selectable at any time without losing the active module, selected component, or simulator state. Standardized English hardware terms (CPU, GPU, NVMe, SO-DIMM, PCIe, VRM, UEFI, POST, SMART, ESD) are preserved across both languages.
+- **Bilingual RTL/LTR**: Arabic (`ar`, `dir="rtl"`) is default; English (`en`, `dir="ltr"`) is selectable at any time without losing the active module, selected component, or simulator state.
 
 ## Directory Structure
 
 ```text
+public/models/
+├── manifest.json                  # Complete GLB asset catalog, node->componentId maps & licenses
+├── components/*.glb               # 17 individual hardware component GLB models
+├── boards/*.glb                   # ATX, Micro-ATX, and Mini-ITX motherboard GLBs
+└── chassis/*.glb                  # Desktop mid-tower & 3 laptop profile unibody GLBs
+
+scripts/
+└── generateGlbAssets.ts           # Offline CAD-to-GLB baker (GLTFExporter + vertex welding)
+
 src/
 ├── types/hardware.ts              # Domain TypeScript contracts
 ├── i18n/translations.ts           # Bilingual UI strings & bi() helper
-├── data/
-│   ├── components.ts              # 22-field hardware encyclopedia + glossary
-│   ├── compatibility.ts           # Desktop & laptop compatibility catalogs
-│   ├── simulations.ts             # 13 PC build steps + 10 laptop repair steps
-│   ├── troubleshooting.ts         # CompTIA A+ IT Support diagnostic scenarios
-│   ├── quizzes.ts                 # 3 learning paths, 12 questions, 8 flashcards
-│   ├── comparisons.ts             # 14 side-by-side comparison pairs
-│   └── maintenance.ts             # Safety/maintenance lessons + conceptual thermal math
+├── data/                          # Hardware encyclopedia, compatibility, simulations, quizzes
 ├── engine/                        # Pure, UI-independent logic (unit tested via node:test)
-│   ├── compatibilityEngine.ts
-│   ├── assemblyEngine.ts
-│   ├── troubleshootingEngine.ts
-│   ├── quizEngine.ts
-│   └── labEngines.test.ts
 ├── store/useLabStore.ts           # Zustand store + localStorage persistence
 ├── three/
-│   ├── textures.ts                # Procedural CanvasTexture generators (PCB, metal, vents, screen)
-│   ├── materials.ts               # Shared PBR materials + software-WebGL glass fallback
-│   ├── HardwareViewport3D.tsx     # Interactive 3D viewport, raycasting, labels, on-demand render loop
+│   ├── assets/glbAssetLoader.ts   # Lazy GLTFLoader, cache, manifest mesh-ID mapping & fallback
+│   ├── textures.ts                # 5-channel PBR texture & Sobel normal map synthesizer
+│   ├── materials.ts               # PBR material library & hydrateGltfMaterials()
+│   ├── HardwareViewport3D.tsx     # Interactive 3D viewport, studio softbox PMREM, raycasting, labels
 │   └── builders/
-│       ├── componentMeshes.ts     # Composite multi-part 3D hardware builders
-│       └── hardwareScenes.ts      # Desktop, Laptop, Motherboard & Isolated studio scenes
+│       ├── cadPrimitives.ts       # Beveled CAD geometry, airfoil fans, flattened heatpipes, braided cables
+│       ├── cadHardwareModels.ts   # Source CAD geometry specs & fallback builders
+│       └── hardwareScenes.ts      # Async GLB scene assemblers (Desktop, Laptop, Motherboard, Isolated)
 └── components/                    # Modular React views for all 12 modules + LayoutShell
 ```
 
 ## 3D Performance & Lifecycle Safeguards
 
+- **Lazy Per-Device GLB Loading & Caching**: Only the `.glb` models required by the active device mode are fetched via `Promise.all` and cached in memory (`THREE.Cache` + scene clone sharing `BufferGeometry`).
 - **On-Demand Coalesced Rendering**: `HardwareViewport3D` renders only when camera controls, animations, hover/selection, or scene toggles change (`requestRender()`), with `WebGL2` `fenceSync` pacing (`afterDraw`) on software WebGL renderers.
-- **Single-Mount WebGL Context**: Dynamic React props flow through a ref (`propsRef`), preventing WebGL context destruction/recreation on theme, language, or selection changes.
-- **Full GPU Disposal**: Geometries, materials, procedural `CanvasTexture` instances, `PMREMGenerator` environment targets, and `OrbitControls` listeners are disposed cleanly on unmount.
-- **Context-Loss Fallback**: Handles `webglcontextlost` / `webglcontextrestored` gracefully without crashing the page.
+- **Single-Mount WebGL Context**: Dynamic React props flow through `propsRef`, preventing WebGL context destruction/recreation on theme, language, quality, or selection changes.
+- **Full GPU Disposal**: Scene-local geometries, materials, procedural `CanvasTexture` instances, `PMREMGenerator` environment targets, and `OrbitControls` listeners are disposed cleanly on unmount without corrupting shared cached GLB geometries.
 
-## Extending the Platform
+## Extending & Swapping 3D Models
 
-- **Add a Component**: Add a `HardwareComponentDoc` entry in `src/data/components.ts` and register its 3D builder mesh key in `src/three/builders/componentMeshes.ts`.
-- **Add a GLTF/GLB Model**: Load verified CC0/open-license `.glb` models via `GLTFLoader` inside `src/three/builders/` and tag child meshes with `userData.componentId` so raycasting, isolation, and exploded views work seamlessly.
-- **Add a Language**: Extend `Language` in `src/types/hardware.ts`, add the locale key to `BilingualText`, and update `bi()` in `src/i18n/translations.ts`.
+- **Swap an External CC0/Blender `.glb`**: Drop the `.glb` into `/public/models/`, map its mesh node names in `/public/models/manifest.json` (`meshToComponentMap`), and set `"preserveEmbeddedMaterials": true` if it embeds its own PBR textures.
+- **Re-bake CAD `.glb` Assets**: Run `npx --yes tsx scripts/generateGlbAssets.ts` after modifying `src/three/builders/cadHardwareModels.ts`.

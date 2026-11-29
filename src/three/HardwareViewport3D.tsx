@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import {
   CameraPreset,
   DesktopCoolerType,
@@ -12,13 +12,13 @@ import {
   MotherboardFormFactor,
   ThemeMode,
 } from '../types/hardware';
-import { createProceduralTextures } from './textures';
-import { createMaterialLibrary } from './materials';
+import { createProceduralTextures, ProceduralTextures } from './textures';
+import { createMaterialLibrary, HardwareMaterialLibrary } from './materials';
 import {
-  buildDesktopPcScene,
-  buildIsolatedComponentScene,
-  buildLaptopScene,
-  buildMotherboardExplorerScene,
+  buildDesktopPcSceneAsync,
+  buildIsolatedComponentSceneAsync,
+  buildLaptopSceneAsync,
+  buildMotherboardExplorerSceneAsync,
   BuiltHardwareScene,
 } from './builders/hardwareScenes';
 
@@ -49,6 +49,7 @@ export interface HardwareViewport3DProps {
   visibleOnlyComponentIds?: string[] | null;
   cameraPreset?: CameraPreset;
   cameraTrigger?: number;
+  focusComponentTrigger?: number;
   compact?: boolean;
   onSelectComponent?: (componentId: string) => void;
   testId?: string;
@@ -68,6 +69,8 @@ const _vec3B = new THREE.Vector3();
 const _box3 = new THREE.Box3();
 const _ndc = new THREE.Vector2();
 
+let rectAreaLibInit = false;
+
 function detectSoftwareWebGL(): boolean {
   try {
     const canvas = document.createElement('canvas');
@@ -83,38 +86,106 @@ function detectSoftwareWebGL(): boolean {
   }
 }
 
-function getPresetCameraCoords(mode: ViewportMode, preset: CameraPreset): { pos: [number, number, number]; target: [number, number, number] } {
+/**
+ * Builds a high-dynamic-range procedural Photography Softbox Studio scene
+ * for PMREMGenerator baking. Produces crisp, realistic specular highlights
+ * along CNC aluminum bevels, brushed nickel IHS, copper heatpipes, and glass.
+ */
+function createStudioSoftboxEnvironmentScene(): THREE.Scene {
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x161d28);
+
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+  // Dark matte studio enclosure walls
+  const studioRoom = new THREE.Mesh(
+    new THREE.BoxGeometry(28, 18, 28),
+    new THREE.MeshBasicMaterial({ color: 0x151c27, side: THREE.BackSide })
+  );
+  envScene.add(studioRoom);
+
+  const addSoftbox = (
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    colorHex: number,
+    intensity: number,
+    rotX = 0,
+    rotY = 0
+  ) => {
+    const mat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(colorHex).multiplyScalar(intensity),
+    });
+    const m = new THREE.Mesh(boxGeo, mat);
+    m.scale.set(w, h, d);
+    m.position.set(x, y, z);
+    m.rotation.set(rotX, rotY, 0);
+    envScene.add(m);
+  };
+
+  // Large Overhead Diffused Softbox (primary metallic highlight band)
+  addSoftbox(10, 0.25, 6.5, 0, 8.2, 0.5, 0xfff8ee, 3.2);
+  // Front-Right Warm Key Softbox (reveals chassis & PCB depth)
+  addSoftbox(5.5, 5.2, 0.25, 7.5, 4.2, 8.2, 0xfff3e0, 2.7, 0, -0.58);
+  // Front-Left Cool Fill Strip (gives brushed aluminum crisp contrast)
+  addSoftbox(5.2, 4.6, 0.25, -8.4, 3.5, 6.8, 0xdbeafe, 1.9, 0, 0.62);
+  // Rear Rim Edge Light Strip (separates dark powder-coated steel from backdrop)
+  addSoftbox(12.5, 1.4, 0.25, 0, 5.8, -10.5, 0x93c5fd, 2.4);
+  // Subtle Lower Bounce Card (prevents bottom of GPUs & laptop internals from crushing to black)
+  addSoftbox(14, 0.2, 14, 0, -7.8, 0, 0x334155, 0.9);
+
+  return envScene;
+}
+
+function getPresetCameraCoords(
+  mode: ViewportMode,
+  preset: CameraPreset
+): { pos: [number, number, number]; target: [number, number, number] } {
   const isDesktop = mode === 'desktop';
-  const target: [number, number, number] = isDesktop ? [0, 2.1, 0] : mode === 'laptop' ? [0, 0.7, 0] : [0, 0.35, 0];
-  const dist = isDesktop ? 6.6 : mode === 'isolated' ? 3.9 : 4.9;
+  const target: [number, number, number] = isDesktop
+    ? [0, 2.15, 0]
+    : mode === 'laptop'
+      ? [0, 0.68, -0.05]
+      : [0, 0.34, 0];
+  const dist = isDesktop ? 6.25 : mode === 'isolated' ? 3.65 : 4.55;
 
   switch (preset) {
     case 'front':
-      return { pos: [0, target[1] + 0.15, dist], target };
+      return { pos: [0, target[1] + 0.14, dist], target };
     case 'back':
-      return { pos: [0, target[1] + 0.15, -dist], target };
+      return { pos: [0, target[1] + 0.14, -dist], target };
     case 'top':
-      return { pos: [0, target[1] + dist, 0.01], target };
+      return { pos: [0, target[1] + dist * 0.95, 0.02], target };
     case 'bottom':
-      return { pos: [0, target[1] - dist * 0.9, 0.45], target };
+      // Optimized close-up angle for inspecting laptop underside internals!
+      if (mode === 'laptop') {
+        return { pos: [0, -3.55, 0.45], target: [0, 0.12, -0.05] };
+      }
+      return { pos: [0, target[1] - dist * 0.88, 0.42], target };
     case 'left':
       return { pos: [-dist, target[1] + 0.2, 0], target };
     case 'right':
       return { pos: [dist, target[1] + 0.2, 0], target };
     case 'iso':
     default:
-      if (isDesktop) return { pos: [4.2, 3.2, 5.4], target };
-      if (mode === 'laptop') return { pos: [4.0, 3.05, 4.8], target: [0, 0.85, -0.1] };
-      if (mode === 'motherboard') return { pos: [2.7, 3.7, 3.3], target };
-      return { pos: [2.5, 2.1, 3.0], target };
+      if (isDesktop) return { pos: [3.85, 3.05, 5.9], target };
+      if (mode === 'laptop') return { pos: [3.95, 2.95, 4.75], target: [0, 0.72, -0.05] };
+      if (mode === 'motherboard') return { pos: [2.4, 3.35, 3.05], target };
+      return { pos: [2.3, 1.9, 2.8], target };
   }
 }
 
-function disposeObject3D(obj: THREE.Object3D) {
+function disposeSceneObject3D(obj: THREE.Object3D) {
   obj.traverse((child) => {
     if ((child as THREE.Mesh).isMesh) {
       const mesh = child as THREE.Mesh;
-      mesh.geometry?.dispose();
+      // Preserve cached GLB BufferGeometries while freeing scene-local cables/pipes
+      if (!mesh.userData.sharedGlbGeometry) {
+        mesh.geometry?.dispose();
+      }
     }
   });
 }
@@ -124,7 +195,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     mode,
     language,
     theme,
-    quality = 'balanced',
+    quality = 'high',
     reducedMotion = false,
     explodeFactor = 0,
     xrayMode = false,
@@ -145,6 +216,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     visibleOnlyComponentIds = null,
     cameraPreset = 'iso',
     cameraTrigger = 0,
+    focusComponentTrigger = 0,
     compact = false,
     onSelectComponent,
     testId = 'hardware-viewport-3d',
@@ -154,14 +226,16 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
   const [webglError, setWebglError] = useState<string | null>(null);
   const [hoveredLabel, setHoveredLabel] = useState<string | null>(null);
   const [labels, setLabels] = useState<LabelMarker[]>([]);
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [loadedAssetCount, setLoadedAssetCount] = useState(0);
 
-  // Store dynamic props in refs so WebGLRenderer mounts ONCE without teardown
   const propsRef = useRef(props);
   propsRef.current = props;
 
   const engineRef = useRef<{
     requestRender: () => void;
     rebuildScene: () => void;
+    rebuildQualityMaterials: () => void;
     applyVisualState: () => void;
     triggerCameraPreset: (preset: CameraPreset) => void;
     focusComponent: (componentId: string) => void;
@@ -187,12 +261,12 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
-    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.toneMappingExposure = 1.12;
+    renderer.shadowMap.enabled = !isSoftwareGl && (propsRef.current.quality ?? 'high') !== 'low';
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const applyPixelRatio = () => {
-      const q = propsRef.current.quality ?? 'balanced';
+      const q = propsRef.current.quality ?? 'high';
       const maxDpr = isSoftwareGl ? 1 : q === 'high' ? 2 : q === 'low' ? 1 : 1.5;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     };
@@ -210,13 +284,22 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
 
     const scene = new THREE.Scene();
 
-    // Mandatory Studio PMREM Environment Map (RoomEnvironment) on ALL devices
+    // Custom Procedural Studio Softbox PMREM Environment (active on ALL devices including software WebGL)
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envTarget = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
+    const studioEnvScene = createStudioSoftboxEnvironmentScene();
+    const envTarget = pmremGenerator.fromScene(studioEnvScene, 0.035);
     scene.environment = envTarget.texture;
     pmremGenerator.dispose();
+    studioEnvScene.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) {
+        (o as THREE.Mesh).geometry?.dispose();
+        const m = (o as THREE.Mesh).material;
+        if (Array.isArray(m)) m.forEach((x) => x.dispose());
+        else m?.dispose();
+      }
+    });
 
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.08, 100);
     const initialCam = getPresetCameraCoords(propsRef.current.mode, propsRef.current.cameraPreset ?? 'iso');
     camera.position.set(...initialCam.pos);
 
@@ -224,60 +307,83 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     controls.target.set(...initialCam.target);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.07;
-    controls.minDistance = 1.8;
-    controls.maxDistance = 15;
+    controls.minDistance = 1.25;
+    controls.maxDistance = 14.5;
     controls.enablePan = true;
     controls.update();
 
-    // 3-Point Warm Key / Cool Hemisphere / Rim Studio Lighting Rig
-    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.72);
+    // Studio 3-Point Key / Cool Fill / Rim Lighting Rig + Optional Softbox RectAreaLight on GPU
+    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.78);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff5e6, 1.55);
-    keyLight.position.set(5.5, 8.5, 6.0);
-    keyLight.castShadow = !isSoftwareGl;
-    keyLight.shadow.mapSize.set(1024, 1024);
-    keyLight.shadow.camera.left = -5;
-    keyLight.shadow.camera.right = 5;
-    keyLight.shadow.camera.top = 5;
-    keyLight.shadow.camera.bottom = -5;
-    keyLight.shadow.bias = -0.0005;
-    keyLight.shadow.normalBias = 0.02;
+    const keyLight = new THREE.DirectionalLight(0xfff6ea, 1.75);
+    keyLight.position.set(5.2, 8.8, 6.2);
+    keyLight.castShadow = !isSoftwareGl && (propsRef.current.quality ?? 'high') !== 'low';
+    const initShadowRes = (propsRef.current.quality ?? 'high') === 'high' ? 2048 : 1024;
+    keyLight.shadow.mapSize.set(initShadowRes, initShadowRes);
+    keyLight.shadow.camera.left = -4.8;
+    keyLight.shadow.camera.right = 4.8;
+    keyLight.shadow.camera.top = 5.2;
+    keyLight.shadow.camera.bottom = -4.2;
+    keyLight.shadow.bias = -0.0004;
+    keyLight.shadow.normalBias = 0.018;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.75);
-    rimLight.position.set(-5.5, 4.5, -5.5);
+    const fillLight = new THREE.DirectionalLight(0xc7d2fe, 1.05);
+    fillLight.position.set(-5.8, 4.2, 5.4);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0x93c5fd, 1.0);
+    rimLight.position.set(-4.8, 5.2, -5.8);
     scene.add(rimLight);
 
-    // Procedural Textures & Materials
-    const textures = createProceduralTextures(renderer.capabilities.getMaxAnisotropy());
-    const mats = createMaterialLibrary(textures, isSoftwareGl);
+    // Under-stage Studio Bounce Light (illuminates laptop teardown internals & GPU fans cleanly from below)
+    const underLight = new THREE.DirectionalLight(0xe2e8f0, 1.25);
+    underLight.position.set(0.8, -6.5, 2.4);
+    scene.add(underLight);
 
-    // Contact Shadow Grounding Disc + Subtle Technical Grid
-    const shadowPlane = new THREE.Mesh(
-      new THREE.CircleGeometry(4.2, 32),
-      new THREE.MeshBasicMaterial({
-        map: textures.contactShadow,
-        transparent: true,
-        opacity: 0.48,
-        depthWrite: false,
-      })
+    let overheadSoftbox: THREE.RectAreaLight | null = null;
+    if (!isSoftwareGl && (propsRef.current.quality ?? 'high') !== 'low') {
+      if (!rectAreaLibInit) {
+        RectAreaLightUniformsLib.init();
+        rectAreaLibInit = true;
+      }
+      overheadSoftbox = new THREE.RectAreaLight(0xfff8f0, 2.2, 5.5, 3.8);
+      overheadSoftbox.position.set(0.5, 6.2, 1.5);
+      overheadSoftbox.lookAt(0, 1.5, 0);
+      scene.add(overheadSoftbox);
+    }
+
+    // 5-Channel PBR Textures & Materials (supports dynamic high/low quality switching)
+    let activeQuality: GraphicsQuality = propsRef.current.quality ?? 'high';
+    let textures: ProceduralTextures = createProceduralTextures(
+      renderer.capabilities.getMaxAnisotropy(),
+      activeQuality
     );
+    let mats: HardwareMaterialLibrary = createMaterialLibrary(textures, isSoftwareGl, activeQuality);
+
+    // Soft Studio Contact Shadow Grounding Plane + Subtle Workbench Floor
+    const shadowPlaneMat = new THREE.MeshBasicMaterial({
+      map: textures.contactShadow,
+      transparent: true,
+      opacity: 0.58,
+      depthWrite: false,
+    });
+    const shadowPlane = new THREE.Mesh(new THREE.CircleGeometry(4.4, 48), shadowPlaneMat);
     shadowPlane.rotation.x = -Math.PI / 2;
-    shadowPlane.position.y = -0.01;
+    shadowPlane.position.y = -0.008;
     scene.add(shadowPlane);
 
-    const gridHelper = new THREE.GridHelper(10, 20, 0x334155, 0x1e293b);
-    gridHelper.position.y = -0.02;
+    const gridHelper = new THREE.GridHelper(11, 22, 0x334155, 0x1e293b);
+    gridHelper.position.y = -0.018;
     (gridHelper.material as THREE.Material).transparent = true;
-    (gridHelper.material as THREE.Material).opacity = 0.25;
+    (gridHelper.material as THREE.Material).opacity = 0.22;
     scene.add(gridHelper);
 
     let builtScene: BuiltHardwareScene | null = null;
     const contentHolder = new THREE.Group();
     scene.add(contentHolder);
 
-    // Highlight bounding box helper
     const selectionBox = new THREE.BoxHelper(new THREE.Object3D(), 0x38bdf8);
     selectionBox.visible = false;
     scene.add(selectionBox);
@@ -286,7 +392,6 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     hoverBox.visible = false;
     scene.add(hoverBox);
 
-    // Animation transition state (damped smoothly)
     let curExplode = propsRef.current.explodeFactor ?? 0;
     let curLidDeg = propsRef.current.laptopLidAngle ?? 112;
     let curPanelSlide = propsRef.current.sidePanelRemoved ? 1 : 0;
@@ -294,11 +399,11 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     let camTransition: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
     let hoveredComponentId: string | null = null;
 
-    // Coalesced On-Demand Render Loop with Software-WebGL fenceSync pacing
     let frameId = 0;
     let renderBusy = false;
     let renderDirty = false;
     let disposed = false;
+    let buildSequence = 0;
     let lastTickTime = performance.now();
 
     function afterDraw(cb: () => void) {
@@ -351,7 +456,6 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         const estW = Math.min(180, Math.max(68, labelText.length * 7.2 + 20));
         const estH = 26;
 
-        // Nudge vertically if colliding with an already placed label
         let collides = false;
         for (let attempt = 0; attempt < 4; attempt++) {
           collides = placedBoxes.some(
@@ -406,10 +510,10 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
           if (part.isRemovablePanel) {
             if (p.mode === 'desktop') {
               part.group.visible = curPanelSlide < 0.96;
-              part.group.position.set(0, 0, curPanelSlide * 1.9);
+              part.group.position.set(0, 0, curPanelSlide * 2.0);
             } else if (p.mode === 'laptop') {
               part.group.visible = curBottomSlide < 0.96;
-              part.group.position.set(0, -curBottomSlide * 1.6, 0);
+              part.group.position.set(0, -curBottomSlide * 1.65, 0);
             }
           } else {
             part.group.position.copy(part.basePosition).addScaledVector(part.explodeOffset, curExplode);
@@ -417,7 +521,6 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         }
 
         if (builtScene.lidPivot) {
-          // 0 deg = closed flat, 112 deg = comfortably open
           builtScene.lidPivot.rotation.x = -THREE.MathUtils.degToRad(curLidDeg);
         }
       }
@@ -432,8 +535,8 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
           camera.position.lerp(camTransition.pos, factor);
           controls.target.lerp(camTransition.target, factor);
           if (
-            camera.position.distanceTo(camTransition.pos) < 0.03 &&
-            controls.target.distanceTo(camTransition.target) < 0.03
+            camera.position.distanceTo(camTransition.pos) < 0.025 &&
+            controls.target.distanceTo(camTransition.target) < 0.025
           ) {
             camera.position.copy(camTransition.pos);
             controls.target.copy(camTransition.target);
@@ -456,7 +559,9 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       }
 
       const selPart = p.selectedComponentId
-        ? builtScene.parts.find((pt) => pt.componentId === p.selectedComponentId && pt.group.visible && !pt.isRemovablePanel)
+        ? builtScene.parts.find(
+            (pt) => pt.componentId === p.selectedComponentId && pt.group.visible && !pt.isRemovablePanel
+          )
         : undefined;
       if (selPart) {
         selectionBox.setFromObject(selPart.group);
@@ -467,7 +572,9 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
 
       const hovPart =
         hoveredComponentId && hoveredComponentId !== p.selectedComponentId
-          ? builtScene.parts.find((pt) => pt.componentId === hoveredComponentId && pt.group.visible && !pt.isRemovablePanel)
+          ? builtScene.parts.find(
+              (pt) => pt.componentId === hoveredComponentId && pt.group.visible && !pt.isRemovablePanel
+            )
           : undefined;
       if (hovPart) {
         hoverBox.setFromObject(hovPart.group);
@@ -517,26 +624,35 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     function updateThemeLighting() {
       const p = propsRef.current;
       const isDark = p.theme === 'dark';
-      const bgHex = isDark ? 0x0b111c : 0xf1f5f9;
+      const bgHex = isDark ? 0x0b1019 : 0xeff3f8;
       scene.background = new THREE.Color(bgHex);
-      scene.fog = new THREE.Fog(bgHex, 12, 26);
+      scene.fog = new THREE.Fog(bgHex, 13, 28);
 
       const preset = p.lightingPreset ?? 'studio';
       if (preset === 'bright') {
-        keyLight.intensity = 2.0;
-        hemiLight.intensity = 1.05;
-        rimLight.intensity = 0.9;
-        renderer.toneMappingExposure = 1.18;
+        keyLight.intensity = 2.35;
+        hemiLight.intensity = 1.15;
+        fillLight.intensity = 1.25;
+        rimLight.intensity = 1.1;
+        underLight.intensity = 1.45;
+        if (overheadSoftbox) overheadSoftbox.intensity = 2.9;
+        renderer.toneMappingExposure = 1.22;
       } else if (preset === 'contrast') {
-        keyLight.intensity = 1.85;
-        hemiLight.intensity = 0.4;
-        rimLight.intensity = 1.15;
-        renderer.toneMappingExposure = 1.05;
+        keyLight.intensity = 2.1;
+        hemiLight.intensity = 0.48;
+        fillLight.intensity = 0.55;
+        rimLight.intensity = 1.4;
+        underLight.intensity = 0.95;
+        if (overheadSoftbox) overheadSoftbox.intensity = 1.7;
+        renderer.toneMappingExposure = 1.08;
       } else {
-        keyLight.intensity = 1.55;
-        hemiLight.intensity = isDark ? 0.72 : 0.95;
-        rimLight.intensity = 0.75;
-        renderer.toneMappingExposure = 1.1;
+        keyLight.intensity = 1.85;
+        hemiLight.intensity = isDark ? 0.85 : 1.05;
+        fillLight.intensity = 1.05;
+        rimLight.intensity = 1.0;
+        underLight.intensity = 1.25;
+        if (overheadSoftbox) overheadSoftbox.intensity = 2.2;
+        renderer.toneMappingExposure = 1.15;
       }
       requestRender();
     }
@@ -570,11 +686,10 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         if (traced) {
           c.mesh.material = c.isPower ? mats.cablePowerAccent : mats.cableDataAccent;
         } else {
-          c.mesh.material = c.isPower ? mats.cableBlack : mats.cableDataAccent;
+          c.mesh.material = c.isPower ? mats.cableBraid : mats.cableDataAccent;
         }
       }
 
-      // Motherboard Data-Flow Educational Pipes
       if (builtScene.dataFlowGroup) {
         builtScene.dataFlowGroup.visible = Boolean(p.showDataFlow);
       }
@@ -583,28 +698,91 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       requestRender();
     }
 
-    function rebuildScene() {
-      if (builtScene) {
-        contentHolder.remove(builtScene.root);
-        disposeObject3D(builtScene.root);
-        builtScene = null;
-      }
+    async function rebuildScene() {
+      const seq = ++buildSequence;
       const p = propsRef.current;
-      if (p.isolatedMeshKey || p.mode === 'isolated') {
-        builtScene = buildIsolatedComponentScene(mats, p.isolatedMeshKey || p.selectedComponentId || 'cpu');
-      } else if (p.mode === 'laptop') {
-        builtScene = buildLaptopScene(mats, p.laptopProfile ?? 'business');
-      } else if (p.mode === 'motherboard') {
-        builtScene = buildMotherboardExplorerScene(mats, p.motherboardFormFactor ?? 'ATX');
-      } else {
-        builtScene = buildDesktopPcScene(mats, p.desktopCoolerType ?? 'air', p.visibleOnlyComponentIds);
+
+      const loadingTimer = window.setTimeout(() => {
+        if (!disposed && seq === buildSequence) {
+          setLoadingModels(true);
+        }
+      }, 120);
+
+      try {
+        let nextScene: BuiltHardwareScene;
+        if (p.isolatedMeshKey || p.mode === 'isolated') {
+          nextScene = await buildIsolatedComponentSceneAsync(
+            mats,
+            p.isolatedMeshKey || p.selectedComponentId || 'cpu'
+          );
+        } else if (p.mode === 'laptop') {
+          nextScene = await buildLaptopSceneAsync(mats, p.laptopProfile ?? 'business');
+        } else if (p.mode === 'motherboard') {
+          nextScene = await buildMotherboardExplorerSceneAsync(mats, p.motherboardFormFactor ?? 'ATX');
+        } else {
+          nextScene = await buildDesktopPcSceneAsync(
+            mats,
+            p.desktopCoolerType ?? 'air',
+            p.visibleOnlyComponentIds
+          );
+        }
+
+        window.clearTimeout(loadingTimer);
+
+        if (disposed || seq !== buildSequence) {
+          disposeSceneObject3D(nextScene.root);
+          return;
+        }
+
+        if (builtScene) {
+          contentHolder.remove(builtScene.root);
+          disposeSceneObject3D(builtScene.root);
+          builtScene = null;
+        }
+
+        builtScene = nextScene;
+        contentHolder.add(builtScene.root);
+        setLoadedAssetCount(builtScene.loadedAssetIds.length);
+        setLoadingModels(false);
+
+        if (!isSoftwareGl) {
+          renderer.compile(scene, camera);
+        }
+        applyVisualState();
+      } catch (err) {
+        window.clearTimeout(loadingTimer);
+        if (!disposed && seq === buildSequence) {
+          setLoadingModels(false);
+          console.error('[HardwareViewport3D] Scene assembly error:', err);
+        }
+      }
+    }
+
+    function rebuildQualityMaterials() {
+      const nextQ = propsRef.current.quality ?? 'high';
+      if (nextQ === activeQuality) return;
+      activeQuality = nextQ;
+
+      const oldMats = mats;
+      const oldTextures = textures;
+
+      textures = createProceduralTextures(renderer.capabilities.getMaxAnisotropy(), activeQuality);
+      mats = createMaterialLibrary(textures, isSoftwareGl, activeQuality);
+      shadowPlaneMat.map = textures.contactShadow;
+      shadowPlaneMat.needsUpdate = true;
+
+      const enableShadows = !isSoftwareGl && activeQuality !== 'low';
+      renderer.shadowMap.enabled = enableShadows;
+      keyLight.castShadow = enableShadows;
+      if (overheadSoftbox) {
+        overheadSoftbox.visible = enableShadows;
       }
 
-      contentHolder.add(builtScene.root);
-      if (!isSoftwareGl) {
-        renderer.compile(scene, camera);
-      }
-      applyVisualState();
+      applyPixelRatio();
+      rebuildScene().finally(() => {
+        oldMats.dispose();
+        oldTextures.dispose();
+      });
     }
 
     function triggerCameraPreset(preset: CameraPreset) {
@@ -625,9 +803,19 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       if (_box3.isEmpty()) return;
       _box3.getCenter(_vec3A);
       _box3.getSize(_vec3B);
-      const radius = Math.max(_vec3B.length() * 1.45, 2.2);
+      const radius = Math.max(_vec3B.length() * 1.35, 1.85);
+      // In laptop underside inspection, focus from below when bottom cover is removed
+      const fromBelow =
+        propsRef.current.mode === 'laptop' &&
+        propsRef.current.bottomCoverRemoved &&
+        componentId !== 'laptop_display' &&
+        componentId !== 'front_panel';
       camTransition = {
-        pos: new THREE.Vector3(_vec3A.x + radius * 0.65, _vec3A.y + radius * 0.45, _vec3A.z + radius * 0.85),
+        pos: new THREE.Vector3(
+          _vec3A.x + radius * 0.45,
+          fromBelow ? _vec3A.y - radius * 0.95 : _vec3A.y + radius * 0.42,
+          _vec3A.z + radius * 0.78
+        ),
         target: _vec3A.clone(),
       };
       requestRender();
@@ -636,13 +824,13 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     engineRef.current = {
       requestRender,
       rebuildScene,
+      rebuildQualityMaterials,
       applyVisualState,
       triggerCameraPreset,
       focusComponent,
       updateThemeLighting,
     };
 
-    // Cancel scripted camera transition immediately when user starts orbiting
     controls.addEventListener('start', () => {
       camTransition = null;
     });
@@ -650,7 +838,6 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       requestRender();
     });
 
-    // Raycasting for Hover & Click Selection (click vs drag detection)
     const raycaster = new THREE.Raycaster();
     let pointerDownPos = { x: 0, y: 0 };
     let lastHoverCheck = 0;
@@ -686,10 +873,18 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
 
     const onPointerUp = (e: PointerEvent) => {
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-      if (dist > 6) return; // User was orbiting/panning
+      if (dist > 6) return;
       const hit = pickComponent(e.clientX, e.clientY);
       if (hit && propsRef.current.onSelectComponent) {
         propsRef.current.onSelectComponent(hit.id);
+      }
+    };
+
+    const onDoubleClick = (e: MouseEvent) => {
+      const hit = pickComponent(e.clientX, e.clientY);
+      if (hit) {
+        propsRef.current.onSelectComponent?.(hit.id);
+        focusComponent(hit.id);
       }
     };
 
@@ -717,13 +912,13 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
 
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('pointerup', onPointerUp);
+    renderer.domElement.addEventListener('dblclick', onDoubleClick);
     renderer.domElement.addEventListener('pointermove', onPointerMove);
     renderer.domElement.addEventListener('pointerleave', onPointerLeave);
 
-    // WebGL Context Loss Safeguard
     const onContextLost = (e: Event) => {
       e.preventDefault();
-      setWebglError('WebGL rendering context was lost. Refresh or switch graphics quality to recover.');
+      setWebglError('WebGL rendering context was lost. Refresh or switch to Low-End Fallback mode.');
     };
     const onContextRestored = () => {
       setWebglError(null);
@@ -732,7 +927,6 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
-    // ResizeObserver for responsive viewport
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const w = Math.max(Math.floor(entry.contentRect.width), 200);
@@ -745,25 +939,26 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     });
     ro.observe(container);
 
-    // Initial scene setup
     updateThemeLighting();
     rebuildScene();
 
     return () => {
       disposed = true;
+      buildSequence++;
       cancelAnimationFrame(frameId);
       window.clearTimeout(frameId);
       ro.disconnect();
       controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('dblclick', onDoubleClick);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
-      if (builtScene) disposeObject3D(builtScene.root);
+      if (builtScene) disposeSceneObject3D(builtScene.root);
       shadowPlane.geometry.dispose();
-      (shadowPlane.material as THREE.Material).dispose();
+      shadowPlaneMat.dispose();
       mats.dispose();
       textures.dispose();
       envTarget.dispose();
@@ -772,11 +967,23 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     };
   }, []);
 
-  // Rebuild geometry when structural scene parameters change
+  // Rebuild async GLB scene when structural parameters change
   useEffect(() => {
     engineRef.current?.rebuildScene();
     engineRef.current?.triggerCameraPreset(cameraPreset);
-  }, [mode, laptopProfile, motherboardFormFactor, desktopCoolerType, isolatedMeshKey, JSON.stringify(visibleOnlyComponentIds)]);
+  }, [
+    mode,
+    laptopProfile,
+    motherboardFormFactor,
+    desktopCoolerType,
+    isolatedMeshKey,
+    JSON.stringify(visibleOnlyComponentIds),
+  ]);
+
+  // Switch PBR material fidelity tier cleanly without recreating WebGL context
+  useEffect(() => {
+    engineRef.current?.rebuildQualityMaterials();
+  }, [quality]);
 
   // Update visual toggles without tearing down geometry
   useEffect(() => {
@@ -792,7 +999,6 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     showDataFlow,
     selectedComponentId,
     tracedComponentId,
-    quality,
     reducedMotion,
     language,
     JSON.stringify(hiddenComponentIds),
@@ -807,6 +1013,12 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       engineRef.current?.triggerCameraPreset(cameraPreset);
     }
   }, [cameraPreset, cameraTrigger]);
+
+  useEffect(() => {
+    if (focusComponentTrigger > 0 && selectedComponentId) {
+      engineRef.current?.focusComponent(selectedComponentId);
+    }
+  }, [focusComponentTrigger, selectedComponentId]);
 
   if (webglError) {
     return (
@@ -827,10 +1039,21 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       data-testid={testId}
       data-scene-mode={isolatedMeshKey ? 'isolated' : mode}
       data-selected-component={selectedComponentId ?? 'none'}
+      data-glb-assets-loaded={loadedAssetCount}
+      data-graphics-quality={quality}
       className="relative w-full h-full overflow-hidden select-none"
     >
       {/* Dedicated isolated container for Three.js WebGL canvas */}
       <div ref={mountRef} className="w-full h-full" />
+
+      {/* Subtle GLB Loading Indicator (only shown when network fetch exceeds 120ms) */}
+      {loadingModels && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/35">
+          <div className="px-3.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-medium text-slate-200">
+            {language === 'ar' ? 'جاري تحميل نماذج GLB ثلاثية الأبعاد...' : 'Loading 3D GLB Hardware Models...'}
+          </div>
+        </div>
+      )}
 
       {/* Interactive 3D-Projected HTML Component Labels (no backdrop-blur over WebGL) */}
       {showLabels && !compact && labels.length > 0 && (

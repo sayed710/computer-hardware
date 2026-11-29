@@ -1,0 +1,419 @@
+{
+  "schemaVersion": "1.0.0",
+  "generator": "HardwareLab 3D CAD-to-GLB Asset Pipeline",
+  "generatedAt": "2026-11-29T14:31:07.250Z",
+  "notes": "All models are standard binary glTF 2.0 (.glb) assets with stable hw_* node names mapped to educational component IDs. Runtime PBR materials are hydrated by material slot name (mat_*) using 5-channel normal/roughness/metalness/AO maps. To swap in an externally authored Blender/CC0 .glb with embedded PBR textures, replace the .glb file and set preserveEmbeddedMaterials: true.",
+  "summary": {
+    "assetCount": 24,
+    "totalTriangles": 200856,
+    "totalBytes": 12582776,
+    "totalKilobytes": 12288
+  },
+  "assets": [
+    {
+      "id": "cpu_desktop",
+      "path": "/models/components/cpu_desktop.glb",
+      "category": "component",
+      "componentId": "cpu",
+      "description": "Desktop LGA CPU with multi-layer fiberglass substrate, nickel-plated stepped IHS, SMD caps, and underside gold contact pad array.",
+      "triangles": 1052,
+      "bytes": 76088,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_cpu": "cpu"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "cpu_mobile_bga",
+      "path": "/models/components/cpu_mobile_bga.glb",
+      "category": "component",
+      "componentId": "cpu",
+      "description": "Laptop BGA mobile SoC package with exposed mirror silicon die, surrounding SMD decoupling capacitors, and teal organic substrate.",
+      "triangles": 876,
+      "bytes": 63852,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_cpu": "cpu"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "ram_ddr5",
+      "path": "/models/components/ram_ddr5.glb",
+      "category": "component",
+      "componentId": "ram",
+      "description": "DDR5 DIMM desktop memory module with chamfered aluminum heatspreader, notched 288-pin gold edge fingers, and top diffuser bar.",
+      "triangles": 1472,
+      "bytes": 104540,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_ram": "ram"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "ram_ddr4",
+      "path": "/models/components/ram_ddr4.glb",
+      "category": "component",
+      "componentId": "ram",
+      "description": "DDR4 DIMM desktop memory module with low-profile anodized heatspreader and offset keying notch.",
+      "triangles": 1472,
+      "bytes": 104724,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_ram": "ram"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "ram_sodimm",
+      "path": "/models/components/ram_sodimm.glb",
+      "category": "component",
+      "componentId": "sodimm",
+      "description": "Laptop 262-pin SO-DIMM memory module with dual-rank BGA DRAM ICs, PMIC chip, and gold edge fingers.",
+      "triangles": 2016,
+      "bytes": 140464,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_sodimm": "sodimm"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "gpu_triple_fan",
+      "path": "/models/components/gpu_triple_fan.glb",
+      "category": "component",
+      "componentId": "gpu",
+      "description": "Triple-fan dedicated graphics card with sculpted shroud, 34-fin aluminum heatsink array, 4 copper heatpipes, brushed backplate, 12V-2x6 power header, and rear HDMI/DP ports.",
+      "triangles": 12004,
+      "bytes": 761616,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_gpu": "gpu"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "nvme_m2_2280",
+      "path": "/models/components/nvme_m2_2280.glb",
+      "category": "component",
+      "componentId": "nvme_ssd",
+      "description": "M.2 2280 PCIe 4.0 NVMe SSD with M-key gold pins, controller & NAND packages, graphene copper-foil thermal label, and mounting half-moon notch.",
+      "triangles": 1036,
+      "bytes": 75112,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_nvme_ssd": "nvme_ssd"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "sata_ssd_25",
+      "path": "/models/components/sata_ssd_25.glb",
+      "category": "component",
+      "componentId": "sata_ssd",
+      "description": "2.5-inch SATA III solid-state drive in chamfered aluminum enclosure with L-shaped 7-pin data and 15-pin power edge connectors.",
+      "triangles": 1040,
+      "bytes": 75904,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_sata_ssd": "sata_ssd"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "hdd_35",
+      "path": "/models/components/hdd_35.glb",
+      "category": "component",
+      "componentId": "hdd",
+      "description": "3.5-inch mechanical hard disk drive with cast-aluminum chassis, stamped stainless top cover, Torx fasteners, breather port, and underside PCB.",
+      "triangles": 1596,
+      "bytes": 99000,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_hdd": "hdd"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "psu_modular",
+      "path": "/models/components/psu_modular.glb",
+      "category": "component",
+      "componentId": "psu",
+      "description": "850W 80+ Gold fully modular ATX 3.1 power supply with honeycomb exhaust grille, C14 AC inlet, rocker switch, fan grille, and side branding plate.",
+      "triangles": 4348,
+      "bytes": 225212,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_psu": "psu"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "cooler_dual_tower",
+      "path": "/models/components/cooler_dual_tower.glb",
+      "category": "component",
+      "componentId": "cpu_cooler",
+      "description": "Dual-tower CPU air cooler with machined copper coldplate, 4 curved sintered copper U-heatpipes, dual 22-fin aluminum stacks, and 9-blade PWM fan.",
+      "triangles": 12760,
+      "bytes": 806836,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_cpu_cooler": "cpu_cooler",
+        "hw_case_fans": "cpu_cooler"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "cooler_aio_240",
+      "path": "/models/components/cooler_aio_240.glb",
+      "category": "component",
+      "componentId": "cpu_cooler",
+      "description": "240mm All-In-One liquid cooler with cylindrical pump block, copper coldplate, braided coolant tubes, finned radiator, and dual 120mm PWM fans.",
+      "triangles": 11740,
+      "bytes": 730920,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_cpu_cooler": "cpu_cooler",
+        "hw_case_fans": "cpu_cooler"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "case_fan_120",
+      "path": "/models/components/case_fan_120.glb",
+      "category": "component",
+      "componentId": "case_fans",
+      "description": "120mm high-static-pressure PWM case fan with chamfered square frame, rubber anti-vibration corners, 4 stator struts, and 9 swept airfoil blades.",
+      "triangles": 4356,
+      "bytes": 302124,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_case_fans": "case_fans"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "wifi_m2_2230",
+      "path": "/models/components/wifi_m2_2230.glb",
+      "category": "component",
+      "componentId": "wifi_card",
+      "description": "M.2 2230 Wi-Fi 6E / Bluetooth CNVi module with EMI shield can, A+E key gold contacts, and dual IPEX/MHF4 micro-coax antenna snaps.",
+      "triangles": 564,
+      "bytes": 41028,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_wifi_card": "wifi_card"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "laptop_battery",
+      "path": "/models/components/laptop_battery.glb",
+      "category": "component",
+      "componentId": "laptop_battery",
+      "description": "Multi-cell 72Wh internal Lithium-Polymer laptop battery pack with segmented matte pouches, specification label, mounting tabs, and multi-wire JST harness.",
+      "triangles": 3672,
+      "bytes": 204168,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_laptop_battery": "laptop_battery"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "laptop_cooling_dual",
+      "path": "/models/components/laptop_cooling_dual.glb",
+      "category": "component",
+      "componentId": "laptop_cooling",
+      "description": "Dual-blower gaming laptop thermal module with flattened sintered copper heatpipes, CPU+GPU coldplates, 22-blade radial centrifugal fans, and copper fin stacks.",
+      "triangles": 13488,
+      "bytes": 850680,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_laptop_cooling": "laptop_cooling"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "laptop_cooling_single",
+      "path": "/models/components/laptop_cooling_single.glb",
+      "category": "component",
+      "componentId": "laptop_cooling",
+      "description": "Single-blower business/ultrabook laptop cooling assembly with flattened sintered copper heatpipe, radial centrifugal blower, and exhaust fin stack.",
+      "triangles": 7344,
+      "bytes": 441632,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_laptop_cooling": "laptop_cooling"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "motherboard_atx",
+      "path": "/models/boards/motherboard_atx.glb",
+      "category": "board",
+      "componentId": "motherboard",
+      "description": "Full ATX motherboard with multi-finned VRM heatsinks, power chokes, solid capacitors, LGA ILM socket + clamp lever, 4 DIMM slots, steel-armored PCIe x16, M.2 slots, chipset heatsink, CMOS CR2032, BIOS chip, and detailed rear I/O stack.",
+      "triangles": 14928,
+      "bytes": 850668,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_motherboard": "motherboard",
+        "hw_cpu": "cpu",
+        "hw_vrm": "vrm",
+        "hw_ram": "ram",
+        "hw_front_panel": "front_panel",
+        "hw_gpu": "gpu",
+        "hw_nvme_ssd": "nvme_ssd",
+        "hw_chipset": "chipset",
+        "hw_cmos_battery": "cmos_battery",
+        "hw_bios_chip": "bios_chip",
+        "hw_atx_24pin": "atx_24pin",
+        "hw_sata_ssd": "sata_ssd"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "motherboard_matx",
+      "path": "/models/boards/motherboard_matx.glb",
+      "category": "board",
+      "componentId": "motherboard",
+      "description": "Micro-ATX compact motherboard with VRM cooling, 4 DIMM slots, dual PCIe slots, chipset heatsink, and full rear I/O panel.",
+      "triangles": 14928,
+      "bytes": 850684,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_motherboard": "motherboard",
+        "hw_cpu": "cpu",
+        "hw_vrm": "vrm",
+        "hw_ram": "ram",
+        "hw_front_panel": "front_panel",
+        "hw_gpu": "gpu",
+        "hw_nvme_ssd": "nvme_ssd",
+        "hw_chipset": "chipset",
+        "hw_cmos_battery": "cmos_battery",
+        "hw_bios_chip": "bios_chip",
+        "hw_atx_24pin": "atx_24pin",
+        "hw_sata_ssd": "sata_ssd"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "motherboard_itx",
+      "path": "/models/boards/motherboard_itx.glb",
+      "category": "board",
+      "componentId": "motherboard",
+      "description": "Mini-ITX high-density SFF motherboard with compact VRM array, 2 DIMM slots, single steel-armored PCIe x16 slot, M.2 NVMe, and full rear I/O stack.",
+      "triangles": 11448,
+      "bytes": 701292,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_motherboard": "motherboard",
+        "hw_cpu": "cpu",
+        "hw_vrm": "vrm",
+        "hw_ram": "ram",
+        "hw_front_panel": "front_panel",
+        "hw_gpu": "gpu",
+        "hw_nvme_ssd": "nvme_ssd",
+        "hw_chipset": "chipset",
+        "hw_cmos_battery": "cmos_battery",
+        "hw_bios_chip": "bios_chip",
+        "hw_atx_24pin": "atx_24pin",
+        "hw_sata_ssd": "sata_ssd"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "desktop_mid_tower",
+      "path": "/models/chassis/desktop_mid_tower.glb",
+      "category": "chassis",
+      "componentId": "pc_case",
+      "description": "Mid-Tower airflow desktop chassis with sculpted chamfered front bezel, perforated mesh filter, motherboard tray, cable routing bar, rubber grommets, PSU cutout shroud, and removable tempered glass panel with thumbscrews.",
+      "triangles": 7220,
+      "bytes": 505184,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_pc_case_shell": "pc_case",
+        "hw_pc_case_panel": "pc_case"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "laptop_business",
+      "path": "/models/chassis/laptop_business.glb",
+      "category": "chassis",
+      "componentId": "front_panel",
+      "description": "CNC-machined business laptop unibody assembly including 78-key beveled chiclet keyboard deck, chamfered touchpad, side I/O ports, hinged thin-bezel display lid with webcam, internal motherboard with FFC ribbons & Wi-Fi coax leads, and Torx-fastened removable bottom cover.",
+      "triangles": 23832,
+      "bytes": 1522700,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_laptop_deck": "front_panel",
+        "hw_laptop_lid": "laptop_display",
+        "hw_laptop_board": "motherboard",
+        "hw_laptop_bottom": "pc_case"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "laptop_gaming",
+      "path": "/models/chassis/laptop_gaming.glb",
+      "category": "chassis",
+      "componentId": "front_panel",
+      "description": "CNC-machined gaming laptop unibody assembly including 78-key beveled chiclet keyboard deck, chamfered touchpad, side I/O ports, hinged thin-bezel display lid with webcam, internal motherboard with FFC ribbons & Wi-Fi coax leads, and Torx-fastened removable bottom cover.",
+      "triangles": 23832,
+      "bytes": 1523436,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_laptop_deck": "front_panel",
+        "hw_laptop_lid": "laptop_display",
+        "hw_laptop_board": "motherboard",
+        "hw_laptop_bottom": "pc_case"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    },
+    {
+      "id": "laptop_ultrabook",
+      "path": "/models/chassis/laptop_ultrabook.glb",
+      "category": "chassis",
+      "componentId": "front_panel",
+      "description": "CNC-machined ultrabook laptop unibody assembly including 78-key beveled chiclet keyboard deck, chamfered touchpad, side I/O ports, hinged thin-bezel display lid with webcam, internal motherboard with FFC ribbons & Wi-Fi coax leads, and Torx-fastened removable bottom cover.",
+      "triangles": 23832,
+      "bytes": 1524912,
+      "preserveEmbeddedMaterials": false,
+      "meshToComponentMap": {
+        "hw_laptop_deck": "front_panel",
+        "hw_laptop_lid": "laptop_display",
+        "hw_laptop_board": "motherboard",
+        "hw_laptop_bottom": "pc_case"
+      },
+      "license": "CC0-1.0 (Original CAD-sculpted binary glTF 2.0 educational hardware asset)",
+      "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts"
+    }
+  ]
+}

@@ -54,7 +54,7 @@ function loadPrefs(): StoredPrefs {
     language: 'ar',
     theme: 'dark',
     learningDepth: 'beginner',
-    graphicsQuality: 'balanced',
+    graphicsQuality: 'high',
     reducedMotion: false,
   };
   if (typeof window === 'undefined') return defaults;
@@ -70,9 +70,9 @@ function loadPrefs(): StoredPrefs {
           ? parsed.learningDepth
           : 'beginner',
       graphicsQuality:
-        parsed.graphicsQuality === 'high' || parsed.graphicsQuality === 'low'
+        parsed.graphicsQuality === 'balanced' || parsed.graphicsQuality === 'low'
           ? parsed.graphicsQuality
-          : 'balanced',
+          : 'high',
       reducedMotion: Boolean(parsed.reducedMotion),
     };
   } catch {

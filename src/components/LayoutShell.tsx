@@ -147,8 +147,8 @@ export const LayoutShell: React.FC<{ children: React.ReactNode }> = ({ children 
           </button>
         </div>
 
-        {/* Zone 2: Quick 3D Mode Switcher (desktop md+) */}
-        <div className="hidden md:flex items-center gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-lg border border-slate-200 dark:border-slate-800">
+        {/* Zone 2: Quick 3D Mode Switcher (wide desktop xl+) */}
+        <div className="hidden xl:flex items-center gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-lg border border-slate-200 dark:border-slate-800">
           {(['desktop', 'laptop', 'motherboard', 'pc-builder', 'troubleshooting'] as AppModuleId[]).map((mod) => (
             <button
               key={mod}
