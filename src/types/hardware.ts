@@ -91,7 +91,7 @@ export interface GlossaryEntry {
   category: string;
 }
 
-export type CameraPreset = 'iso' | 'front' | 'back' | 'top' | 'bottom' | 'left' | 'right';
+export type CameraPreset = 'iso' | 'macro' | 'front' | 'back' | 'top' | 'bottom' | 'left' | 'right';
 export type LightingPreset = 'studio' | 'bright' | 'contrast';
 export type LaptopProfile = 'business' | 'gaming' | 'ultrabook';
 export type MotherboardFormFactor = 'ATX' | 'Micro-ATX' | 'Mini-ITX';

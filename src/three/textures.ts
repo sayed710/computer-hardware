@@ -8,6 +8,8 @@ export interface ProceduralTextures {
   pcbAo: THREE.CanvasTexture;
   brushedMetalNormal: THREE.CanvasTexture;
   brushedMetalRoughness: THREE.CanvasTexture;
+  beadBlastedNormal: THREE.CanvasTexture;
+  beadBlastedRoughness: THREE.CanvasTexture;
   powderCoatNormal: THREE.CanvasTexture;
   powderCoatRoughness: THREE.CanvasTexture;
   meshVentColor: THREE.CanvasTexture;
@@ -16,10 +18,16 @@ export interface ProceduralTextures {
   goldFingersColor: THREE.CanvasTexture;
   goldFingersNormal: THREE.CanvasTexture;
   keyboardLegendMap: THREE.CanvasTexture;
+  speakerGrilleMap: THREE.CanvasTexture;
+  cpuIhsMap: THREE.CanvasTexture;
+  cpuPadsMap: THREE.CanvasTexture;
+  ramLabelMap: THREE.CanvasTexture;
   nvmeLabelMap: THREE.CanvasTexture;
   psuLabelMap: THREE.CanvasTexture;
+  psuModularMap: THREE.CanvasTexture;
   batteryLabelMap: THREE.CanvasTexture;
   gpuBackplateMap: THREE.CanvasTexture;
+  gpuFanHubMap: THREE.CanvasTexture;
   contactShadow: THREE.CanvasTexture;
   displayScreen: THREE.CanvasTexture;
   dispose: () => void;
@@ -93,6 +101,12 @@ export function createProceduralTextures(
   const pcbSize = quality === 'low' ? 512 : 1024;
   const metalSize = quality === 'low' ? 256 : 512;
 
+  let seed = 4219;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
   // -------------------------------------------------------------------------
   // 1. MULTI-CHANNEL MOTHERBOARD PCB (Color + Height->Normal + Roughness + AO)
   // -------------------------------------------------------------------------
@@ -121,17 +135,21 @@ export function createProceduralTextures(
   // Matte obsidian fiberglass solder mask base
   pctx.fillStyle = '#121821';
   pctx.fillRect(0, 0, pcbSize, pcbSize);
-  phctx.fillStyle = '#707070';
+  phctx.fillStyle = '#727272';
   phctx.fillRect(0, 0, pcbSize, pcbSize);
-  prctx.fillStyle = '#929292'; // matte solder mask roughness ~0.57
+  prctx.fillStyle = '#969696'; // matte solder mask roughness ~0.58
   prctx.fillRect(0, 0, pcbSize, pcbSize);
-  pactx.fillStyle = '#efefef';
+  pactx.fillStyle = '#f2f2f2';
   pactx.fillRect(0, 0, pcbSize, pcbSize);
 
-  // Fine woven FR-4 fiberglass micro-grid
-  pctx.strokeStyle = 'rgba(255,255,255,0.025)';
+  // Subtle dark copper ground-plane pours & FR-4 fiberglass micro-weave
+  pctx.fillStyle = 'rgba(26, 40, 56, 0.25)';
+  pctx.fillRect(46 * sc, 356 * sc, 410 * sc, 160 * sc);
+  pctx.fillRect(510 * sc, 356 * sc, 440 * sc, 180 * sc);
+
+  pctx.strokeStyle = 'rgba(255,255,255,0.024)';
   pctx.lineWidth = Math.max(1, sc);
-  for (let i = 0; i < pcbSize; i += Math.round(12 * sc)) {
+  for (let i = 0; i < pcbSize; i += Math.round(10 * sc)) {
     pctx.beginPath();
     pctx.moveTo(i, 0);
     pctx.lineTo(i, pcbSize);
@@ -163,32 +181,59 @@ export function createProceduralTextures(
         ctx.stroke();
       };
 
-      pctx.strokeStyle = k % 2 === 0 ? '#1f3347' : '#243c54';
-      pctx.lineWidth = 2.2 * sc;
+      pctx.strokeStyle = k % 2 === 0 ? '#20364c' : '#28435e';
+      pctx.lineWidth = 2.0 * sc;
       tracePath(pctx);
 
-      phctx.strokeStyle = '#c4c4c4';
-      phctx.lineWidth = 2.4 * sc;
+      phctx.strokeStyle = '#c8c8c8';
+      phctx.lineWidth = 2.2 * sc;
       tracePath(phctx);
 
-      prctx.strokeStyle = '#5a5a5a'; // slightly glossier over copper trace
-      prctx.lineWidth = 2.4 * sc;
+      prctx.strokeStyle = '#565656'; // glossier over copper trace
+      prctx.lineWidth = 2.2 * sc;
       tracePath(prctx);
     }
   };
 
-  drawTraceBundle(40, 80, 180, 90, 260, 10, 8);
-  drawTraceBundle(520, 110, 120, 140, 220, 8, 9);
-  drawTraceBundle(90, 360, 220, -70, 310, 12, 8);
-  drawTraceBundle(140, 620, 260, 110, 300, 10, 9);
-  drawTraceBundle(480, 480, 160, -90, 240, 9, 8);
-  drawTraceBundle(60, 840, 300, -45, 340, 8, 9);
+  drawTraceBundle(36, 72, 190, 86, 260, 12, 7.5);
+  drawTraceBundle(510, 104, 130, 132, 230, 10, 8);
+  drawTraceBundle(84, 344, 220, -68, 320, 14, 7.5);
+  drawTraceBundle(130, 610, 270, 108, 300, 12, 8);
+  drawTraceBundle(472, 472, 165, -86, 250, 10, 7.5);
+  drawTraceBundle(58, 828, 310, -45, 350, 10, 8);
 
-  // Gold-plated vias, test pads, and SMD solder land arrays
-  for (let i = 0; i < 220; i++) {
+  // Subtle gold isolated audio zone guard trace along bottom-left corner
+  pctx.strokeStyle = 'rgba(218, 168, 56, 0.55)';
+  pctx.lineWidth = 2.5 * sc;
+  pctx.beginPath();
+  pctx.moveTo(28 * sc, 720 * sc);
+  pctx.lineTo(148 * sc, 720 * sc);
+  pctx.lineTo(196 * sc, 768 * sc);
+  pctx.lineTo(196 * sc, 990 * sc);
+  pctx.stroke();
+
+  // Dense SMD micro-resistor / MLCC pad banks
+  for (let row = 0; row < 18; row++) {
+    const bx = (80 + (row % 6) * 145) * sc;
+    const by = (190 + Math.floor(row / 6) * 280) * sc;
+    for (let k = 0; k < 6; k++) {
+      const x = bx + k * 14 * sc;
+      pctx.fillStyle = '#c4a149';
+      pctx.fillRect(x, by, 4 * sc, 7 * sc);
+      pctx.fillStyle = '#202731';
+      pctx.fillRect(x + 4 * sc, by, 4 * sc, 7 * sc);
+      pctx.fillStyle = '#c4a149';
+      pctx.fillRect(x + 8 * sc, by, 4 * sc, 7 * sc);
+      phctx.fillStyle = '#dcdcdc';
+      phctx.fillRect(x, by, 12 * sc, 7 * sc);
+    }
+  }
+
+  // Gold-plated vias & test pads
+  for (let i = 0; i < 280; i++) {
     const vx = ((i * 89 + 29) % 980 + 22) * sc;
     const vy = ((i * 151 + 43) % 980 + 22) * sc;
-    const r = (i % 5 === 0 ? 4.2 : 2.3) * sc;
+    const r = (i % 5 === 0 ? 4.0 : 2.2) * sc;
 
     pctx.fillStyle = '#cca245';
     pctx.beginPath();
@@ -205,26 +250,25 @@ export function createProceduralTextures(
     phctx.arc(vx, vy, r, 0, Math.PI * 2);
     phctx.fill();
 
-    prctx.fillStyle = '#383838'; // shiny gold via ring
+    prctx.fillStyle = '#363636';
     prctx.beginPath();
     prctx.arc(vx, vy, r, 0, Math.PI * 2);
     prctx.fill();
 
-    pactx.fillStyle = '#888888';
+    pactx.fillStyle = '#7e7e7e';
     pactx.beginPath();
-    pactx.arc(vx, vy, r * 0.55, 0, Math.PI * 2);
+    pactx.arc(vx, vy, r * 0.6, 0, Math.PI * 2);
     pactx.fill();
   }
 
   // Crisp White Technical Silkscreen Designators, Mounting Rings & Component Outlines
-  pctx.strokeStyle = 'rgba(226, 236, 247, 0.34)';
+  pctx.strokeStyle = 'rgba(226, 236, 247, 0.36)';
   pctx.lineWidth = 2 * sc;
-  pctx.strokeRect(22 * sc, 22 * sc, 980 * sc, 980 * sc);
+  pctx.strokeRect(20 * sc, 20 * sc, 984 * sc, 984 * sc);
   pctx.strokeRect(56 * sc, 56 * sc, 390 * sc, 280 * sc);
   pctx.strokeRect(480 * sc, 66 * sc, 460 * sc, 270 * sc);
   pctx.strokeRect(66 * sc, 540 * sc, 860 * sc, 160 * sc);
 
-  // Corner brass/tin ground mounting rings
   for (const mx of [48, 512, 976]) {
     for (const my of [48, 512, 976]) {
       pctx.strokeStyle = '#d4af37';
@@ -232,14 +276,14 @@ export function createProceduralTextures(
       pctx.beginPath();
       pctx.arc(mx * sc, my * sc, 14 * sc, 0, Math.PI * 2);
       pctx.stroke();
-      pactx.fillStyle = '#606060';
+      pactx.fillStyle = '#555555';
       pactx.beginPath();
-      pactx.arc(mx * sc, my * sc, 9 * sc, 0, Math.PI * 2);
+      pactx.arc(mx * sc, my * sc, 10 * sc, 0, Math.PI * 2);
       pactx.fill();
     }
   }
 
-  pctx.fillStyle = 'rgba(226, 236, 247, 0.58)';
+  pctx.fillStyle = 'rgba(226, 236, 247, 0.62)';
   pctx.font = `bold ${Math.round(18 * sc)}px monospace`;
   const labels: Array<[string, number, number]> = [
     ['HL3D-Z790-PRO REV 2.4', 70, 92],
@@ -247,6 +291,7 @@ export function createProceduralTextures(
     ['PCIEX16_G5  [STEEL ARMOR]', 84, 572],
     ['M2_1 CPU_PCIE4X4', 84, 492],
     ['VRM_16+2_PHASE_90A', 76, 318],
+    ['AUDIO_BOOST_ALC4080', 42, 756],
     ['ATX_24P  USB32_C  SATA6G_1-4', 520, 940],
     ['CPU_FAN1  AIO_PUMP  CHA_FAN1', 100, 940],
   ];
@@ -259,7 +304,7 @@ export function createProceduralTextures(
   pcbColor.wrapS = pcbColor.wrapT = THREE.RepeatWrapping;
   pcbColor.anisotropy = aniso;
 
-  const pcbNormal = createNormalMapFromHeightCanvas(pcbHeightCanvas, 1.8, aniso);
+  const pcbNormal = createNormalMapFromHeightCanvas(pcbHeightCanvas, 1.7, aniso);
 
   const pcbRoughness = new THREE.CanvasTexture(pcbRoughCanvas);
   pcbRoughness.wrapS = pcbRoughness.wrapT = THREE.RepeatWrapping;
@@ -268,33 +313,80 @@ export function createProceduralTextures(
   const pcbAo = new THREE.CanvasTexture(pcbAoCanvas);
   pcbAo.wrapS = pcbAo.wrapT = THREE.RepeatWrapping;
   pcbAo.anisotropy = aniso;
+  pcbAo.channel = 0;
 
   // -------------------------------------------------------------------------
-  // 2. BRUSHED ANODIZED ALUMINUM / STAINLESS STEEL (Normal + Roughness)
+  // 2. FINE HAIRLINE BRUSHED METAL (NO LOW-FREQ SINE BANDING!)
   // -------------------------------------------------------------------------
   const brushedHeight = document.createElement('canvas');
   brushedHeight.width = metalSize;
   brushedHeight.height = metalSize;
   const bhctx = brushedHeight.getContext('2d')!;
+  const bhImg = bhctx.createImageData(metalSize, metalSize);
+
   const brushedRough = document.createElement('canvas');
   brushedRough.width = metalSize;
   brushedRough.height = metalSize;
   const brctx = brushedRough.getContext('2d')!;
+  const brImg = brctx.createImageData(metalSize, metalSize);
 
   for (let y = 0; y < metalSize; y++) {
-    const streak = Math.sin(y * 1.37) * 14 + ((y * 53) % 26) - 13;
-    const hVal = Math.max(0, Math.min(255, Math.round(128 + streak)));
-    const rVal = Math.max(40, Math.min(140, Math.round(74 + streak * 0.85)));
-    bhctx.fillStyle = `rgb(${hVal},${hVal},${hVal})`;
-    bhctx.fillRect(0, y, metalSize, 1);
-    brctx.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
-    brctx.fillRect(0, y, metalSize, 1);
+    const rowBase = (rand() - 0.5) * 16;
+    const rowRough = 64 + (rand() - 0.5) * 18;
+    for (let x = 0; x < metalSize; x++) {
+      const micro = (rand() - 0.5) * 6;
+      const hv = Math.max(0, Math.min(255, Math.round(128 + rowBase + micro)));
+      const rv = Math.max(36, Math.min(125, Math.round(rowRough + micro * 0.7)));
+      const idx = (y * metalSize + x) * 4;
+      bhImg.data[idx] = bhImg.data[idx + 1] = bhImg.data[idx + 2] = hv;
+      bhImg.data[idx + 3] = 255;
+      brImg.data[idx] = brImg.data[idx + 1] = brImg.data[idx + 2] = rv;
+      brImg.data[idx + 3] = 255;
+    }
   }
-  const brushedMetalNormal = createNormalMapFromHeightCanvas(brushedHeight, 0.9, aniso, [2, 2]);
+  bhctx.putImageData(bhImg, 0, 0);
+  brctx.putImageData(brImg, 0, 0);
+
+  const brushedMetalNormal = createNormalMapFromHeightCanvas(brushedHeight, 0.35, aniso, [3, 3]);
   const brushedMetalRoughness = new THREE.CanvasTexture(brushedRough);
   brushedMetalRoughness.wrapS = brushedMetalRoughness.wrapT = THREE.RepeatWrapping;
-  brushedMetalRoughness.repeat.set(2, 2);
+  brushedMetalRoughness.repeat.set(3, 3);
   brushedMetalRoughness.anisotropy = aniso;
+
+  // -------------------------------------------------------------------------
+  // 2b. ISOTROPIC BEAD-BLASTED CNC ANODIZED ALUMINUM (Laptop Unibody Decks!)
+  // -------------------------------------------------------------------------
+  const beadSize = 256;
+  const beadH = document.createElement('canvas');
+  beadH.width = beadSize;
+  beadH.height = beadSize;
+  const beadHctx = beadH.getContext('2d')!;
+  const beadHImg = beadHctx.createImageData(beadSize, beadSize);
+
+  const beadR = document.createElement('canvas');
+  beadR.width = beadSize;
+  beadR.height = beadSize;
+  const beadRctx = beadR.getContext('2d')!;
+  const beadRImg = beadRctx.createImageData(beadSize, beadSize);
+
+  for (let i = 0; i < beadSize * beadSize; i++) {
+    const n = rand();
+    const hv = Math.round(120 + n * 16); // subtle satin bead-blast grain
+    const rv = Math.round(78 + n * 24); // anodized aluminum ~0.34 roughness
+    const idx = i * 4;
+    beadHImg.data[idx] = beadHImg.data[idx + 1] = beadHImg.data[idx + 2] = hv;
+    beadHImg.data[idx + 3] = 255;
+    beadRImg.data[idx] = beadRImg.data[idx + 1] = beadRImg.data[idx + 2] = rv;
+    beadRImg.data[idx + 3] = 255;
+  }
+  beadHctx.putImageData(beadHImg, 0, 0);
+  beadRctx.putImageData(beadRImg, 0, 0);
+
+  const beadBlastedNormal = createNormalMapFromHeightCanvas(beadH, 0.22, aniso, [8, 8]);
+  const beadBlastedRoughness = new THREE.CanvasTexture(beadR);
+  beadBlastedRoughness.wrapS = beadBlastedRoughness.wrapT = THREE.RepeatWrapping;
+  beadBlastedRoughness.repeat.set(8, 8);
+  beadBlastedRoughness.anisotropy = aniso;
 
   // -------------------------------------------------------------------------
   // 3. POWDER-COATED STEEL CHASSIS MICRO-GRAIN (Normal + Roughness)
@@ -312,15 +404,10 @@ export function createProceduralTextures(
   const powRctx = powderR.getContext('2d')!;
   const powRImg = powRctx.createImageData(powderSize, powderSize);
 
-  let seed = 1337;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
   for (let i = 0; i < powderSize * powderSize; i++) {
     const n = rand();
-    const hv = Math.round(108 + n * 40);
-    const rv = Math.round(125 + n * 35); // satin-matte powder coat ~0.55
+    const hv = Math.round(112 + n * 32);
+    const rv = Math.round(122 + n * 34);
     const idx = i * 4;
     powImg.data[idx] = powImg.data[idx + 1] = powImg.data[idx + 2] = hv;
     powImg.data[idx + 3] = 255;
@@ -330,10 +417,10 @@ export function createProceduralTextures(
   powHctx.putImageData(powImg, 0, 0);
   powRctx.putImageData(powRImg, 0, 0);
 
-  const powderCoatNormal = createNormalMapFromHeightCanvas(powderH, 0.55, aniso, [6, 6]);
+  const powderCoatNormal = createNormalMapFromHeightCanvas(powderH, 0.45, aniso, [7, 7]);
   const powderCoatRoughness = new THREE.CanvasTexture(powderR);
   powderCoatRoughness.wrapS = powderCoatRoughness.wrapT = THREE.RepeatWrapping;
-  powderCoatRoughness.repeat.set(6, 6);
+  powderCoatRoughness.repeat.set(7, 7);
   powderCoatRoughness.anisotropy = aniso;
 
   // -------------------------------------------------------------------------
@@ -355,7 +442,7 @@ export function createProceduralTextures(
   ventAo.height = ventSize;
   const vactx = ventAo.getContext('2d')!;
 
-  vctx.fillStyle = '#252c36';
+  vctx.fillStyle = '#2a323e';
   vctx.fillRect(0, 0, ventSize, ventSize);
   vhctx.fillStyle = '#e0e0e0';
   vhctx.fillRect(0, 0, ventSize, ventSize);
@@ -368,7 +455,7 @@ export function createProceduralTextures(
     for (let col = 0; col * stepX < ventSize + stepX; col++) {
       const cx = col * stepX + (row % 2 === 0 ? 0 : stepX / 2);
       const cy = row * stepY;
-      const rad = 5.4;
+      const rad = 5.5;
 
       const drawHex = (ctx: CanvasRenderingContext2D, r: number) => {
         ctx.beginPath();
@@ -387,8 +474,8 @@ export function createProceduralTextures(
       drawHex(vctx, rad);
       vhctx.fillStyle = '#181818';
       drawHex(vhctx, rad);
-      vactx.fillStyle = '#262626';
-      drawHex(vactx, rad + 0.8);
+      vactx.fillStyle = '#242424';
+      drawHex(vactx, rad + 0.9);
     }
   }
 
@@ -398,11 +485,34 @@ export function createProceduralTextures(
   meshVentColor.repeat.set(3, 5);
   meshVentColor.anisotropy = aniso;
 
-  const meshVentNormal = createNormalMapFromHeightCanvas(ventH, 2.2, aniso, [3, 5]);
+  const meshVentNormal = createNormalMapFromHeightCanvas(ventH, 2.0, aniso, [3, 5]);
   const meshVentAo = new THREE.CanvasTexture(ventAo);
   meshVentAo.wrapS = meshVentAo.wrapT = THREE.RepeatWrapping;
   meshVentAo.repeat.set(3, 5);
   meshVentAo.anisotropy = aniso;
+  meshVentAo.channel = 0;
+
+  // -------------------------------------------------------------------------
+  // 4b. LASER-DRILLED CNC LAPTOP STEREO SPEAKER MICRO-DOT GRILLE
+  // -------------------------------------------------------------------------
+  const spkC = document.createElement('canvas');
+  spkC.width = 256;
+  spkC.height = 512;
+  const spCtx = spkC.getContext('2d')!;
+  spCtx.fillStyle = '#9aa4b2';
+  spCtx.fillRect(0, 0, 256, 512);
+  for (let y = 14; y < 498; y += 10) {
+    for (let x = 16; x < 240; x += 12) {
+      const xo = ((y / 10) % 2) * 6;
+      spCtx.fillStyle = '#141920';
+      spCtx.beginPath();
+      spCtx.arc(x + xo, y, 2.5, 0, Math.PI * 2);
+      spCtx.fill();
+    }
+  }
+  const speakerGrilleMap = new THREE.CanvasTexture(spkC);
+  speakerGrilleMap.colorSpace = THREE.SRGBColorSpace;
+  speakerGrilleMap.anisotropy = aniso;
 
   // -------------------------------------------------------------------------
   // 5. GOLD EDGE CONNECTOR FINGERS (RAM / PCIe / M.2)
@@ -422,10 +532,10 @@ export function createProceduralTextures(
   gfhCtx.fillRect(0, 0, 512, 128);
 
   for (let x = 4; x < 508; x += 8) {
-    gfCtx.fillStyle = '#dfb141';
-    gfCtx.fillRect(x, 12, 5, 108);
-    gfhCtx.fillStyle = '#e8e8e8';
-    gfhCtx.fillRect(x, 12, 5, 108);
+    gfCtx.fillStyle = '#e5b849';
+    gfCtx.fillRect(x, 10, 5, 110);
+    gfhCtx.fillStyle = '#ececec';
+    gfhCtx.fillRect(x, 10, 5, 110);
   }
   const goldFingersColor = new THREE.CanvasTexture(gfC);
   goldFingersColor.colorSpace = THREE.SRGBColorSpace;
@@ -487,14 +597,12 @@ export function createProceduralTextures(
       const kw = (row.weights[kIdx] / sumW) * usableW;
       const cx = curX + kw / 2;
 
-      // Subtle backlit halo under key perimeter
-      kctx.strokeStyle = 'rgba(186, 230, 253, 0.24)';
+      kctx.strokeStyle = 'rgba(186, 230, 253, 0.22)';
       kctx.lineWidth = 2;
       kctx.strokeRect(curX + 4, cy - rowH * 0.39, kw - 8, rowH * 0.78);
 
-      // Crisp keycap legend
       if (label) {
-        kctx.fillStyle = 'rgba(241, 245, 249, 0.92)';
+        kctx.fillStyle = 'rgba(241, 245, 249, 0.94)';
         const fontSize = label.length > 2 ? 17 : label.length === 2 ? 19 : 23;
         kctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
         kctx.fillText(label, cx, cy);
@@ -508,41 +616,174 @@ export function createProceduralTextures(
   keyboardLegendMap.anisotropy = aniso;
 
   // -------------------------------------------------------------------------
-  // 7. TECHNICAL PRODUCT DECAL LABELS (NVMe SSD, PSU 850W, Battery, GPU Backplate)
+  // 7. LASER-ETCHED CPU IHS & UNDERSIDE LGA GOLD CONTACT PAD MATRIX
   // -------------------------------------------------------------------------
-  // 7a. NVMe M.2 2280 Copper-Graphene Label
+  const ihsC = document.createElement('canvas');
+  ihsC.width = 512;
+  ihsC.height = 512;
+  const ic = ihsC.getContext('2d')!;
+  const ihsGrad = ic.createLinearGradient(0, 0, 512, 512);
+  ihsGrad.addColorStop(0, '#cfd6df');
+  ihsGrad.addColorStop(0.45, '#dce2ea');
+  ihsGrad.addColorStop(1, '#bcc5d0');
+  ic.fillStyle = ihsGrad;
+  ic.fillRect(0, 0, 512, 512);
+  // Subtle micro-brushed horizontal sheen lines
+  for (let y = 0; y < 512; y += 2) {
+    ic.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.03)';
+    ic.fillRect(0, y, 512, 1);
+  }
+  // Subtle chamfer border frame
+  ic.strokeStyle = 'rgba(71, 85, 105, 0.32)';
+  ic.lineWidth = 10;
+  ic.strokeRect(24, 24, 464, 464);
+  // Laser-etched processor nomenclature (dark charcoal etched into nickel)
+  ic.fillStyle = 'rgba(30, 41, 59, 0.78)';
+  ic.font = 'bold 28px monospace';
+  ic.fillText('HL-CORE™', 64, 128);
+  ic.font = 'bold 46px monospace';
+  ic.fillText('i9-14900K', 64, 192);
+  ic.fillStyle = 'rgba(51, 65, 85, 0.72)';
+  ic.font = 'bold 24px monospace';
+  ic.fillText('SRN48   6.00GHZ', 64, 250);
+  ic.font = '21px monospace';
+  ic.fillText('LGA1700 • 24C/32T • 36MB', 64, 294);
+  ic.fillText('V428K712  MALAY', 64, 336);
+  // Crisp 2D DataMatrix laser code (bottom-right)
+  ic.fillStyle = 'rgba(30, 41, 59, 0.75)';
+  for (let r = 0; r < 10; r++) {
+    for (let c = 0; c < 10; c++) {
+      if (r === 0 || c === 0 || ((r * 7 + c * 13) % 3 !== 0)) {
+        ic.fillRect(366 + c * 8, 366 + r * 8, 6, 6);
+      }
+    }
+  }
+  // Pin-1 Gold Orientation Triangle (bottom-left)
+  ic.fillStyle = '#ca8a04';
+  ic.beginPath();
+  ic.moveTo(56, 456);
+  ic.lineTo(104, 456);
+  ic.lineTo(56, 408);
+  ic.closePath();
+  ic.fill();
+
+  const cpuIhsMap = new THREE.CanvasTexture(ihsC);
+  cpuIhsMap.colorSpace = THREE.SRGBColorSpace;
+  cpuIhsMap.anisotropy = aniso;
+
+  // Underside LGA 1700 Gold Contact Pad Array with Central SMD Capacitor Island
+  const padC = document.createElement('canvas');
+  padC.width = 512;
+  padC.height = 512;
+  const pdc = padC.getContext('2d')!;
+  pdc.fillStyle = '#154d36';
+  pdc.fillRect(0, 0, 512, 512);
+  // Dense perimeter gold contact pads
+  for (let y = 24; y < 488; y += 11) {
+    for (let x = 24; x < 488; x += 11) {
+      const inCenterCavity = x > 164 && x < 348 && y > 164 && y < 348;
+      if (inCenterCavity) continue;
+      pdc.fillStyle = '#e2b646';
+      pdc.fillRect(x, y, 7.5, 7.5);
+    }
+  }
+  // Central green cavity filled with tiny SMD MLCC decoupling capacitors
+  pdc.fillStyle = '#103b2a';
+  pdc.fillRect(166, 166, 180, 180);
+  for (let y = 182; y < 332; y += 22) {
+    for (let x = 182; x < 332; x += 28) {
+      pdc.fillStyle = '#cbd5e1';
+      pdc.fillRect(x, y, 4, 10);
+      pdc.fillStyle = '#a16207';
+      pdc.fillRect(x + 4, y, 10, 10);
+      pdc.fillStyle = '#cbd5e1';
+      pdc.fillRect(x + 14, y, 4, 10);
+    }
+  }
+  const cpuPadsMap = new THREE.CanvasTexture(padC);
+  cpuPadsMap.colorSpace = THREE.SRGBColorSpace;
+  cpuPadsMap.anisotropy = aniso;
+
+  // -------------------------------------------------------------------------
+  // 7b. ANODIZED BRUSHED DDR5 / DDR4 RAM HEATSPREADER SIDE PLATE
+  // -------------------------------------------------------------------------
+  const ramC = document.createElement('canvas');
+  ramC.width = 512;
+  ramC.height = 192;
+  const rctx = ramC.getContext('2d')!;
+  const ramGrad = rctx.createLinearGradient(0, 0, 0, 192);
+  ramGrad.addColorStop(0, '#4e5b6e');
+  ramGrad.addColorStop(0.35, '#3b4554');
+  ramGrad.addColorStop(1, '#2a323f');
+  rctx.fillStyle = ramGrad;
+  rctx.fillRect(0, 0, 512, 192);
+  // Machined diagonal heatspreader relief ribs
+  rctx.strokeStyle = 'rgba(203, 213, 225, 0.22)';
+  rctx.lineWidth = 4;
+  for (let x = 24; x < 120; x += 18) {
+    rctx.beginPath();
+    rctx.moveTo(x, 22);
+    rctx.lineTo(x + 26, 170);
+    rctx.stroke();
+  }
+  for (let x = 392; x < 488; x += 18) {
+    rctx.beginPath();
+    rctx.moveTo(x, 22);
+    rctx.lineTo(x - 26, 170);
+    rctx.stroke();
+  }
+  // Center anodized aluminum nameplate strip
+  rctx.fillStyle = '#212936';
+  rctx.fillRect(142, 34, 228, 124);
+  rctx.strokeStyle = '#94a3b8';
+  rctx.lineWidth = 2.5;
+  rctx.strokeRect(142, 34, 228, 124);
+  rctx.fillStyle = '#f8fafc';
+  rctx.font = 'bold 26px monospace';
+  rctx.fillText('HL-DDR5 PRO', 162, 82);
+  rctx.fillStyle = '#38bdf8';
+  rctx.font = 'bold 17px monospace';
+  rctx.fillText('32GB • 6000 MT/s', 162, 114);
+  rctx.fillStyle = '#cbd5e1';
+  rctx.font = '13px monospace';
+  rctx.fillText('CL30-36-36 • 1.35V • XMP 3.0', 154, 142);
+  const ramLabelMap = new THREE.CanvasTexture(ramC);
+  ramLabelMap.colorSpace = THREE.SRGBColorSpace;
+  ramLabelMap.anisotropy = aniso;
+
+  // -------------------------------------------------------------------------
+  // 7c. TECHNICAL PRODUCT DECAL LABELS (NVMe, PSU Side, PSU Modular Panel, Battery, GPU)
+  // -------------------------------------------------------------------------
   const nvmeC = document.createElement('canvas');
   nvmeC.width = 512;
   nvmeC.height = 160;
   const nctx = nvmeC.getContext('2d')!;
-  nctx.fillStyle = '#14181f';
+  nctx.fillStyle = '#181e27';
   nctx.fillRect(0, 0, 512, 160);
   nctx.fillStyle = '#d97706';
-  nctx.fillRect(0, 0, 14, 160);
+  nctx.fillRect(0, 0, 18, 160);
   nctx.fillStyle = '#f8fafc';
   nctx.font = 'bold 28px monospace';
-  nctx.fillText('HL-990 PRO NVMe M.2', 32, 52);
+  nctx.fillText('HL-990 PRO NVMe M.2', 34, 52);
   nctx.fillStyle = '#38bdf8';
   nctx.font = 'bold 20px monospace';
-  nctx.fillText('PCIe 4.0 x4   2TB   7450 MB/s', 32, 92);
+  nctx.fillText('PCIe 4.0 x4   2TB   7450 MB/s', 34, 92);
   nctx.fillStyle = '#94a3b8';
   nctx.font = '14px monospace';
-  nctx.fillText('MODEL: MZ-V9P2T0  |  3.3V 2.9A  |  GRAPHENE SPREADER', 32, 132);
+  nctx.fillText('MODEL: MZ-V9P2T0  |  3.3V 2.9A  |  GRAPHENE SPREADER', 34, 132);
   const nvmeLabelMap = new THREE.CanvasTexture(nvmeC);
   nvmeLabelMap.colorSpace = THREE.SRGBColorSpace;
   nvmeLabelMap.anisotropy = aniso;
 
-  // 7b. PSU 850W 80+ GOLD ATX 3.1 Label
   const psuC = document.createElement('canvas');
   psuC.width = 512;
   psuC.height = 256;
   const uctx = psuC.getContext('2d')!;
-  uctx.fillStyle = '#171c24';
+  uctx.fillStyle = '#181e28';
   uctx.fillRect(0, 0, 512, 256);
-  uctx.strokeStyle = '#334155';
+  uctx.strokeStyle = '#475569';
   uctx.lineWidth = 4;
   uctx.strokeRect(10, 10, 492, 236);
-  // Gold badge
   uctx.fillStyle = '#eab308';
   uctx.fillRect(28, 36, 92, 92);
   uctx.fillStyle = '#0f172a';
@@ -556,7 +797,7 @@ export function createProceduralTextures(
   uctx.fillStyle = '#94a3b8';
   uctx.font = 'bold 20px monospace';
   uctx.fillText('ATX 3.1  •  PCIe 5.1  •  MODULAR', 142, 118);
-  uctx.fillStyle = '#64748b';
+  uctx.fillStyle = '#94a3b8';
   uctx.font = '15px monospace';
   uctx.fillText('+3.3V 20A  |  +5V 20A  |  +12V 70.8A (850W MAX)', 28, 185);
   uctx.fillText('ACTIVE PFC  |  ZERO RPM THERMAL FAN MODE', 28, 218);
@@ -564,14 +805,42 @@ export function createProceduralTextures(
   psuLabelMap.colorSpace = THREE.SRGBColorSpace;
   psuLabelMap.anisotropy = aniso;
 
-  // 7c. Laptop Li-Po Battery Technical Spec Label
+  // PSU Inner Modular Connector Silkscreen Panel
+  const pmC = document.createElement('canvas');
+  pmC.width = 512;
+  pmC.height = 256;
+  const pmctx = pmC.getContext('2d')!;
+  pmctx.fillStyle = '#1a2029';
+  pmctx.fillRect(0, 0, 512, 256);
+  pmctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+  pmctx.lineWidth = 2.5;
+  pmctx.strokeRect(12, 12, 488, 232);
+  // Section divider lines + crisp technical labels
+  pmctx.strokeRect(20, 22, 150, 102);
+  pmctx.strokeRect(178, 22, 178, 102);
+  pmctx.strokeRect(364, 22, 128, 102);
+  pmctx.strokeRect(20, 134, 230, 100);
+  pmctx.strokeRect(258, 134, 234, 100);
+  pmctx.fillStyle = '#e2e8f0';
+  pmctx.font = 'bold 15px monospace';
+  pmctx.fillText('24-PIN ATX', 46, 44);
+  pmctx.fillText('CPU / PCIe 8-PIN', 194, 44);
+  pmctx.fillStyle = '#f59e0b';
+  pmctx.fillText('12V-2x6 600W', 374, 44);
+  pmctx.fillStyle = '#cbd5e1';
+  pmctx.fillText('6+2 PCIe (GPU)', 68, 156);
+  pmctx.fillText('PERIPHERAL & SATA', 292, 156);
+  const psuModularMap = new THREE.CanvasTexture(pmC);
+  psuModularMap.colorSpace = THREE.SRGBColorSpace;
+  psuModularMap.anisotropy = aniso;
+
   const batC = document.createElement('canvas');
   batC.width = 512;
   batC.height = 192;
   const btctx = batC.getContext('2d')!;
   btctx.fillStyle = '#161b22';
   btctx.fillRect(0, 0, 512, 192);
-  btctx.strokeStyle = '#334155';
+  btctx.strokeStyle = '#475569';
   btctx.lineWidth = 3;
   btctx.strokeRect(8, 8, 496, 176);
   btctx.fillStyle = '#f8fafc';
@@ -589,44 +858,66 @@ export function createProceduralTextures(
   batteryLabelMap.colorSpace = THREE.SRGBColorSpace;
   batteryLabelMap.anisotropy = aniso;
 
-  // 7d. Brushed Aluminum GPU Backplate with Flow-Through Vent Graphics
+  // Upgraded Brushed Anodized GPU Backplate with Machined Lines & Branding
   const gpuC = document.createElement('canvas');
   gpuC.width = 512;
   gpuC.height = 256;
   const gctx = gpuC.getContext('2d')!;
-  gctx.fillStyle = '#202731';
+  const bpGrad = gctx.createLinearGradient(0, 0, 512, 256);
+  bpGrad.addColorStop(0, '#364150');
+  bpGrad.addColorStop(0.5, '#2b3442');
+  bpGrad.addColorStop(1, '#242c38');
+  gctx.fillStyle = bpGrad;
   gctx.fillRect(0, 0, 512, 256);
-  // Subtle diagonal technical stripes
-  gctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
-  gctx.lineWidth = 4;
-  for (let i = -120; i < 640; i += 28) {
+  gctx.strokeStyle = 'rgba(203, 213, 225, 0.2)';
+  gctx.lineWidth = 3;
+  for (let i = -120; i < 640; i += 26) {
     gctx.beginPath();
     gctx.moveTo(i, 0);
-    gctx.lineTo(i + 90, 256);
+    gctx.lineTo(i + 80, 256);
     gctx.stroke();
   }
-  // Flow-through vent visual cutout frame on right third
-  gctx.fillStyle = '#0d1117';
-  gctx.fillRect(340, 38, 144, 180);
-  gctx.strokeStyle = '#64748b';
+  gctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
   gctx.lineWidth = 3;
-  gctx.strokeRect(340, 38, 144, 180);
-  for (let y = 50; y < 210; y += 14) {
-    gctx.fillStyle = '#334155';
-    gctx.fillRect(348, y, 128, 4);
-  }
-  gctx.fillStyle = '#e2e8f0';
+  gctx.strokeRect(14, 14, 484, 228);
+  gctx.fillStyle = '#f1f5f9';
   gctx.font = 'bold 28px monospace';
-  gctx.fillText('PRO RTX SERIES', 34, 86);
+  gctx.fillText('HL-RTX 4080 PRO', 32, 66);
   gctx.fillStyle = '#38bdf8';
   gctx.font = 'bold 16px monospace';
-  gctx.fillText('GDDR6X  •  PCIe 4.0 x16  •  12V-2x6', 34, 124);
-  gctx.fillStyle = '#94a3b8';
+  gctx.fillText('16GB GDDR6X  •  PCIe 4.0 x16  •  12V-2x6', 32, 102);
+  gctx.fillStyle = '#cbd5e1';
   gctx.font = '13px monospace';
-  gctx.fillText('FLOW-THROUGH VAPOR THERMAL BACKPLATE', 34, 214);
+  gctx.fillText('CNC ALUMINUM THERMAL BACKPLATE • VAPOR CHAMBER', 32, 222);
   const gpuBackplateMap = new THREE.CanvasTexture(gpuC);
   gpuBackplateMap.colorSpace = THREE.SRGBColorSpace;
   gpuBackplateMap.anisotropy = aniso;
+
+  // Spun-metal GPU Fan Center Hub Emblem
+  const hubC = document.createElement('canvas');
+  hubC.width = 256;
+  hubC.height = 256;
+  const hctx = hubC.getContext('2d')!;
+  const hGrad = hctx.createRadialGradient(128, 128, 8, 128, 128, 124);
+  hGrad.addColorStop(0, '#94a3b8');
+  hGrad.addColorStop(0.55, '#334155');
+  hGrad.addColorStop(0.85, '#cbd5e1');
+  hGrad.addColorStop(1, '#1e293b');
+  hctx.fillStyle = hGrad;
+  hctx.fillRect(0, 0, 256, 256);
+  hctx.strokeStyle = '#38bdf8';
+  hctx.lineWidth = 8;
+  hctx.beginPath();
+  hctx.arc(128, 128, 92, 0, Math.PI * 2);
+  hctx.stroke();
+  hctx.fillStyle = '#f8fafc';
+  hctx.font = 'bold 46px monospace';
+  hctx.textAlign = 'center';
+  hctx.textBaseline = 'middle';
+  hctx.fillText('HL', 128, 128);
+  const gpuFanHubMap = new THREE.CanvasTexture(hubC);
+  gpuFanHubMap.colorSpace = THREE.SRGBColorSpace;
+  gpuFanHubMap.anisotropy = aniso;
 
   // -------------------------------------------------------------------------
   // 8. SOFT STUDIO CONTACT SHADOW DISC
@@ -654,7 +945,6 @@ export function createProceduralTextures(
   dctx.fillStyle = '#09111d';
   dctx.fillRect(0, 0, 1024, 640);
 
-  // Header bar
   dctx.fillStyle = '#111d30';
   dctx.fillRect(0, 0, 1024, 72);
   dctx.fillStyle = '#38bdf8';
@@ -662,7 +952,6 @@ export function createProceduralTextures(
   dctx.font = 'bold 28px monospace';
   dctx.fillText('HARDWARELAB UEFI BIOS / HARDWARE DIAGNOSTICS v2.4', 32, 46);
 
-  // Two-column diagnostic telemetry cards
   const drawCard = (x: number, y: number, w: number, h: number, title: string, lines: string[], accent: string) => {
     dctx.fillStyle = '#101a2a';
     dctx.fillRect(x, y, w, h);
@@ -722,7 +1011,6 @@ export function createProceduralTextures(
     '#f59e0b'
   );
 
-  // Footer status bar
   dctx.fillStyle = '#0f172a';
   dctx.fillRect(36, 536, 952, 68);
   dctx.strokeStyle = '#38bdf8';
@@ -745,6 +1033,8 @@ export function createProceduralTextures(
     pcbAo,
     brushedMetalNormal,
     brushedMetalRoughness,
+    beadBlastedNormal,
+    beadBlastedRoughness,
     powderCoatNormal,
     powderCoatRoughness,
     meshVentColor,
@@ -753,10 +1043,16 @@ export function createProceduralTextures(
     goldFingersColor,
     goldFingersNormal,
     keyboardLegendMap,
+    speakerGrilleMap,
+    cpuIhsMap,
+    cpuPadsMap,
+    ramLabelMap,
     nvmeLabelMap,
     psuLabelMap,
+    psuModularMap,
     batteryLabelMap,
     gpuBackplateMap,
+    gpuFanHubMap,
     contactShadow,
     displayScreen,
     dispose: () => {
@@ -766,6 +1062,8 @@ export function createProceduralTextures(
       pcbAo.dispose();
       brushedMetalNormal.dispose();
       brushedMetalRoughness.dispose();
+      beadBlastedNormal.dispose();
+      beadBlastedRoughness.dispose();
       powderCoatNormal.dispose();
       powderCoatRoughness.dispose();
       meshVentColor.dispose();
@@ -774,10 +1072,16 @@ export function createProceduralTextures(
       goldFingersColor.dispose();
       goldFingersNormal.dispose();
       keyboardLegendMap.dispose();
+      speakerGrilleMap.dispose();
+      cpuIhsMap.dispose();
+      cpuPadsMap.dispose();
+      ramLabelMap.dispose();
       nvmeLabelMap.dispose();
       psuLabelMap.dispose();
+      psuModularMap.dispose();
       batteryLabelMap.dispose();
       gpuBackplateMap.dispose();
+      gpuFanHubMap.dispose();
       contactShadow.dispose();
       displayScreen.dispose();
     },

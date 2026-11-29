@@ -51,7 +51,6 @@ export function createBeveledBoxGeometry(
     curveSegments: 6,
   });
   geo.center();
-  // Normalize UVs into [0,1] across XY for predictable PBR texture tiling
   normalizeBoxLikeUVs(geo);
   geo.computeVertexNormals();
   return geo;
@@ -132,6 +131,57 @@ export function createCircularShroudFrameGeometry(
 }
 
 /**
+ * CNC-milled extruded multi-fin aluminum heatsink block (deep cooling channels on top,
+ * solid thermal base below — replaces plain smooth brick VRM & chipset heatsinks).
+ */
+export function createExtrudedFinHeatsinkGeometry(
+  width: number,
+  height: number,
+  depth: number,
+  finCount: number,
+  baseRatio = 0.36
+): THREE.BufferGeometry {
+  const hw = width / 2;
+  const hh = height / 2;
+  const baseTop = -hh + height * baseRatio;
+  const slotPitch = width / finCount;
+  const finW = slotPitch * 0.48;
+  const gapW = slotPitch - finW;
+
+  const s = new THREE.Shape();
+  s.moveTo(-hw, -hh);
+  s.lineTo(hw, -hh);
+  s.lineTo(hw, hh);
+
+  for (let i = finCount - 1; i >= 0; i--) {
+    const finRight = -hw + (i + 1) * slotPitch - gapW * 0.25;
+    const finLeft = finRight - finW;
+    if (i < finCount - 1) {
+      s.lineTo(finRight, baseTop);
+      s.lineTo(finRight, hh);
+    }
+    s.lineTo(Math.max(-hw, finLeft), hh);
+    if (i > 0) {
+      s.lineTo(Math.max(-hw, finLeft), baseTop);
+    }
+  }
+  s.lineTo(-hw, -hh);
+
+  const bevel = Math.min(0.004, finW * 0.25);
+  const geo = new THREE.ExtrudeGeometry(s, {
+    depth: Math.max(0.01, depth - bevel * 2),
+    bevelEnabled: bevel > 0.0005,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 1,
+  });
+  geo.center();
+  normalizeBoxLikeUVs(geo);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
  * Curved, swept airfoil axial fan blade extruded smoothly.
  */
 export function createSweptFanBladeGeometry(bladeLength: number, bladeWidth: number): THREE.BufferGeometry {
@@ -156,7 +206,7 @@ export function createSweptFanBladeGeometry(bladeLength: number, bladeWidth: num
 }
 
 /**
- * Complete sculpted axial fan rotor (hub + metallic spindle cap + 9 swept blades).
+ * Complete sculpted axial fan rotor (hub + metallic spindle cap + swept blades).
  */
 export function buildAxialFanRotor(
   radius: number,
@@ -178,7 +228,7 @@ export function buildAxialFanRotor(
   rotor.add(hub);
 
   const cap = new THREE.Mesh(
-    new THREE.CylinderGeometry(hubR * 0.62, hubR * 0.62, depth * 0.76, 20),
+    new THREE.CylinderGeometry(hubR * 0.68, hubR * 0.68, depth * 0.78, 22),
     capMat
   );
   cap.rotation.x = Math.PI / 2;
@@ -195,13 +245,133 @@ export function buildAxialFanRotor(
 
     const blade = new THREE.Mesh(bladeGeo, bladeMat);
     blade.position.set(hubR * 0.78, 0, 0);
-    blade.rotation.x = 0.56; // aerodynamic pitch angle
+    blade.rotation.x = 0.56;
     blade.rotation.y = -0.14;
     pivot.add(blade);
     rotor.add(pivot);
   }
 
   return rotor;
+}
+
+/**
+ * Authentic open-aperture radial centrifugal laptop blower fan!
+ * Uses a hollow circular scroll volute housing so all 28 curved impeller blades
+ * are crisply visible from below during laptop teardown inspection.
+ */
+export function buildOpenCentrifugalBlower(
+  outerRadius: number,
+  height: number,
+  bladeCount: number,
+  shellMat: THREE.Material,
+  bladeMat: THREE.Material,
+  hubMat: THREE.Material,
+  capMat: THREE.Material
+): THREE.Group {
+  const blower = new THREE.Group();
+
+  // Outer hollow circular volute shroud (open circular intake bore!)
+  const boreR = outerRadius * 0.76;
+  const outerShape = new THREE.Shape();
+  outerShape.absarc(0, 0, outerRadius, 0, Math.PI * 2, false);
+  const boreHole = new THREE.Path();
+  boreHole.absarc(0, 0, boreR, 0, Math.PI * 2, true);
+  outerShape.holes.push(boreHole);
+
+  const shroudGeo = new THREE.ExtrudeGeometry(outerShape, {
+    depth: Math.max(0.015, height - 0.008),
+    bevelEnabled: true,
+    bevelThickness: 0.004,
+    bevelSize: 0.004,
+    bevelSegments: 1,
+    curveSegments: 24,
+  });
+  shroudGeo.center();
+  shroudGeo.rotateX(Math.PI / 2);
+  normalizeBoxLikeUVs(shroudGeo);
+  shroudGeo.computeVertexNormals();
+  const shroudMesh = new THREE.Mesh(shroudGeo, shellMat);
+  shroudMesh.castShadow = true;
+  shroudMesh.receiveShadow = true;
+  blower.add(shroudMesh);
+
+  // Tangential exhaust duct chute projecting toward rear copper fin stack (-Z)
+  const chute = new THREE.Mesh(
+    createBeveledBoxGeometry(outerRadius * 1.48, height * 0.94, outerRadius * 0.65, 0.02, 0.004, 1),
+    shellMat
+  );
+  chute.position.set(0, 0, -outerRadius * 0.66);
+  blower.add(chute);
+
+  // Dark inner backing floor disk (leaves +Y open so impeller blades read clearly when flipped!)
+  const backDisk = new THREE.Mesh(
+    new THREE.CylinderGeometry(outerRadius * 0.92, outerRadius * 0.92, 0.012, 24),
+    hubMat
+  );
+  backDisk.position.set(0, -height * 0.44, 0);
+  blower.add(backDisk);
+
+  // 3 Stamped metal screw mounting ears around perimeter
+  const earGeo = new THREE.CylinderGeometry(0.042, 0.042, 0.016, 12);
+  for (const ang of [0.45, 2.65, 4.71]) {
+    const ear = new THREE.Mesh(earGeo, capMat);
+    ear.position.set(Math.cos(ang) * (outerRadius + 0.03), -height * 0.35, Math.sin(ang) * (outerRadius + 0.03));
+    blower.add(ear);
+  }
+
+  // Central brushless motor hub + metallic bearing cap
+  const hubR = outerRadius * 0.34;
+  const motorHub = new THREE.Mesh(new THREE.CylinderGeometry(hubR, hubR * 1.04, height * 0.68, 20), hubMat);
+  motorHub.position.y = 0.004;
+  blower.add(motorHub);
+  const motorCap = new THREE.Mesh(new THREE.CylinderGeometry(hubR * 0.56, hubR * 0.56, height * 0.72, 16), capMat);
+  motorCap.position.y = 0.005;
+  blower.add(motorCap);
+
+  // 28 Curved high-density squirrel-cage centrifugal impeller blades (InstancedMesh -> baked cleanly)
+  const bladeLen = boreR - hubR * 0.85;
+  const bladeGeo = new THREE.BoxGeometry(bladeLen, height * 0.66, 0.012);
+  const bladesInst = new THREE.InstancedMesh(bladeGeo, bladeMat, bladeCount);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < bladeCount; i++) {
+    const a = (i / bladeCount) * Math.PI * 2;
+    const midR = hubR * 0.92 + bladeLen * 0.48;
+    dummy.position.set(Math.cos(a) * midR, 0.004, Math.sin(a) * midR);
+    dummy.rotation.set(0, -a + 0.38, 0);
+    dummy.updateMatrix();
+    bladesInst.setMatrixAt(i, dummy.matrix);
+  }
+  bladesInst.instanceMatrix.needsUpdate = true;
+  bladesInst.computeBoundingSphere();
+  blower.add(bladesInst);
+
+  return blower;
+}
+
+/**
+ * Stamped concentric wire fan guard grille (for ATX PSU 135mm intake fan).
+ */
+export function buildWireFanGrille(
+  maxRadius: number,
+  ringCount: number,
+  wireRadius: number,
+  mat: THREE.Material
+): THREE.Group {
+  const grp = new THREE.Group();
+  for (let i = 1; i <= ringCount; i++) {
+    const r = (maxRadius / ringCount) * i;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(r, wireRadius, 8, 28), mat);
+    ring.rotation.x = Math.PI / 2;
+    grp.add(ring);
+  }
+  for (let i = 0; i < 4; i++) {
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(wireRadius * 1.05, wireRadius * 1.05, maxRadius * 2.15, 8), mat);
+    strut.rotation.z = Math.PI / 2;
+    strut.rotation.y = (i * Math.PI) / 4;
+    strut.position.y = -wireRadius * 0.5;
+    grp.add(strut);
+  }
+  return grp;
 }
 
 /**
@@ -214,7 +384,6 @@ export function createFlattenedHeatpipeGeometry(
   tubularSegments = 28
 ): THREE.BufferGeometry {
   const curve = new THREE.CatmullRomCurve3(points);
-  // Build rounded tube then squash Y cross-section locally via Frenet frames
   const radialSegments = 10;
   const frames = curve.computeFrenetFrames(tubularSegments, false);
   const positions: number[] = [];
@@ -231,7 +400,6 @@ export function createFlattenedHeatpipeGeometry(
     curve.getPointAt(u, p);
     const N = frames.normals[i];
     const B = frames.binormals[i];
-    // Align flattening consistently with world Y up when pipe lies mostly horizontal
     const up = new THREE.Vector3(0, 1, 0);
     const T = frames.tangents[i];
     const side = new THREE.Vector3().crossVectors(T, up);
@@ -243,7 +411,6 @@ export function createFlattenedHeatpipeGeometry(
       const theta = (j / radialSegments) * Math.PI * 2;
       const cos = Math.cos(theta);
       const sin = Math.sin(theta);
-      // Superellipse-like flattened profile (real pressed laptop heatpipe)
       const sx = Math.sign(cos) * Math.pow(Math.abs(cos), 0.75) * rx;
       const sy = Math.sign(sin) * Math.pow(Math.abs(sin), 0.75) * ry;
       v.copy(p).addScaledVector(axisX, sx).addScaledVector(axisY, sy);
@@ -303,7 +470,6 @@ export function buildBraidedCableBundle(
     grp.add(tube);
   }
 
-  // Add realistic cable combs at 35% and 68% along curve
   if (combMat && strandCount >= 3) {
     const centerCurve = new THREE.CatmullRomCurve3(points);
     const combW = strandCount * spacing + strandRadius * 1.4;
@@ -372,24 +538,16 @@ export function createLaptopKeyboardInstanced(
   totalDepth: number,
   keyMat: THREE.Material
 ): THREE.InstancedMesh {
-  // Standard 6-row ANSI laptop layout key width units (15u per row)
   const rows: number[][] = [
-    // Function row (14 half-height keys + power)
     [1, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 1.3, 1.3],
-    // Number row
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2],
-    // QWERTY row
     [1.5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5],
-    // Home row (Caps + Enter)
     [1.8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.2],
-    // Shift row
     [2.3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2.7],
-    // Bottom modifiers + Spacebar + Arrows
     [1.2, 1.1, 1.1, 1.2, 5.4, 1.1, 1.1, 0.95, 0.95, 0.95],
   ];
 
   const totalKeys = rows.reduce((acc, r) => acc + r.length, 0);
-  // Unit keycap beveled box (height 0.014 already along +Y; scaled per instance along X/Z)
   const keyGeo = createBeveledBoxGeometry(1, 0.014, 1, 0.08, 0.003, 1);
 
   const inst = new THREE.InstancedMesh(keyGeo, keyMat, totalKeys);

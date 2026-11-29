@@ -44,6 +44,7 @@ export const UI_STRINGS = {
     lighting: { ar: 'الإضاءة', en: 'Lighting' },
     cameraPresets: {
       iso: { ar: 'منظور', en: 'Iso' },
+      macro: { ar: 'ماكرو', en: 'Macro' },
       front: { ar: 'أمامي', en: 'Front' },
       back: { ar: 'خلفي', en: 'Back' },
       top: { ar: 'علوي', en: 'Top' },

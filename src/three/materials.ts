@@ -34,13 +34,13 @@ export function createMaterialLibrary(
   // Powder-coated steel desktop chassis
   const chassisPowder = track(
     new THREE.MeshStandardMaterial({
-      color: 0x262f3b,
+      color: 0x2a3340,
       roughness: 0.56,
       metalness: 0.48,
       normalMap: isLow ? null : textures.powderCoatNormal,
-      normalScale: new THREE.Vector2(0.32, 0.32),
+      normalScale: new THREE.Vector2(0.28, 0.28),
       roughnessMap: isLow ? null : textures.powderCoatRoughness,
-      envMapIntensity: 1.25,
+      envMapIntensity: 1.28,
     }),
     'mat_chassis_powder'
   );
@@ -65,56 +65,96 @@ export function createMaterialLibrary(
       color: 0xffffff,
       map: textures.meshVentColor,
       normalMap: isLow ? null : textures.meshVentNormal,
-      normalScale: new THREE.Vector2(0.65, 0.65),
+      normalScale: new THREE.Vector2(0.62, 0.62),
       aoMap: isLow ? null : textures.meshVentAo,
-      aoMapIntensity: 0.8,
-      roughness: 0.68,
+      aoMapIntensity: 0.78,
+      roughness: 0.66,
       metalness: 0.38,
     }),
     'mat_chassis_mesh'
   );
 
-  // Bead-blasted CNC machined anodized aluminum (silver business/ultrabook)
-  const aluminumCnc = track(
+  // Smooth Isotropic Bead-Blasted CNC Anodized Aluminum (Laptop Unibody Decks & Lids — zero stripe banding!)
+  const aluminumBeadBlasted = track(
     usePhysical
       ? new THREE.MeshPhysicalMaterial({
-          color: 0xbcc4cf,
-          roughness: 0.28,
-          metalness: 0.88,
-          clearcoat: 0.15,
-          clearcoatRoughness: 0.35,
-          normalMap: textures.brushedMetalNormal,
-          normalScale: new THREE.Vector2(0.22, 0.22),
-          roughnessMap: textures.brushedMetalRoughness,
+          color: 0xc8d0da,
+          roughness: 0.31,
+          metalness: 0.86,
+          clearcoat: 0.12,
+          clearcoatRoughness: 0.42,
+          normalMap: textures.beadBlastedNormal,
+          normalScale: new THREE.Vector2(0.14, 0.14),
+          roughnessMap: textures.beadBlastedRoughness,
           envMapIntensity: 1.25,
         })
       : new THREE.MeshStandardMaterial({
-          color: 0xbcc4cf,
+          color: 0xc8d0da,
+          roughness: 0.32,
+          metalness: 0.86,
+          normalMap: isLow ? null : textures.beadBlastedNormal,
+          normalScale: new THREE.Vector2(0.14, 0.14),
+          roughnessMap: isLow ? null : textures.beadBlastedRoughness,
+          envMapIntensity: 1.22,
+        }),
+    'mat_aluminum_bead_blasted'
+  );
+
+  // Dark Anodized Bead-Blasted CNC Gunmetal (Gaming Laptop Chassis)
+  const gunmetalBeadBlasted = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x343e4c,
+      roughness: 0.36,
+      metalness: 0.78,
+      normalMap: isLow ? null : textures.beadBlastedNormal,
+      normalScale: new THREE.Vector2(0.16, 0.16),
+      roughnessMap: isLow ? null : textures.beadBlastedRoughness,
+      envMapIntensity: 1.22,
+    }),
+    'mat_gunmetal_bead_blasted'
+  );
+
+  // Brushed CNC machined anodized aluminum (heatsinks, trim bars, drive enclosures)
+  const aluminumCnc = track(
+    usePhysical
+      ? new THREE.MeshPhysicalMaterial({
+          color: 0xc2cbd6,
+          roughness: 0.27,
+          metalness: 0.89,
+          clearcoat: 0.12,
+          clearcoatRoughness: 0.34,
+          normalMap: textures.brushedMetalNormal,
+          normalScale: new THREE.Vector2(0.12, 0.12),
+          roughnessMap: textures.brushedMetalRoughness,
+          envMapIntensity: 1.28,
+        })
+      : new THREE.MeshStandardMaterial({
+          color: 0xc2cbd6,
           roughness: 0.28,
-          metalness: 0.88,
+          metalness: 0.89,
           normalMap: isLow ? null : textures.brushedMetalNormal,
-          normalScale: new THREE.Vector2(0.22, 0.22),
+          normalScale: new THREE.Vector2(0.12, 0.12),
           roughnessMap: isLow ? null : textures.brushedMetalRoughness,
-          envMapIntensity: 1.2,
+          envMapIntensity: 1.24,
         }),
     'mat_aluminum_cnc'
   );
 
-  // Dark gunmetal anodized aluminum (gaming chassis / GPU shroud / VRM blocks)
+  // Dark gunmetal anodized aluminum (GPU shroud, VRM blocks, cooler top caps)
   const gunmetalAnodized = track(
     new THREE.MeshStandardMaterial({
-      color: 0x2a323e,
-      roughness: 0.36,
+      color: 0x323b48,
+      roughness: 0.35,
       metalness: 0.78,
       normalMap: isLow ? null : textures.brushedMetalNormal,
-      normalScale: new THREE.Vector2(0.2, 0.2),
+      normalScale: new THREE.Vector2(0.12, 0.12),
       roughnessMap: isLow ? null : textures.brushedMetalRoughness,
-      envMapIntensity: 1.15,
+      envMapIntensity: 1.2,
     }),
     'mat_gunmetal_anodized'
   );
 
-  // Tempered Glass Side Panel (transmission on real GPU, crisp fresnel clearcoat on software WebGL)
+  // Tempered Glass Side Panel
   const temperedGlass = track(
     new THREE.MeshPhysicalMaterial({
       color: 0x99bddb,
@@ -142,22 +182,23 @@ export function createMaterialLibrary(
       normalScale: new THREE.Vector2(0.45, 0.45),
       roughnessMap: isLow ? null : textures.pcbRoughness,
       aoMap: isLow ? null : textures.pcbAo,
-      aoMapIntensity: 0.55,
-      roughness: 0.58,
+      aoMapIntensity: 0.52,
+      roughness: 0.56,
       metalness: 0.16,
-      envMapIntensity: 0.95,
+      envMapIntensity: 0.98,
     }),
     'mat_pcb_main'
   );
 
-  // Classic Emerald Fiberglass Substrate (Desktop CPU / SO-DIMM)
+  // Classic Emerald Fiberglass Substrate (Desktop CPU / HDD PCB / Wi-Fi)
   const pcbGreen = track(
     new THREE.MeshStandardMaterial({
-      color: 0x19573c,
+      color: 0x1b6344,
       normalMap: isLow ? null : textures.pcbNormal,
       normalScale: new THREE.Vector2(0.32, 0.32),
-      roughness: 0.52,
-      metalness: 0.16,
+      roughness: 0.5,
+      metalness: 0.18,
+      envMapIntensity: 1.05,
     }),
     'mat_pcb_green'
   );
@@ -165,11 +206,11 @@ export function createMaterialLibrary(
   // Deep Teal Laptop System Board PCB
   const pcbTeal = track(
     new THREE.MeshStandardMaterial({
-      color: 0x174458,
+      color: 0x1a4e64,
       map: isLow ? null : textures.pcbColor,
       normalMap: isLow ? null : textures.pcbNormal,
-      normalScale: new THREE.Vector2(0.38, 0.38),
-      roughness: 0.48,
+      normalScale: new THREE.Vector2(0.36, 0.36),
+      roughness: 0.46,
       metalness: 0.2,
     }),
     'mat_pcb_teal'
@@ -179,32 +220,59 @@ export function createMaterialLibrary(
   const siliconDie = track(
     usePhysical
       ? new THREE.MeshPhysicalMaterial({
-          color: 0x161b24,
-          roughness: 0.18,
-          metalness: 0.35,
-          clearcoat: 0.85,
-          clearcoatRoughness: 0.12,
-          envMapIntensity: 1.3,
+          color: 0x1b222e,
+          roughness: 0.16,
+          metalness: 0.42,
+          clearcoat: 0.88,
+          clearcoatRoughness: 0.1,
+          envMapIntensity: 1.35,
         })
       : new THREE.MeshStandardMaterial({
-          color: 0x161b24,
-          roughness: 0.24,
-          metalness: 0.32,
-          envMapIntensity: 1.15,
+          color: 0x1e2532,
+          roughness: 0.22,
+          metalness: 0.38,
+          envMapIntensity: 1.2,
         }),
     'mat_silicon_die'
   );
 
-  // Brushed Nickel-Plated Copper IHS & Steel PCIe Armor
+  // Laser-Etched Nickel-Plated Copper CPU Integrated Heat Spreader (IHS)
+  const cpuIhs = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: textures.cpuIhsMap,
+      normalMap: isLow ? null : textures.brushedMetalNormal,
+      normalScale: new THREE.Vector2(0.1, 0.1),
+      roughnessMap: isLow ? null : textures.brushedMetalRoughness,
+      roughness: 0.24,
+      metalness: 0.88,
+      envMapIntensity: 1.35,
+    }),
+    'mat_cpu_ihs'
+  );
+
+  // Underside Gold LGA Contact Pad Matrix
+  const cpuPads = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: textures.cpuPadsMap,
+      roughness: 0.26,
+      metalness: 0.88,
+      envMapIntensity: 1.3,
+    }),
+    'mat_cpu_pads'
+  );
+
+  // Brushed Nickel-Plated Steel (ILM, PCIe Armor, I/O Brackets, Screws)
   const nickelBrushed = track(
     new THREE.MeshStandardMaterial({
-      color: 0xd2d9e2,
-      roughness: 0.2,
+      color: 0xd6dde6,
+      roughness: 0.21,
       metalness: 0.94,
       normalMap: isLow ? null : textures.brushedMetalNormal,
-      normalScale: new THREE.Vector2(0.18, 0.18),
+      normalScale: new THREE.Vector2(0.12, 0.12),
       roughnessMap: isLow ? null : textures.brushedMetalRoughness,
-      envMapIntensity: 1.35,
+      envMapIntensity: 1.38,
     }),
     'mat_nickel_brushed'
   );
@@ -212,10 +280,10 @@ export function createMaterialLibrary(
   // Stamped Aluminum Heatsink Fin Array
   const heatsinkFin = track(
     new THREE.MeshStandardMaterial({
-      color: 0xc2cbd6,
-      roughness: 0.26,
+      color: 0xc6cfd9,
+      roughness: 0.25,
       metalness: 0.9,
-      envMapIntensity: 1.25,
+      envMapIntensity: 1.28,
     }),
     'mat_heatsink_fin'
   );
@@ -223,12 +291,12 @@ export function createMaterialLibrary(
   // Sintered Flattened / Tubular Copper Heatpipes & Coldplates
   const copperSintered = track(
     new THREE.MeshStandardMaterial({
-      color: 0xd07746,
-      roughness: 0.23,
+      color: 0xd67c4a,
+      roughness: 0.22,
       metalness: 0.94,
       normalMap: isLow ? null : textures.brushedMetalNormal,
-      normalScale: new THREE.Vector2(0.14, 0.14),
-      envMapIntensity: 1.35,
+      normalScale: new THREE.Vector2(0.1, 0.1),
+      envMapIntensity: 1.38,
     }),
     'mat_copper_sintered'
   );
@@ -240,32 +308,43 @@ export function createMaterialLibrary(
       map: textures.goldFingersColor,
       normalMap: isLow ? null : textures.goldFingersNormal,
       normalScale: new THREE.Vector2(0.45, 0.45),
-      roughness: 0.24,
+      roughness: 0.22,
       metalness: 0.92,
-      envMapIntensity: 1.3,
+      envMapIntensity: 1.32,
     }),
     'mat_gold_fingers'
   );
 
-  // Solid 24K Gold Contact Pins / SMA Coax Jacks
+  // Solid 24K Gold Contact Pins / SMA Coax Jacks / Audio Caps
   const goldSolid = track(
     new THREE.MeshStandardMaterial({
-      color: 0xdfb13d,
+      color: 0xe3b642,
       roughness: 0.2,
       metalness: 0.96,
-      envMapIntensity: 1.35,
+      envMapIntensity: 1.38,
     }),
     'mat_gold_solid'
+  );
+
+  // Audiophile Metallic Gold Electrolytic Capacitors (Motherboard Audio Section)
+  const capGoldAudio = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xd4a024,
+      roughness: 0.24,
+      metalness: 0.88,
+      envMapIntensity: 1.35,
+    }),
+    'mat_cap_gold_audio'
   );
 
   // Injection-Molded Matte ABS / PBT Polymer (Keycaps, Fan Frames, Connectors)
   const mattePolymer = track(
     new THREE.MeshStandardMaterial({
-      color: 0x1b2028,
-      roughness: 0.76,
-      metalness: 0.05,
+      color: 0x1e242d,
+      roughness: 0.72,
+      metalness: 0.06,
       normalMap: isLow ? null : textures.powderCoatNormal,
-      normalScale: new THREE.Vector2(0.18, 0.18),
+      normalScale: new THREE.Vector2(0.14, 0.14),
     }),
     'mat_matte_polymer'
   );
@@ -273,7 +352,7 @@ export function createMaterialLibrary(
   // Soft Silicone Rubber Grommets & Chassis Feet
   const rubberGrommet = track(
     new THREE.MeshStandardMaterial({
-      color: 0x11151b,
+      color: 0x13171e,
       roughness: 0.9,
       metalness: 0.02,
     }),
@@ -283,10 +362,10 @@ export function createMaterialLibrary(
   // Precision Glass Touchpad / Slot Accent Trim
   const slotAccent = track(
     new THREE.MeshStandardMaterial({
-      color: 0x4b5563,
-      roughness: 0.38,
-      metalness: 0.42,
-      envMapIntensity: 1.1,
+      color: 0x5c6777,
+      roughness: 0.32,
+      metalness: 0.46,
+      envMapIntensity: 1.15,
     }),
     'mat_slot_accent'
   );
@@ -294,22 +373,34 @@ export function createMaterialLibrary(
   // High-Static-Pressure Swept Fan Blades (Semi-Gloss PBT)
   const fanBlade = track(
     new THREE.MeshStandardMaterial({
-      color: 0x262e39,
-      roughness: 0.42,
-      metalness: 0.16,
+      color: 0x2d3644,
+      roughness: 0.4,
+      metalness: 0.18,
       side: THREE.DoubleSide,
     }),
     'mat_fan_blade'
   );
 
+  // Spun-metal GPU Fan Center Cap Emblem
+  const gpuFanHub = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: textures.gpuFanHubMap,
+      roughness: 0.26,
+      metalness: 0.84,
+      envMapIntensity: 1.3,
+    }),
+    'mat_gpu_fan_hub'
+  );
+
   // Combed Braided Sleeved Power Cables
   const cableBraid = track(
     new THREE.MeshStandardMaterial({
-      color: 0x161a21,
-      roughness: 0.84,
+      color: 0x181d25,
+      roughness: 0.82,
       metalness: 0.04,
       normalMap: isLow ? null : textures.powderCoatNormal,
-      normalScale: new THREE.Vector2(0.35, 0.35),
+      normalScale: new THREE.Vector2(0.32, 0.32),
     }),
     'mat_cable_braid'
   );
@@ -339,11 +430,11 @@ export function createMaterialLibrary(
   // Matte-Black Li-Po Foil Pouch
   const batteryPouch = track(
     new THREE.MeshStandardMaterial({
-      color: 0x141820,
-      roughness: 0.58,
+      color: 0x161b24,
+      roughness: 0.56,
       metalness: 0.16,
       normalMap: isLow ? null : textures.powderCoatNormal,
-      normalScale: new THREE.Vector2(0.14, 0.14),
+      normalScale: new THREE.Vector2(0.12, 0.12),
     }),
     'mat_battery_pouch'
   );
@@ -353,7 +444,7 @@ export function createMaterialLibrary(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: textures.batteryLabelMap,
-      roughness: 0.52,
+      roughness: 0.5,
       metalness: 0.08,
     }),
     'mat_battery_label'
@@ -363,8 +454,8 @@ export function createMaterialLibrary(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: textures.nvmeLabelMap,
-      roughness: 0.42,
-      metalness: 0.2,
+      roughness: 0.4,
+      metalness: 0.22,
     }),
     'mat_nvme_label'
   );
@@ -373,10 +464,20 @@ export function createMaterialLibrary(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: textures.psuLabelMap,
-      roughness: 0.46,
+      roughness: 0.44,
       metalness: 0.25,
     }),
     'mat_psu_label'
+  );
+
+  const psuModularPanel = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: textures.psuModularMap,
+      roughness: 0.52,
+      metalness: 0.22,
+    }),
+    'mat_psu_modular_panel'
   );
 
   const gpuBackplate = track(
@@ -384,27 +485,63 @@ export function createMaterialLibrary(
       color: 0xffffff,
       map: textures.gpuBackplateMap,
       normalMap: isLow ? null : textures.brushedMetalNormal,
-      normalScale: new THREE.Vector2(0.18, 0.18),
+      normalScale: new THREE.Vector2(0.12, 0.12),
       roughness: 0.34,
-      metalness: 0.78,
-      envMapIntensity: 1.2,
+      metalness: 0.76,
+      envMapIntensity: 1.24,
     }),
     'mat_gpu_backplate'
   );
 
+  // Anodized Titanium-Slate RAM Heatspreader (brighter so macro views look metallic, never black!)
   const ramSpread = track(
     new THREE.MeshStandardMaterial({
-      color: 0x262e39,
-      roughness: 0.3,
-      metalness: 0.82,
+      color: 0x4b5769,
+      roughness: 0.28,
+      metalness: 0.84,
       normalMap: isLow ? null : textures.brushedMetalNormal,
-      normalScale: new THREE.Vector2(0.2, 0.2),
-      envMapIntensity: 1.25,
+      normalScale: new THREE.Vector2(0.12, 0.12),
+      envMapIntensity: 1.32,
     }),
     'mat_ram_spread'
   );
 
-  // Crisp Backlit ANSI Keyboard Legend Plane (polygonOffset prevents z-fighting on keycaps)
+  const ramLabel = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: textures.ramLabelMap,
+      normalMap: isLow ? null : textures.brushedMetalNormal,
+      normalScale: new THREE.Vector2(0.08, 0.08),
+      roughness: 0.3,
+      metalness: 0.78,
+      envMapIntensity: 1.28,
+    }),
+    'mat_ram_label'
+  );
+
+  // Laser-drilled CNC Laptop Speaker Grille
+  const speakerGrille = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: textures.speakerGrilleMap,
+      roughness: 0.42,
+      metalness: 0.65,
+      envMapIntensity: 1.1,
+    }),
+    'mat_speaker_grille'
+  );
+
+  // Iconic Matte Red Business Laptop TrackPoint Nub
+  const trackpointRed = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xdc2626,
+      roughness: 0.82,
+      metalness: 0.04,
+    }),
+    'mat_trackpoint_red'
+  );
+
+  // Crisp Backlit ANSI Keyboard Legend Plane
   const keyboardLegend = track(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -452,6 +589,10 @@ export function createMaterialLibrary(
     new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 0.85, roughness: 0.25 }),
     'mat_led_amber'
   );
+  const debugLedRed = track(
+    new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.05, roughness: 0.22 }),
+    'mat_debug_led_red'
+  );
 
   // Laptop internal FFC Flat Ribbon & White Wi-Fi Coax Lead
   const ribbonFfc = track(
@@ -483,6 +624,8 @@ export function createMaterialLibrary(
     chassisPowder,
     chassisXray,
     chassisMesh,
+    aluminumBeadBlasted,
+    gunmetalBeadBlasted,
     aluminumCnc,
     gunmetalAnodized,
     temperedGlass,
@@ -490,15 +633,19 @@ export function createMaterialLibrary(
     pcbGreen,
     pcbTeal,
     siliconDie,
+    cpuIhs,
+    cpuPads,
     nickelBrushed,
     heatsinkFin,
     copperSintered,
     goldFingers,
     goldSolid,
+    capGoldAudio,
     mattePolymer,
     rubberGrommet,
     slotAccent,
     fanBlade,
+    gpuFanHub,
     cableBraid,
     cablePowerAccent,
     cableDataAccent,
@@ -506,8 +653,12 @@ export function createMaterialLibrary(
     batteryLabel,
     nvmeLabel,
     psuLabel,
+    psuModularPanel,
     gpuBackplate,
     ramSpread,
+    ramLabel,
+    speakerGrille,
+    trackpointRed,
     keyboardLegend,
     screenDisplay,
     usbBlue,
@@ -516,6 +667,7 @@ export function createMaterialLibrary(
     audioPink,
     ledGreen,
     ledAmber,
+    debugLedRed,
     ribbonFfc,
     coaxWhite,
     dataFlowCpuRam,
@@ -530,8 +682,7 @@ export function createMaterialLibrary(
 
 /**
  * Hydrates a loaded GLB scene graph with full 5-channel PBR runtime materials
- * matched by material slot name (mat_*). If an externally authored CC0/Blender
- * GLB has `preserveEmbeddedMaterials = true`, its embedded textures are kept intact.
+ * matched by material slot name (mat_*). Ensures uv1 exists for AO maps.
  */
 export function hydrateGltfMaterials(
   root: THREE.Object3D,
@@ -541,6 +692,12 @@ export function hydrateGltfMaterials(
   root.traverse((obj) => {
     if (!(obj as THREE.Mesh).isMesh) return;
     const mesh = obj as THREE.Mesh;
+
+    // Ensure uv1 exists for aoMap sampling on exported GLB BufferGeometries
+    const geo = mesh.geometry;
+    if (geo && geo.attributes.uv && !geo.attributes.uv1) {
+      geo.setAttribute('uv1', geo.attributes.uv);
+    }
 
     if (!preserveEmbeddedMaterials && mesh.material) {
       const replaceMat = (orig: THREE.Material): THREE.Material => {
@@ -567,7 +724,6 @@ export function hydrateGltfMaterials(
       }
     }
 
-    // Standardize shadow flags on solid meshes
     if (mesh.material !== mats.temperedGlass && mesh.material !== mats.keyboardLegend) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;

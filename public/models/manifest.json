@@ -1,13 +1,13 @@
 {
   "schemaVersion": "1.0.0",
   "generator": "HardwareLab 3D CAD-to-GLB Asset Pipeline",
-  "generatedAt": "2026-11-29T14:31:07.250Z",
+  "generatedAt": "2026-11-29T14:59:04.788Z",
   "notes": "All models are standard binary glTF 2.0 (.glb) assets with stable hw_* node names mapped to educational component IDs. Runtime PBR materials are hydrated by material slot name (mat_*) using 5-channel normal/roughness/metalness/AO maps. To swap in an externally authored Blender/CC0 .glb with embedded PBR textures, replace the .glb file and set preserveEmbeddedMaterials: true.",
   "summary": {
     "assetCount": 24,
-    "totalTriangles": 200856,
-    "totalBytes": 12582776,
-    "totalKilobytes": 12288
+    "totalTriangles": 220552,
+    "totalBytes": 13735472,
+    "totalKilobytes": 13414
   },
   "assets": [
     {
@@ -15,9 +15,9 @@
       "path": "/models/components/cpu_desktop.glb",
       "category": "component",
       "componentId": "cpu",
-      "description": "Desktop LGA CPU with multi-layer fiberglass substrate, nickel-plated stepped IHS, SMD caps, and underside gold contact pad array.",
-      "triangles": 1052,
-      "bytes": 76088,
+      "description": "Desktop LGA1700 CPU with winged nickel-plated IHS, laser-etched nomenclature & DataMatrix texture, edge alignment notches, 20 perimeter SMD MLCC capacitors, and underside gold LGA contact pad matrix with central SMD cavity.",
+      "triangles": 1408,
+      "bytes": 106060,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_cpu": "cpu"
@@ -30,9 +30,9 @@
       "path": "/models/components/cpu_mobile_bga.glb",
       "category": "component",
       "componentId": "cpu",
-      "description": "Laptop BGA mobile SoC package with exposed mirror silicon die, surrounding SMD decoupling capacitors, and teal organic substrate.",
-      "triangles": 876,
-      "bytes": 63852,
+      "description": "Laptop BGA mobile SoC package with dual exposed mirror silicon chiplets, 28 perimeter SMD decoupling capacitors, underside solder array, and teal organic substrate.",
+      "triangles": 1010,
+      "bytes": 73216,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_cpu": "cpu"
@@ -45,9 +45,9 @@
       "path": "/models/components/ram_ddr5.glb",
       "category": "component",
       "componentId": "ram",
-      "description": "DDR5 DIMM desktop memory module with chamfered aluminum heatspreader, notched 288-pin gold edge fingers, and top diffuser bar.",
-      "triangles": 1472,
-      "bytes": 104540,
+      "description": "DDR5 DIMM desktop memory module with sculpted titanium-slate aluminum heatspreader, brushed side nameplate decal, machined top fin bar, exposed SMD PCB skirt, and notched 288-pin gold edge fingers.",
+      "triangles": 2400,
+      "bytes": 172520,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_ram": "ram"
@@ -60,9 +60,9 @@
       "path": "/models/components/ram_ddr4.glb",
       "category": "component",
       "componentId": "ram",
-      "description": "DDR4 DIMM desktop memory module with low-profile anodized heatspreader and offset keying notch.",
-      "triangles": 1472,
-      "bytes": 104724,
+      "description": "DDR4 DIMM desktop memory module with low-profile anodized heatspreader, SMD PCB skirt, and offset DDR4 keying notch.",
+      "triangles": 2400,
+      "bytes": 172532,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_ram": "ram"
@@ -75,9 +75,9 @@
       "path": "/models/components/ram_sodimm.glb",
       "category": "component",
       "componentId": "sodimm",
-      "description": "Laptop 262-pin SO-DIMM memory module with dual-rank BGA DRAM ICs, PMIC chip, and gold edge fingers.",
-      "triangles": 2016,
-      "bytes": 140464,
+      "description": "Laptop 262-pin SO-DIMM memory module with 8 BGA DRAM ICs, PMIC + power inductor, 14 SMD capacitors, side retention cutouts, and notched gold edge fingers.",
+      "triangles": 2220,
+      "bytes": 159276,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_sodimm": "sodimm"
@@ -90,9 +90,9 @@
       "path": "/models/components/gpu_triple_fan.glb",
       "category": "component",
       "componentId": "gpu",
-      "description": "Triple-fan dedicated graphics card with sculpted shroud, 34-fin aluminum heatsink array, 4 copper heatpipes, brushed backplate, 12V-2x6 power header, and rear HDMI/DP ports.",
-      "triangles": 12004,
-      "bytes": 761616,
+      "description": "Triple-fan dedicated graphics card with sculpted shroud & inter-fan bridges, 3 spun-metal-hub 9-blade fans, 36-fin aluminum heatsink, 4 copper heatpipes, CNC backplate with exposed rear GPU X-clamp & 16 MLCCs, flow-through vent, 12V-2x6 power header, and stamped dual-slot stainless rear I/O bracket with 3x DP + HDMI.",
+      "triangles": 14000,
+      "bytes": 891956,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_gpu": "gpu"
@@ -105,9 +105,9 @@
       "path": "/models/components/nvme_m2_2280.glb",
       "category": "component",
       "componentId": "nvme_ssd",
-      "description": "M.2 2280 PCIe 4.0 NVMe SSD with M-key gold pins, controller & NAND packages, graphene copper-foil thermal label, and mounting half-moon notch.",
-      "triangles": 1036,
-      "bytes": 75112,
+      "description": "M.2 2280 PCIe 4.0 NVMe SSD with M-key gold pins, silver controller + DRAM cache + dual NAND flash packages, SMD resistor array, graphene thermal label, and mounting screw.",
+      "triangles": 1328,
+      "bytes": 101192,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_nvme_ssd": "nvme_ssd"
@@ -120,9 +120,9 @@
       "path": "/models/components/sata_ssd_25.glb",
       "category": "component",
       "componentId": "sata_ssd",
-      "description": "2.5-inch SATA III solid-state drive in chamfered aluminum enclosure with L-shaped 7-pin data and 15-pin power edge connectors.",
-      "triangles": 1040,
-      "bytes": 75904,
+      "description": "2.5-inch SATA III solid-state drive in chamfered aluminum enclosure with M3 side mounting holes and L-shaped 7-pin data + 15-pin power edge connectors.",
+      "triangles": 1200,
+      "bytes": 79872,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_sata_ssd": "sata_ssd"
@@ -135,9 +135,9 @@
       "path": "/models/components/hdd_35.glb",
       "category": "component",
       "componentId": "hdd",
-      "description": "3.5-inch mechanical hard disk drive with cast-aluminum chassis, stamped stainless top cover, Torx fasteners, breather port, and underside PCB.",
-      "triangles": 1596,
-      "bytes": 99000,
+      "description": "3.5-inch mechanical hard disk drive with cast-aluminum chassis, stamped stainless top cover, Torx fasteners, spindle hub, and underside controller PCB.",
+      "triangles": 1608,
+      "bytes": 101012,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_hdd": "hdd"
@@ -150,9 +150,9 @@
       "path": "/models/components/psu_modular.glb",
       "category": "component",
       "componentId": "psu",
-      "description": "850W 80+ Gold fully modular ATX 3.1 power supply with honeycomb exhaust grille, C14 AC inlet, rocker switch, fan grille, and side branding plate.",
-      "triangles": 4348,
-      "bytes": 225212,
+      "description": "850W 80+ Gold fully modular ATX 3.1 power supply with concentric steel wire fan guard over 135mm intake fan, full silkscreened modular connector panel (24-pin, 8-pin, 12V-2x6, SATA), rear C14 3-prong AC inlet, illuminated rocker switch, and honeycomb exhaust.",
+      "triangles": 6750,
+      "bytes": 391468,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_psu": "psu"
@@ -165,9 +165,9 @@
       "path": "/models/components/cooler_dual_tower.glb",
       "category": "component",
       "componentId": "cpu_cooler",
-      "description": "Dual-tower CPU air cooler with machined copper coldplate, 4 curved sintered copper U-heatpipes, dual 22-fin aluminum stacks, and 9-blade PWM fan.",
-      "triangles": 12760,
-      "bytes": 806836,
+      "description": "Dual-tower CPU air cooler with machined copper coldplate, spring-screw mounting bar, 6 sintered copper U-heatpipes, dual 26-fin aluminum towers with brushed top covers & 12 heatpipe tips, wire clips, and twin 120mm PWM fans.",
+      "triangles": 14080,
+      "bytes": 885052,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_cpu_cooler": "cpu_cooler",
@@ -181,9 +181,9 @@
       "path": "/models/components/cooler_aio_240.glb",
       "category": "component",
       "componentId": "cpu_cooler",
-      "description": "240mm All-In-One liquid cooler with cylindrical pump block, copper coldplate, braided coolant tubes, finned radiator, and dual 120mm PWM fans.",
-      "triangles": 11740,
-      "bytes": 730920,
+      "description": "240mm All-In-One liquid cooler with machined pump block, copper coldplate, 4-arm bracket, braided coolant tubes with compression fittings, 32-fin radiator, and dual 120mm PWM fans.",
+      "triangles": 12220,
+      "bytes": 763412,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_cpu_cooler": "cpu_cooler",
@@ -197,9 +197,9 @@
       "path": "/models/components/case_fan_120.glb",
       "category": "component",
       "componentId": "case_fans",
-      "description": "120mm high-static-pressure PWM case fan with chamfered square frame, rubber anti-vibration corners, 4 stator struts, and 9 swept airfoil blades.",
-      "triangles": 4356,
-      "bytes": 302124,
+      "description": "120mm high-static-pressure PWM case fan with circular-bore chamfered frame, rubber anti-vibration corners, 4 stator struts, and 9 swept airfoil blades.",
+      "triangles": 4364,
+      "bytes": 302592,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_case_fans": "case_fans"
@@ -212,9 +212,9 @@
       "path": "/models/components/wifi_m2_2230.glb",
       "category": "component",
       "componentId": "wifi_card",
-      "description": "M.2 2230 Wi-Fi 6E / Bluetooth CNVi module with EMI shield can, A+E key gold contacts, and dual IPEX/MHF4 micro-coax antenna snaps.",
+      "description": "M.2 2230 Wi-Fi 6E / Bluetooth CNVi module with EMI shield can, A+E key gold contacts, and dual MHF4 micro-coax antenna snaps.",
       "triangles": 564,
-      "bytes": 41028,
+      "bytes": 41032,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_wifi_card": "wifi_card"
@@ -227,9 +227,9 @@
       "path": "/models/components/laptop_battery.glb",
       "category": "component",
       "componentId": "laptop_battery",
-      "description": "Multi-cell 72Wh internal Lithium-Polymer laptop battery pack with segmented matte pouches, specification label, mounting tabs, and multi-wire JST harness.",
-      "triangles": 3672,
-      "bytes": 204168,
+      "description": "Multi-cell 72Wh internal Lithium-Polymer laptop battery pack with segmented matte pouches, specification label, brass screw mounting tabs, and multi-wire JST harness.",
+      "triangles": 3864,
+      "bytes": 219240,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_laptop_battery": "laptop_battery"
@@ -242,9 +242,9 @@
       "path": "/models/components/laptop_cooling_dual.glb",
       "category": "component",
       "componentId": "laptop_cooling",
-      "description": "Dual-blower gaming laptop thermal module with flattened sintered copper heatpipes, CPU+GPU coldplates, 22-blade radial centrifugal fans, and copper fin stacks.",
-      "triangles": 13488,
-      "bytes": 850680,
+      "description": "Dual-blower gaming laptop thermal module with triple flattened sintered copper heatpipes, CPU+GPU coldplates with X-spring brackets, open-aperture 28-blade radial centrifugal blowers, PWM leads, and 28-fin copper exhaust stacks.",
+      "triangles": 7856,
+      "bytes": 424764,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_laptop_cooling": "laptop_cooling"
@@ -257,9 +257,9 @@
       "path": "/models/components/laptop_cooling_single.glb",
       "category": "component",
       "componentId": "laptop_cooling",
-      "description": "Single-blower business/ultrabook laptop cooling assembly with flattened sintered copper heatpipe, radial centrifugal blower, and exhaust fin stack.",
-      "triangles": 7344,
-      "bytes": 441632,
+      "description": "Single-blower business/ultrabook laptop cooling assembly with dual flattened copper heatpipes, X-spring coldplate, open-aperture 28-blade radial centrifugal blower, and copper exhaust fin stack.",
+      "triangles": 4228,
+      "bytes": 220984,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_laptop_cooling": "laptop_cooling"
@@ -272,9 +272,9 @@
       "path": "/models/boards/motherboard_atx.glb",
       "category": "board",
       "componentId": "motherboard",
-      "description": "Full ATX motherboard with multi-finned VRM heatsinks, power chokes, solid capacitors, LGA ILM socket + clamp lever, 4 DIMM slots, steel-armored PCIe x16, M.2 slots, chipset heatsink, CMOS CR2032, BIOS chip, and detailed rear I/O stack.",
-      "triangles": 14928,
-      "bytes": 850668,
+      "description": "Full ATX motherboard with CNC-milled multi-fin VRM heatsinks linked by copper heatpipe, 13 ferrite chokes & DrMOS ICs, LGA ILM socket + lever, 4 detailed DIMM slots, 3 PCIe slots, dual M.2 with thermal armor, isolated Realtek audio EMI can + 6 gold audio caps, 7-segment POST debug LED, 6 SATA ports, and sculpted rear I/O stack.",
+      "triangles": 18644,
+      "bytes": 1074480,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_motherboard": "motherboard",
@@ -298,9 +298,9 @@
       "path": "/models/boards/motherboard_matx.glb",
       "category": "board",
       "componentId": "motherboard",
-      "description": "Micro-ATX compact motherboard with VRM cooling, 4 DIMM slots, dual PCIe slots, chipset heatsink, and full rear I/O panel.",
-      "triangles": 14928,
-      "bytes": 850684,
+      "description": "Micro-ATX compact motherboard with CNC multi-fin VRM cooling + heatpipe, 4 DIMM slots, dual PCIe slots, dual M.2 slots with armor, isolated gold audio caps, 7-segment POST debug LED, 4 SATA ports, and rear I/O stack.",
+      "triangles": 17764,
+      "bytes": 1014864,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_motherboard": "motherboard",
@@ -324,9 +324,9 @@
       "path": "/models/boards/motherboard_itx.glb",
       "category": "board",
       "componentId": "motherboard",
-      "description": "Mini-ITX high-density SFF motherboard with compact VRM array, 2 DIMM slots, single steel-armored PCIe x16 slot, M.2 NVMe, and full rear I/O stack.",
-      "triangles": 11448,
-      "bytes": 701292,
+      "description": "Mini-ITX high-density SFF motherboard with CNC multi-fin VRM array, 2 DIMM slots, single steel-armored PCIe x16 slot, M.2 NVMe, gold audio capacitors, 7-segment debug LED, 2 SATA ports, and rear I/O stack.",
+      "triangles": 12252,
+      "bytes": 745100,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_motherboard": "motherboard",
@@ -350,9 +350,9 @@
       "path": "/models/chassis/desktop_mid_tower.glb",
       "category": "chassis",
       "componentId": "pc_case",
-      "description": "Mid-Tower airflow desktop chassis with sculpted chamfered front bezel, perforated mesh filter, motherboard tray, cable routing bar, rubber grommets, PSU cutout shroud, and removable tempered glass panel with thumbscrews.",
-      "triangles": 7220,
-      "bytes": 505184,
+      "description": "Mid-Tower airflow desktop chassis with top Front I/O console (power/reset/USB-A/USB-C/audio), open rear motherboard I/O & PSU cutouts, 7 PCIe brackets with thumbscrews, chamfered front mesh bezel, cable routing bar with rubber grommets, PSU shroud cutout window, and removable tempered glass panel.",
+      "triangles": 9576,
+      "bytes": 664400,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_pc_case_shell": "pc_case",
@@ -366,9 +366,9 @@
       "path": "/models/chassis/laptop_business.glb",
       "category": "chassis",
       "componentId": "front_panel",
-      "description": "CNC-machined business laptop unibody assembly including 78-key beveled chiclet keyboard deck, chamfered touchpad, side I/O ports, hinged thin-bezel display lid with webcam, internal motherboard with FFC ribbons & Wi-Fi coax leads, and Torx-fastened removable bottom cover.",
-      "triangles": 23832,
-      "bytes": 1522700,
+      "description": "Bead-blasted CNC-machined business laptop unibody assembly with profile-specific styling (Business TrackPoint & RJ45 / Gaming extended copper-finned rear exhaust shelf & dGPU / Ultrabook slim wedge & oversized Force-Touch pad), 78-key beveled keyboard, laser-drilled CNC speaker grilles, fingerprint power ring, irregular stepped internal motherboard with EMI cans, ZIF ribbons, eDP & Wi-Fi coax leads, speaker chambers, and 10-screw Torx bottom cover.",
+      "triangles": 26768,
+      "bytes": 1690548,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_laptop_deck": "front_panel",
@@ -384,9 +384,9 @@
       "path": "/models/chassis/laptop_gaming.glb",
       "category": "chassis",
       "componentId": "front_panel",
-      "description": "CNC-machined gaming laptop unibody assembly including 78-key beveled chiclet keyboard deck, chamfered touchpad, side I/O ports, hinged thin-bezel display lid with webcam, internal motherboard with FFC ribbons & Wi-Fi coax leads, and Torx-fastened removable bottom cover.",
-      "triangles": 23832,
-      "bytes": 1523436,
+      "description": "Bead-blasted CNC-machined gaming laptop unibody assembly with profile-specific styling (Business TrackPoint & RJ45 / Gaming extended copper-finned rear exhaust shelf & dGPU / Ultrabook slim wedge & oversized Force-Touch pad), 78-key beveled keyboard, laser-drilled CNC speaker grilles, fingerprint power ring, irregular stepped internal motherboard with EMI cans, ZIF ribbons, eDP & Wi-Fi coax leads, speaker chambers, and 10-screw Torx bottom cover.",
+      "triangles": 28688,
+      "bytes": 1828032,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_laptop_deck": "front_panel",
@@ -402,9 +402,9 @@
       "path": "/models/chassis/laptop_ultrabook.glb",
       "category": "chassis",
       "componentId": "front_panel",
-      "description": "CNC-machined ultrabook laptop unibody assembly including 78-key beveled chiclet keyboard deck, chamfered touchpad, side I/O ports, hinged thin-bezel display lid with webcam, internal motherboard with FFC ribbons & Wi-Fi coax leads, and Torx-fastened removable bottom cover.",
-      "triangles": 23832,
-      "bytes": 1524912,
+      "description": "Bead-blasted CNC-machined ultrabook laptop unibody assembly with profile-specific styling (Business TrackPoint & RJ45 / Gaming extended copper-finned rear exhaust shelf & dGPU / Ultrabook slim wedge & oversized Force-Touch pad), 78-key beveled keyboard, laser-drilled CNC speaker grilles, fingerprint power ring, irregular stepped internal motherboard with EMI cans, ZIF ribbons, eDP & Wi-Fi coax leads, speaker chambers, and 10-screw Torx bottom cover.",
+      "triangles": 25360,
+      "bytes": 1611868,
       "preserveEmbeddedMaterials": false,
       "meshToComponentMap": {
         "hw_laptop_deck": "front_panel",

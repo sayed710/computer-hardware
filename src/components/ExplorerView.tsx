@@ -109,7 +109,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
     }
   };
 
-  const cameraPresets: CameraPreset[] = ['iso', 'front', 'back', 'top', 'bottom', 'left', 'right'];
+  const cameraPresets: CameraPreset[] = ['iso', 'macro', 'front', 'back', 'top', 'bottom', 'left', 'right'];
   const effectiveViewportMode: ViewportMode = scene.isolatedComponentId ? 'isolated' : mode;
 
   return (

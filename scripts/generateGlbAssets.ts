@@ -236,7 +236,7 @@ async function main() {
       relPath: 'components/cpu_desktop.glb',
       category: 'component',
       componentId: 'cpu',
-      description: 'Desktop LGA CPU with multi-layer fiberglass substrate, nickel-plated stepped IHS, SMD caps, and underside gold contact pad array.',
+      description: 'Desktop LGA1700 CPU with winged nickel-plated IHS, laser-etched nomenclature & DataMatrix texture, edge alignment notches, 20 perimeter SMD MLCC capacitors, and underside gold LGA contact pad matrix with central SMD cavity.',
       build: () => buildRealisticCpu(mats, false),
     },
     {
@@ -244,7 +244,7 @@ async function main() {
       relPath: 'components/cpu_mobile_bga.glb',
       category: 'component',
       componentId: 'cpu',
-      description: 'Laptop BGA mobile SoC package with exposed mirror silicon die, surrounding SMD decoupling capacitors, and teal organic substrate.',
+      description: 'Laptop BGA mobile SoC package with dual exposed mirror silicon chiplets, 28 perimeter SMD decoupling capacitors, underside solder array, and teal organic substrate.',
       build: () => buildRealisticCpu(mats, true),
     },
     {
@@ -252,7 +252,7 @@ async function main() {
       relPath: 'components/ram_ddr5.glb',
       category: 'component',
       componentId: 'ram',
-      description: 'DDR5 DIMM desktop memory module with chamfered aluminum heatspreader, notched 288-pin gold edge fingers, and top diffuser bar.',
+      description: 'DDR5 DIMM desktop memory module with sculpted titanium-slate aluminum heatspreader, brushed side nameplate decal, machined top fin bar, exposed SMD PCB skirt, and notched 288-pin gold edge fingers.',
       build: () => buildRealisticRamStick(mats, true),
     },
     {
@@ -260,7 +260,7 @@ async function main() {
       relPath: 'components/ram_ddr4.glb',
       category: 'component',
       componentId: 'ram',
-      description: 'DDR4 DIMM desktop memory module with low-profile anodized heatspreader and offset keying notch.',
+      description: 'DDR4 DIMM desktop memory module with low-profile anodized heatspreader, SMD PCB skirt, and offset DDR4 keying notch.',
       build: () => buildRealisticRamStick(mats, false),
     },
     {
@@ -268,7 +268,7 @@ async function main() {
       relPath: 'components/ram_sodimm.glb',
       category: 'component',
       componentId: 'sodimm',
-      description: 'Laptop 262-pin SO-DIMM memory module with dual-rank BGA DRAM ICs, PMIC chip, and gold edge fingers.',
+      description: 'Laptop 262-pin SO-DIMM memory module with 8 BGA DRAM ICs, PMIC + power inductor, 14 SMD capacitors, side retention cutouts, and notched gold edge fingers.',
       build: () => buildRealisticSoDimm(mats),
     },
     {
@@ -276,7 +276,7 @@ async function main() {
       relPath: 'components/gpu_triple_fan.glb',
       category: 'component',
       componentId: 'gpu',
-      description: 'Triple-fan dedicated graphics card with sculpted shroud, 34-fin aluminum heatsink array, 4 copper heatpipes, brushed backplate, 12V-2x6 power header, and rear HDMI/DP ports.',
+      description: 'Triple-fan dedicated graphics card with sculpted shroud & inter-fan bridges, 3 spun-metal-hub 9-blade fans, 36-fin aluminum heatsink, 4 copper heatpipes, CNC backplate with exposed rear GPU X-clamp & 16 MLCCs, flow-through vent, 12V-2x6 power header, and stamped dual-slot stainless rear I/O bracket with 3x DP + HDMI.',
       build: () => buildRealisticGpu(mats),
     },
     {
@@ -284,7 +284,7 @@ async function main() {
       relPath: 'components/nvme_m2_2280.glb',
       category: 'component',
       componentId: 'nvme_ssd',
-      description: 'M.2 2280 PCIe 4.0 NVMe SSD with M-key gold pins, controller & NAND packages, graphene copper-foil thermal label, and mounting half-moon notch.',
+      description: 'M.2 2280 PCIe 4.0 NVMe SSD with M-key gold pins, silver controller + DRAM cache + dual NAND flash packages, SMD resistor array, graphene thermal label, and mounting screw.',
       build: () => buildRealisticNvmeSsd(mats),
     },
     {
@@ -292,7 +292,7 @@ async function main() {
       relPath: 'components/sata_ssd_25.glb',
       category: 'component',
       componentId: 'sata_ssd',
-      description: '2.5-inch SATA III solid-state drive in chamfered aluminum enclosure with L-shaped 7-pin data and 15-pin power edge connectors.',
+      description: '2.5-inch SATA III solid-state drive in chamfered aluminum enclosure with M3 side mounting holes and L-shaped 7-pin data + 15-pin power edge connectors.',
       build: () => buildRealisticSataSsd(mats),
     },
     {
@@ -300,7 +300,7 @@ async function main() {
       relPath: 'components/hdd_35.glb',
       category: 'component',
       componentId: 'hdd',
-      description: '3.5-inch mechanical hard disk drive with cast-aluminum chassis, stamped stainless top cover, Torx fasteners, breather port, and underside PCB.',
+      description: '3.5-inch mechanical hard disk drive with cast-aluminum chassis, stamped stainless top cover, Torx fasteners, spindle hub, and underside controller PCB.',
       build: () => buildRealisticHdd(mats),
     },
     {
@@ -308,7 +308,7 @@ async function main() {
       relPath: 'components/psu_modular.glb',
       category: 'component',
       componentId: 'psu',
-      description: '850W 80+ Gold fully modular ATX 3.1 power supply with honeycomb exhaust grille, C14 AC inlet, rocker switch, fan grille, and side branding plate.',
+      description: '850W 80+ Gold fully modular ATX 3.1 power supply with concentric steel wire fan guard over 135mm intake fan, full silkscreened modular connector panel (24-pin, 8-pin, 12V-2x6, SATA), rear C14 3-prong AC inlet, illuminated rocker switch, and honeycomb exhaust.',
       build: () => buildRealisticPsu(mats),
     },
     {
@@ -316,7 +316,7 @@ async function main() {
       relPath: 'components/cooler_dual_tower.glb',
       category: 'component',
       componentId: 'cpu_cooler',
-      description: 'Dual-tower CPU air cooler with machined copper coldplate, 4 curved sintered copper U-heatpipes, dual 22-fin aluminum stacks, and 9-blade PWM fan.',
+      description: 'Dual-tower CPU air cooler with machined copper coldplate, spring-screw mounting bar, 6 sintered copper U-heatpipes, dual 26-fin aluminum towers with brushed top covers & 12 heatpipe tips, wire clips, and twin 120mm PWM fans.',
       build: () => buildRealisticAirCooler(mats),
     },
     {
@@ -324,7 +324,7 @@ async function main() {
       relPath: 'components/cooler_aio_240.glb',
       category: 'component',
       componentId: 'cpu_cooler',
-      description: '240mm All-In-One liquid cooler with cylindrical pump block, copper coldplate, braided coolant tubes, finned radiator, and dual 120mm PWM fans.',
+      description: '240mm All-In-One liquid cooler with machined pump block, copper coldplate, 4-arm bracket, braided coolant tubes with compression fittings, 32-fin radiator, and dual 120mm PWM fans.',
       build: () => buildRealisticAioCooler(mats),
     },
     {
@@ -332,7 +332,7 @@ async function main() {
       relPath: 'components/case_fan_120.glb',
       category: 'component',
       componentId: 'case_fans',
-      description: '120mm high-static-pressure PWM case fan with chamfered square frame, rubber anti-vibration corners, 4 stator struts, and 9 swept airfoil blades.',
+      description: '120mm high-static-pressure PWM case fan with circular-bore chamfered frame, rubber anti-vibration corners, 4 stator struts, and 9 swept airfoil blades.',
       build: () => buildRealisticCaseFan(mats, 0.96),
     },
     {
@@ -340,7 +340,7 @@ async function main() {
       relPath: 'components/wifi_m2_2230.glb',
       category: 'component',
       componentId: 'wifi_card',
-      description: 'M.2 2230 Wi-Fi 6E / Bluetooth CNVi module with EMI shield can, A+E key gold contacts, and dual IPEX/MHF4 micro-coax antenna snaps.',
+      description: 'M.2 2230 Wi-Fi 6E / Bluetooth CNVi module with EMI shield can, A+E key gold contacts, and dual MHF4 micro-coax antenna snaps.',
       build: () => buildRealisticWifiCard(mats),
     },
     {
@@ -348,7 +348,7 @@ async function main() {
       relPath: 'components/laptop_battery.glb',
       category: 'component',
       componentId: 'laptop_battery',
-      description: 'Multi-cell 72Wh internal Lithium-Polymer laptop battery pack with segmented matte pouches, specification label, mounting tabs, and multi-wire JST harness.',
+      description: 'Multi-cell 72Wh internal Lithium-Polymer laptop battery pack with segmented matte pouches, specification label, brass screw mounting tabs, and multi-wire JST harness.',
       build: () => buildRealisticLaptopBattery(mats),
     },
     {
@@ -356,7 +356,7 @@ async function main() {
       relPath: 'components/laptop_cooling_dual.glb',
       category: 'component',
       componentId: 'laptop_cooling',
-      description: 'Dual-blower gaming laptop thermal module with flattened sintered copper heatpipes, CPU+GPU coldplates, 22-blade radial centrifugal fans, and copper fin stacks.',
+      description: 'Dual-blower gaming laptop thermal module with triple flattened sintered copper heatpipes, CPU+GPU coldplates with X-spring brackets, open-aperture 28-blade radial centrifugal blowers, PWM leads, and 28-fin copper exhaust stacks.',
       build: () => buildRealisticLaptopCooling(mats, true),
     },
     {
@@ -364,7 +364,7 @@ async function main() {
       relPath: 'components/laptop_cooling_single.glb',
       category: 'component',
       componentId: 'laptop_cooling',
-      description: 'Single-blower business/ultrabook laptop cooling assembly with flattened sintered copper heatpipe, radial centrifugal blower, and exhaust fin stack.',
+      description: 'Single-blower business/ultrabook laptop cooling assembly with dual flattened copper heatpipes, X-spring coldplate, open-aperture 28-blade radial centrifugal blower, and copper exhaust fin stack.',
       build: () => buildRealisticLaptopCooling(mats, false),
     },
 
@@ -374,7 +374,7 @@ async function main() {
       relPath: 'boards/motherboard_atx.glb',
       category: 'board',
       componentId: 'motherboard',
-      description: 'Full ATX motherboard with multi-finned VRM heatsinks, power chokes, solid capacitors, LGA ILM socket + clamp lever, 4 DIMM slots, steel-armored PCIe x16, M.2 slots, chipset heatsink, CMOS CR2032, BIOS chip, and detailed rear I/O stack.',
+      description: 'Full ATX motherboard with CNC-milled multi-fin VRM heatsinks linked by copper heatpipe, 13 ferrite chokes & DrMOS ICs, LGA ILM socket + lever, 4 detailed DIMM slots, 3 PCIe slots, dual M.2 with thermal armor, isolated Realtek audio EMI can + 6 gold audio caps, 7-segment POST debug LED, 6 SATA ports, and sculpted rear I/O stack.',
       build: () => buildRealisticMotherboard(mats, 'ATX', true),
     },
     {
@@ -382,7 +382,7 @@ async function main() {
       relPath: 'boards/motherboard_matx.glb',
       category: 'board',
       componentId: 'motherboard',
-      description: 'Micro-ATX compact motherboard with VRM cooling, 4 DIMM slots, dual PCIe slots, chipset heatsink, and full rear I/O panel.',
+      description: 'Micro-ATX compact motherboard with CNC multi-fin VRM cooling + heatpipe, 4 DIMM slots, dual PCIe slots, dual M.2 slots with armor, isolated gold audio caps, 7-segment POST debug LED, 4 SATA ports, and rear I/O stack.',
       build: () => buildRealisticMotherboard(mats, 'Micro-ATX', true),
     },
     {
@@ -390,7 +390,7 @@ async function main() {
       relPath: 'boards/motherboard_itx.glb',
       category: 'board',
       componentId: 'motherboard',
-      description: 'Mini-ITX high-density SFF motherboard with compact VRM array, 2 DIMM slots, single steel-armored PCIe x16 slot, M.2 NVMe, and full rear I/O stack.',
+      description: 'Mini-ITX high-density SFF motherboard with CNC multi-fin VRM array, 2 DIMM slots, single steel-armored PCIe x16 slot, M.2 NVMe, gold audio capacitors, 7-segment debug LED, 2 SATA ports, and rear I/O stack.',
       build: () => buildRealisticMotherboard(mats, 'Mini-ITX', true),
     },
 
@@ -400,7 +400,7 @@ async function main() {
       relPath: 'chassis/desktop_mid_tower.glb',
       category: 'chassis',
       componentId: 'pc_case',
-      description: 'Mid-Tower airflow desktop chassis with sculpted chamfered front bezel, perforated mesh filter, motherboard tray, cable routing bar, rubber grommets, PSU cutout shroud, and removable tempered glass panel with thumbscrews.',
+      description: 'Mid-Tower airflow desktop chassis with top Front I/O console (power/reset/USB-A/USB-C/audio), open rear motherboard I/O & PSU cutouts, 7 PCIe brackets with thumbscrews, chamfered front mesh bezel, cable routing bar with rubber grommets, PSU shroud cutout window, and removable tempered glass panel.',
       build: () => {
         const { shellGroup, sidePanelGroup } = buildRealisticDesktopChassis(mats);
         shellGroup.name = 'hw_pc_case_shell';
@@ -418,7 +418,7 @@ async function main() {
       relPath: `chassis/laptop_${profile}.glb`,
       category: 'chassis' as const,
       componentId: 'front_panel',
-      description: `CNC-machined ${profile} laptop unibody assembly including 78-key beveled chiclet keyboard deck, chamfered touchpad, side I/O ports, hinged thin-bezel display lid with webcam, internal motherboard with FFC ribbons & Wi-Fi coax leads, and Torx-fastened removable bottom cover.`,
+      description: `Bead-blasted CNC-machined ${profile} laptop unibody assembly with profile-specific styling (Business TrackPoint & RJ45 / Gaming extended copper-finned rear exhaust shelf & dGPU / Ultrabook slim wedge & oversized Force-Touch pad), 78-key beveled keyboard, laser-drilled CNC speaker grilles, fingerprint power ring, irregular stepped internal motherboard with EMI cans, ZIF ribbons, eDP & Wi-Fi coax leads, speaker chambers, and 10-screw Torx bottom cover.`,
       build: () => {
         const parts = buildRealisticLaptopChassisParts(mats, profile);
         parts.deckGroup.name = 'hw_laptop_deck';

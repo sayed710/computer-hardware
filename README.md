@@ -32,13 +32,16 @@ npm run build
 # Run type-check / lint
 npm run lint
 
+# Re-bake all 24 binary GLB hardware models and manifest
+npx tsx scripts/generateGlbAssets.ts
+
 # Run automated unit tests for pure hardware logic engines
 npx tsx --test src/engine/labEngines.test.ts
 ```
 
 ## Technical Honesty & Known Limitations
 
-- **Procedural 3D Models**: All 3D hardware assemblies are composite procedural Three.js models crafted for clear educational inspection rather than manufacturer-exact CAD/STEP scans.
+- **CAD-Sculpted Binary GLB Hardware Assets**: All 24 desktop, laptop, motherboard, and component models are loaded lazily as real binary glTF 2.0 (`.glb`) files from `/public/models/` (documented in `/public/models/manifest.json` and `/ASSETS_LICENSES.md`) with 5-channel PBR textures, macro camera inspection, and studio lighting. They are original CAD-sculpted educational engineering models rather than proprietary OEM STEP laser scans or photogrammetry, and can be swapped 1-for-1 with external CC0/Blender `.glb` models via the manifest.
 - **Simulated Telemetry & Airflow**: POST codes, UEFI screens, troubleshooting diagnostic outputs, and the airflow thermal simulator are clearly labeled as simulated/conceptual educational models and do not read real host hardware sensors or replace validated CFD analysis.
 - **Compatibility Scope**: Compatibility checks verify the cataloged specifications and explicitly report `Unknown / Unverified` when a spec (such as an unlisted OEM case GPU length) is absent rather than guessing.
-- **Real Repair Safety**: Real hardware servicing always requires consulting the official OEM service manual, never opening a PSU, and never bending or puncturing lithium-ion batteries.
+- **Real Repair Safety**: Real hardware servicing always requires consulting the official OEM service manual, never opening a PSU (internal PSU disassembly is intentionally omitted for safety), and never bending or puncturing lithium-ion batteries.

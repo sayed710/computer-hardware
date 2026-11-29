@@ -273,7 +273,7 @@ export async function buildDesktopPcSceneAsync(
   const psu = resolved.get('psu');
   if (psu) {
     tagNodeHierarchy(psu, 'psu', '850W 80+ Gold Modular PSU', 'مزود الطاقة (PSU)');
-    psu.position.set(-1.18, 0.28, -0.02);
+    psu.position.set(-1.28, 0.28, -0.02);
     root.add(psu);
     parts.push({
       componentId: 'psu',
@@ -551,8 +551,8 @@ export async function buildLaptopSceneAsync(
   const cpu = resolved.get('cpu');
   if (cpu) {
     tagNodeHierarchy(cpu, 'cpu', 'Mobile CPU (BGA SoC)', 'معالج محمول (BGA)');
-    cpu.rotation.x = Math.PI;
-    cpu.position.set(-0.22, 0.125, -0.36);
+    cpu.rotation.z = Math.PI;
+    cpu.position.set(0.22, 0.125, -0.44);
     root.add(cpu);
     parts.push({
       componentId: 'cpu',
@@ -573,7 +573,7 @@ export async function buildLaptopSceneAsync(
       isGaming ? 'Dual-Blower Sintered Copper Cooling' : 'Single-Blower Laptop Cooling',
       isGaming ? 'تبريد نحاسي مزدوج للمحمول' : 'نظام تبريد المحمول'
     );
-    cooling.rotation.x = Math.PI;
+    cooling.rotation.z = Math.PI;
     cooling.position.set(0, 0.132, -0.46);
     root.add(cooling);
     parts.push({
@@ -661,9 +661,9 @@ export async function buildLaptopSceneAsync(
   const battery = resolved.get('battery');
   if (battery) {
     tagNodeHierarchy(battery, 'laptop_battery', '72Wh Multi-Cell Li-Po Battery', 'البطارية الداخلية Li-Po');
-    battery.rotation.x = Math.PI;
+    battery.rotation.z = Math.PI;
     battery.scale.set(isGaming ? 1.12 : isUltra ? 0.92 : 1.0, 1, 1);
-    battery.position.set(0, 0.135, bodyD * 0.28);
+    battery.position.set(0, 0.135, bodyD * 0.25);
     root.add(battery);
     parts.push({
       componentId: 'laptop_battery',
@@ -765,26 +765,26 @@ export async function buildMotherboardExplorerSceneAsync(
 // ---------------------------------------------------------------------------
 // 4. ISOLATED 360° COMPONENT INSPECTION SCENE (LAZY GLB)
 // ---------------------------------------------------------------------------
-const ISOLATED_MESH_MAP: Record<string, { assetId: string; scale: number }> = {
-  cpu: { assetId: 'cpu_desktop', scale: 3.3 },
-  laptop_cpu: { assetId: 'cpu_mobile_bga', scale: 3.5 },
-  ram: { assetId: 'ram_ddr4', scale: 1.75 },
-  ram_ddr5: { assetId: 'ram_ddr5', scale: 1.75 },
-  sodimm: { assetId: 'ram_sodimm', scale: 2.7 },
-  gpu: { assetId: 'gpu_triple_fan', scale: 1.18 },
-  cpu_cooler: { assetId: 'cooler_dual_tower', scale: 1.75 },
-  aio_cooler: { assetId: 'cooler_aio_240', scale: 1.12 },
-  psu: { assetId: 'psu_modular', scale: 1.38 },
-  nvme_ssd: { assetId: 'nvme_m2_2280', scale: 2.55 },
-  sata_ssd: { assetId: 'sata_ssd_25', scale: 1.95 },
-  hdd: { assetId: 'hdd_35', scale: 1.48 },
-  case_fans: { assetId: 'case_fan_120', scale: 1.95 },
-  wifi_card: { assetId: 'wifi_m2_2230', scale: 4.1 },
-  laptop_battery: { assetId: 'laptop_battery', scale: 0.98 },
-  laptop_cooling: { assetId: 'laptop_cooling_dual', scale: 0.98 },
-  motherboard_itx: { assetId: 'motherboard_itx', scale: 1.08 },
-  pc_case: { assetId: 'desktop_mid_tower', scale: 0.56 },
-  laptop_display: { assetId: 'laptop_business', scale: 0.72 },
+const ISOLATED_MESH_MAP: Record<string, { assetId: string; scale: number; rotY?: number; rotX?: number }> = {
+  cpu: { assetId: 'cpu_desktop', scale: 3.6, rotY: 0 },
+  laptop_cpu: { assetId: 'cpu_mobile_bga', scale: 3.6, rotY: 0 },
+  ram: { assetId: 'ram_ddr4', scale: 1.9, rotY: Math.PI / 2 },
+  ram_ddr5: { assetId: 'ram_ddr5', scale: 1.9, rotY: Math.PI / 2 },
+  sodimm: { assetId: 'ram_sodimm', scale: 2.9, rotY: 0 },
+  gpu: { assetId: 'gpu_triple_fan', scale: 1.24, rotY: 0 },
+  cpu_cooler: { assetId: 'cooler_dual_tower', scale: 1.85, rotY: -0.35 },
+  aio_cooler: { assetId: 'cooler_aio_240', scale: 1.15, rotY: 0 },
+  psu: { assetId: 'psu_modular', scale: 1.32, rotY: 0 },
+  nvme_ssd: { assetId: 'nvme_m2_2280', scale: 2.75, rotY: 0 },
+  sata_ssd: { assetId: 'sata_ssd_25', scale: 2.05, rotY: 0 },
+  hdd: { assetId: 'hdd_35', scale: 1.55, rotY: 0 },
+  case_fans: { assetId: 'case_fan_120', scale: 2.05, rotY: 0 },
+  wifi_card: { assetId: 'wifi_m2_2230', scale: 4.3, rotY: 0 },
+  laptop_battery: { assetId: 'laptop_battery', scale: 1.02, rotY: 0 },
+  laptop_cooling: { assetId: 'laptop_cooling_dual', scale: 1.02, rotY: 0 },
+  motherboard_itx: { assetId: 'motherboard_itx', scale: 1.12, rotY: 0 },
+  pc_case: { assetId: 'desktop_mid_tower', scale: 0.56, rotY: 0 },
+  laptop_display: { assetId: 'laptop_business', scale: 0.74, rotY: 0 },
 };
 
 export async function buildIsolatedComponentSceneAsync(
@@ -792,9 +792,11 @@ export async function buildIsolatedComponentSceneAsync(
   meshKey: string
 ): Promise<BuiltHardwareScene> {
   const root = new THREE.Group();
-  const cfg = ISOLATED_MESH_MAP[meshKey] ?? { assetId: 'motherboard_atx', scale: 0.74 };
+  const cfg = ISOLATED_MESH_MAP[meshKey] ?? { assetId: 'motherboard_atx', scale: 0.78 };
   const model = await loadHardwareGlb(cfg.assetId, mats);
   model.scale.setScalar(cfg.scale);
+  if (cfg.rotY) model.rotation.y = cfg.rotY;
+  if (cfg.rotX) model.rotation.x = cfg.rotX;
 
   // Center bounding box cleanly above studio turntable plane
   const box = new THREE.Box3().setFromObject(model);

@@ -153,6 +153,11 @@ function getPresetCameraCoords(
   const dist = isDesktop ? 6.25 : mode === 'isolated' ? 3.65 : 4.55;
 
   switch (preset) {
+    case 'macro':
+      if (isDesktop) return { pos: [1.45, 2.75, 2.7], target: [-0.45, 2.55, -0.05] };
+      if (mode === 'laptop') return { pos: [1.9, 1.55, 2.1], target: [0, 0.36, -0.08] };
+      if (mode === 'motherboard') return { pos: [1.1, 1.65, 1.15], target: [-0.15, 0.14, -0.35] };
+      return { pos: [1.35, 1.05, 1.65], target: [0, 0.34, 0] };
     case 'front':
       return { pos: [0, target[1] + 0.14, dist], target };
     case 'back':
@@ -160,9 +165,8 @@ function getPresetCameraCoords(
     case 'top':
       return { pos: [0, target[1] + dist * 0.95, 0.02], target };
     case 'bottom':
-      // Optimized close-up angle for inspecting laptop underside internals!
       if (mode === 'laptop') {
-        return { pos: [0, -3.55, 0.45], target: [0, 0.12, -0.05] };
+        return { pos: [0, -4.45, 0.65], target: [0, 0.08, -0.05] };
       }
       return { pos: [0, target[1] - dist * 0.88, 0.42], target };
     case 'left':
@@ -174,7 +178,7 @@ function getPresetCameraCoords(
       if (isDesktop) return { pos: [3.85, 3.05, 5.9], target };
       if (mode === 'laptop') return { pos: [3.95, 2.95, 4.75], target: [0, 0.72, -0.05] };
       if (mode === 'motherboard') return { pos: [2.4, 3.35, 3.05], target };
-      return { pos: [2.3, 1.9, 2.8], target };
+      return { pos: [2.05, 1.55, 2.55], target };
   }
 }
 
@@ -307,7 +311,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     controls.target.set(...initialCam.target);
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.07;
-    controls.minDistance = 1.25;
+    controls.minDistance = 0.72;
     controls.maxDistance = 14.5;
     controls.enablePan = true;
     controls.update();
@@ -338,7 +342,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     scene.add(rimLight);
 
     // Under-stage Studio Bounce Light (illuminates laptop teardown internals & GPU fans cleanly from below)
-    const underLight = new THREE.DirectionalLight(0xe2e8f0, 1.25);
+    const underLight = new THREE.DirectionalLight(0xe2e8f0, 1.65);
     underLight.position.set(0.8, -6.5, 2.4);
     scene.add(underLight);
 
@@ -628,31 +632,34 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       scene.background = new THREE.Color(bgHex);
       scene.fog = new THREE.Fog(bgHex, 13, 28);
 
+      const isIsoTurntable = p.mode === 'isolated' || Boolean(p.isolatedMeshKey);
+      const isoBoost = isIsoTurntable ? 1.18 : 1.0;
+
       const preset = p.lightingPreset ?? 'studio';
       if (preset === 'bright') {
-        keyLight.intensity = 2.35;
-        hemiLight.intensity = 1.15;
-        fillLight.intensity = 1.25;
-        rimLight.intensity = 1.1;
-        underLight.intensity = 1.45;
-        if (overheadSoftbox) overheadSoftbox.intensity = 2.9;
-        renderer.toneMappingExposure = 1.22;
+        keyLight.intensity = 2.35 * isoBoost;
+        hemiLight.intensity = 1.15 * isoBoost;
+        fillLight.intensity = 1.3 * isoBoost;
+        rimLight.intensity = 1.15 * isoBoost;
+        underLight.intensity = 1.45 * isoBoost;
+        if (overheadSoftbox) overheadSoftbox.intensity = 2.9 * isoBoost;
+        renderer.toneMappingExposure = 1.24;
       } else if (preset === 'contrast') {
-        keyLight.intensity = 2.1;
-        hemiLight.intensity = 0.48;
-        fillLight.intensity = 0.55;
-        rimLight.intensity = 1.4;
-        underLight.intensity = 0.95;
-        if (overheadSoftbox) overheadSoftbox.intensity = 1.7;
-        renderer.toneMappingExposure = 1.08;
+        keyLight.intensity = 2.15 * isoBoost;
+        hemiLight.intensity = 0.54 * isoBoost;
+        fillLight.intensity = 0.65 * isoBoost;
+        rimLight.intensity = 1.45 * isoBoost;
+        underLight.intensity = 1.0 * isoBoost;
+        if (overheadSoftbox) overheadSoftbox.intensity = 1.8 * isoBoost;
+        renderer.toneMappingExposure = 1.1;
       } else {
-        keyLight.intensity = 1.85;
-        hemiLight.intensity = isDark ? 0.85 : 1.05;
-        fillLight.intensity = 1.05;
-        rimLight.intensity = 1.0;
-        underLight.intensity = 1.25;
-        if (overheadSoftbox) overheadSoftbox.intensity = 2.2;
-        renderer.toneMappingExposure = 1.15;
+        keyLight.intensity = 1.95 * isoBoost;
+        hemiLight.intensity = (isDark ? 0.92 : 1.08) * isoBoost;
+        fillLight.intensity = 1.18 * isoBoost;
+        rimLight.intensity = 1.08 * isoBoost;
+        underLight.intensity = 1.3 * isoBoost;
+        if (overheadSoftbox) overheadSoftbox.intensity = 2.35 * isoBoost;
+        renderer.toneMappingExposure = isIsoTurntable ? 1.24 : 1.16;
       }
       requestRender();
     }
@@ -1006,7 +1013,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
 
   useEffect(() => {
     engineRef.current?.updateThemeLighting();
-  }, [theme, lightingPreset]);
+  }, [theme, lightingPreset, mode, isolatedMeshKey]);
 
   useEffect(() => {
     if (cameraTrigger > 0) {
