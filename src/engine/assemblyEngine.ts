@@ -225,8 +225,16 @@ export function validateLaptopRepairStep(stepId: string, completedStepIds: strin
   };
 }
 
-export function evaluateSimulatedPost(completedStepIds: string[]): PostDiagnosticState {
+export interface PostSimulationOptions {
+  hasIntegratedGraphics?: boolean;
+}
+
+export function evaluateSimulatedPost(
+  completedStepIds: string[],
+  options: PostSimulationOptions = {}
+): PostDiagnosticState {
   const has = (id: string) => completedStepIds.includes(id);
+  const hasIntegratedGraphics = Boolean(options.hasIntegratedGraphics);
 
   if (!has('step-psu') || !has('step-cables')) {
     return {
@@ -267,28 +275,29 @@ export function evaluateSimulatedPost(completedStepIds: string[]): PostDiagnosti
     };
   }
 
-  if (!has('step-gpu')) {
+  if (!has('step-gpu') && !hasIntegratedGraphics) {
     return {
       passed: false,
       bootStage: 'post-fail',
       errorCode: 'POST d6 — NO CONSOLE OUTPUT (VGA)',
       ledStatus: { cpu: 'ok', dram: 'ok', vga: 'err', boot: 'off' },
       message: {
-        ar: 'فشل POST عند الرسوميات (VGA LED): بطاقة الرسوميات غير مركبة أو بدون تغذية.',
-        en: 'POST failed at graphics check (VGA LED): Dedicated GPU not installed or unpowered.',
+        ar: 'فشل POST عند الرسوميات (VGA LED): لا توجد بطاقة رسوميات منفصلة ولا معالج برسوميات مدمجة (iGPU).',
+        en: 'POST failed at graphics check (VGA LED): No dedicated GPU installed and CPU has no integrated graphics (iGPU).',
       },
     };
   }
 
-  if (!has('step-nvme')) {
+  const hasBootStorage = has('step-nvme') || has('step-sata');
+  if (!hasBootStorage) {
     return {
-      passed: false,
-      bootStage: 'post-fail',
-      errorCode: 'POST A2 — NO BOOT DEVICE',
+      passed: true,
+      bootStage: 'bios',
+      errorCode: 'POST A2 — UEFI READY (NO BOOTABLE STORAGE)',
       ledStatus: { cpu: 'ok', dram: 'ok', vga: 'ok', boot: 'err' },
       message: {
-        ar: 'توقف عند مؤشر الإقلاع (BOOT LED): لا يوجد قرص M.2 NVMe مكتشف.',
-        en: 'Halted at BOOT LED: No bootable M.2 NVMe storage device detected.',
+        ar: 'اكتمل POST ودخل الجهاز شاشة UEFI/BIOS بنجاح، لكن مؤشر BOOT يضيء لعدم وجود قرص تخزين NVMe أو SATA لإقلاع نظام التشغيل.',
+        en: 'POST succeeded and entered UEFI/BIOS Setup, while the BOOT LED warns that no NVMe or SATA storage drive is connected for an OS.',
       },
     };
   }
@@ -299,8 +308,12 @@ export function evaluateSimulatedPost(completedStepIds: string[]): PostDiagnosti
     errorCode: 'POST A0 — PASS (UEFI READY)',
     ledStatus: { cpu: 'ok', dram: 'ok', vga: 'ok', boot: 'ok' },
     message: {
-      ar: 'نجح فحص POST بالكامل (Simulated)! جميع المكونات مقروءة بنجاح ويمكنك استعراض شاشة UEFI/BIOS المحاكاة.',
-      en: 'POST passed completely (Simulated)! All hardware initialized cleanly; simulated UEFI/BIOS is ready.',
+      ar: has('step-gpu')
+        ? 'نجح فحص POST بالكامل (Simulated)! جميع المكونات مقروءة بنجاح ويمكنك استعراض شاشة UEFI/BIOS المحاكاة.'
+        : 'نجح فحص POST عبر الرسوميات المدمجة iGPU (Simulated)! جميع المكونات الأساسية مقروءة وشاشة UEFI/BIOS جاهزة.',
+      en: has('step-gpu')
+        ? 'POST passed completely (Simulated)! All hardware initialized cleanly; simulated UEFI/BIOS is ready.'
+        : 'POST passed via integrated graphics (iGPU) (Simulated)! Core hardware initialized cleanly; simulated UEFI/BIOS is ready.',
     },
   };
 }

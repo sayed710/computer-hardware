@@ -39,6 +39,7 @@ export const PcBuilderView: React.FC = () => {
 
   const [mode, setMode] = useState<'guided' | 'independent'>('guided');
   const [coolerChoice, setCoolerChoice] = useState<'air' | 'liquid'>('air');
+  const [hasIntegratedGraphics, setHasIntegratedGraphics] = useState<boolean>(false);
   const [completedSteps, setCompletedSteps] = useState<string[]>(savedSteps);
   const [redoStack, setRedoStack] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -59,21 +60,29 @@ export const PcBuilderView: React.FC = () => {
   const selectedStep = PC_BUILD_STEPS.find((s) => s.id === selectedStepId) ?? null;
   const selectedRule = selectedStepId ? PC_STEP_TARGET_RULES[selectedStepId] : null;
 
-  // Map completed build steps to visible 3D component mesh IDs
+  // Map completed build steps to visible 3D component mesh IDs.
+  // Keep the motherboard visible during bench-assembly steps (CPU/RAM/NVMe/paste/cooler)
+  // so learners can click the motherboard directly in 3D instead of facing an empty chassis.
   const visible3DIds = useMemo(() => {
     const ids: string[] = ['pc_case'];
-    if (completedSteps.includes('step-motherboard')) ids.push('motherboard');
-    if (completedSteps.includes('step-cpu') && completedSteps.includes('step-motherboard')) ids.push('cpu');
-    if (completedSteps.includes('step-ram') && completedSteps.includes('step-motherboard')) ids.push('ram');
-    if (completedSteps.includes('step-nvme') && completedSteps.includes('step-motherboard')) ids.push('nvme_ssd');
-    if (completedSteps.includes('step-cooler') && completedSteps.includes('step-motherboard')) ids.push('cpu_cooler');
+    const benchActive =
+      completedSteps.includes('step-case-prep') ||
+      completedSteps.includes('step-motherboard') ||
+      ['step-cpu', 'step-ram', 'step-nvme', 'step-paste', 'step-cooler', 'step-motherboard'].includes(
+        selectedStepId ?? ''
+      );
+    if (benchActive) ids.push('motherboard');
+    if (completedSteps.includes('step-cpu')) ids.push('cpu');
+    if (completedSteps.includes('step-ram')) ids.push('ram');
+    if (completedSteps.includes('step-nvme')) ids.push('nvme_ssd');
+    if (completedSteps.includes('step-cooler')) ids.push('cpu_cooler');
     if (completedSteps.includes('step-psu')) ids.push('psu');
     if (completedSteps.includes('step-sata')) ids.push('sata_ssd');
     if (completedSteps.includes('step-gpu')) ids.push('gpu');
     if (completedSteps.includes('step-cables')) ids.push('atx_24pin');
     if (completedSteps.includes('step-airflow')) ids.push('case_fans');
     return ids;
-  }, [completedSteps]);
+  }, [completedSteps, selectedStepId]);
 
   const commitInstall = (stepId: string, okText: string) => {
     const next = [...completedSteps, stepId];
@@ -86,15 +95,51 @@ export const PcBuilderView: React.FC = () => {
     setBuilderProgress(next, next.length === PC_BUILD_STEPS.length);
   };
 
+  const handleSelectPart = (stepId: string) => {
+    setActivePartStepId(stepId);
+    const rule = PC_STEP_TARGET_RULES[stepId];
+    // Start keyed parts rotated 90° in independent mode so student practices real Pin-1/key notch alignment
+    if (mode === 'independent' && rule?.requiresKeyAlignment) {
+      setOrientationDeg(90);
+    } else {
+      setOrientationDeg(0);
+    }
+  };
+
   const attemptStepDirect = (stepId: string) => {
     const rule = PC_STEP_TARGET_RULES[stepId];
-    if (mode === 'independent' && rule?.requiresKeyAlignment && orientationDeg !== 0) {
-      setActivePartStepId(stepId);
-      setFeedback({ type: 'err', text: bi(language, rule.keyingHint) });
+    // In Independent mode, never bypass physical slot targeting or orientation keying!
+    if (mode === 'independent') {
+      if (activePartStepId !== stepId) {
+        handleSelectPart(stepId);
+        setFeedback({
+          type: 'err',
+          text:
+            language === 'ar'
+              ? `وضع التدريب المستقل: اضبط زاوية المحاذاة ثم انقر على الموضع الفيزيائي الصحيح في المشهد 3D أو شريط التركيب.`
+              : `Independent Mode: Align keying angle and click the physical target slot in 3D or the Mount bar.`,
+        });
+        return;
+      }
+      if (rule?.requiresKeyAlignment && orientationDeg !== 0) {
+        setFeedback({ type: 'err', text: bi(language, rule.keyingHint) });
+        return;
+      }
+      setFeedback({
+        type: 'err',
+        text:
+          language === 'ar'
+            ? `اختر موضع التركيب الصحيح (${rule ? rule.targetLabel.ar : 'المشهد 3D'}) لإتمام التثبيت.`
+            : `Click the physical target slot (${rule ? rule.targetLabel.en : 'in 3D'}) to seat this component.`,
+      });
       return;
     }
-    const result = validatePcBuildStep(stepId, completedSteps);
+
+    // Guided mode still validates keying alignment and routes through target placement validator
+    const guidedTarget = rule?.allowedTargets[0] ?? 'pc_case';
+    const result = validatePcTargetPlacement(stepId, completedSteps, guidedTarget, orientationDeg);
     if (!result.valid) {
+      setActivePartStepId(stepId);
       setFeedback({ type: 'err', text: bi(language, result.reason) });
       return;
     }
@@ -109,17 +154,6 @@ export const PcBuilderView: React.FC = () => {
       return;
     }
     commitInstall(selectedStepId, bi(language, result.reason));
-  };
-
-  const handleSelectPart = (stepId: string) => {
-    setActivePartStepId(stepId);
-    const rule = PC_STEP_TARGET_RULES[stepId];
-    // Start keyed parts rotated 90° in independent mode so student practices real Pin-1/key notch alignment
-    if (mode === 'independent' && rule?.requiresKeyAlignment) {
-      setOrientationDeg(90);
-    } else {
-      setOrientationDeg(0);
-    }
   };
 
   const handleUndo = () => {
@@ -152,7 +186,7 @@ export const PcBuilderView: React.FC = () => {
   };
 
   const handleTestBoot = () => {
-    const res = evaluateSimulatedPost(completedSteps);
+    const res = evaluateSimulatedPost(completedSteps, { hasIntegratedGraphics });
     setPostState(res);
   };
 
@@ -212,6 +246,16 @@ export const PcBuilderView: React.FC = () => {
               <option value="air">{language === 'ar' ? 'مبرد هوائي برج' : 'Air Tower Cooler'}</option>
               <option value="liquid">{language === 'ar' ? 'مبرد مائي AIO 240mm' : '240mm AIO Liquid'}</option>
             </select>
+
+            <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 cursor-pointer whitespace-nowrap">
+              <input
+                type="checkbox"
+                checked={hasIntegratedGraphics}
+                onChange={(e) => setHasIntegratedGraphics(e.target.checked)}
+                className="accent-sky-600"
+              />
+              <span>{language === 'ar' ? 'معالج بـ iGPU' : 'CPU w/ iGPU'}</span>
+            </label>
 
             <button
               type="button"
@@ -410,16 +454,29 @@ export const PcBuilderView: React.FC = () => {
                 </div>
                 {biosTab === 'main' && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-slate-300">
-                    <div>CPU: Desktop 6-Core Processor (Detected)</div>
+                    <div>CPU: Desktop 6-Core Processor ({hasIntegratedGraphics ? 'with iGPU' : 'No iGPU'})</div>
                     <div>Memory: 32768 MB DDR5 Dual-Channel (A2/B2)</div>
-                    <div>Storage M.2_1: 1TB NVMe PCIe 4.0 x4</div>
-                    <div>Storage SATA_1: 1TB 2.5" SATA SSD</div>
+                    <div>
+                      Storage M.2_1:{' '}
+                      {completedSteps.includes('step-nvme') ? '1TB NVMe PCIe 4.0 x4' : 'Not Installed'}
+                    </div>
+                    <div>
+                      Storage SATA_1:{' '}
+                      {completedSteps.includes('step-sata') ? '1TB 2.5" SATA SSD' : 'Not Installed'}
+                    </div>
                   </div>
                 )}
                 {biosTab === 'boot' && (
                   <div className="space-y-1 text-slate-300">
                     <div>Boot Mode: UEFI Only · Secure Boot: Enabled · TPM 2.0: Ready</div>
-                    <div>Boot Option #1: M.2_1 NVMe SSD (GPT)</div>
+                    <div>
+                      Boot Option #1:{' '}
+                      {completedSteps.includes('step-nvme')
+                        ? 'M.2_1 NVMe SSD (GPT)'
+                        : completedSteps.includes('step-sata')
+                          ? 'SATA_1 2.5" SSD (GPT)'
+                          : 'None Detected (UEFI Setup Only)'}
+                    </div>
                     <div>XMP / EXPO Memory Profile: Available</div>
                   </div>
                 )}
@@ -504,7 +561,13 @@ export const PcBuilderView: React.FC = () => {
                       onClick={() => attemptStepDirect(step.id)}
                       className="px-2.5 py-1 rounded-md text-xs font-medium bg-sky-600 hover:bg-sky-500 text-white shrink-0 whitespace-nowrap"
                     >
-                      {language === 'ar' ? 'تركيب' : 'Install'}
+                      {mode === 'independent'
+                        ? language === 'ar'
+                          ? 'اختيار'
+                          : 'Select'
+                        : language === 'ar'
+                          ? 'تركيب'
+                          : 'Install'}
                     </button>
                   )}
                 </div>

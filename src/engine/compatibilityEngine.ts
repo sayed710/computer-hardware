@@ -62,6 +62,20 @@ export function evaluateDesktopCompatibility(sel: DesktopBuildSelection): Compat
         en: 'CPU sockets define physical keying and electrical pinouts; mismatched sockets are physically and electrically incompatible.',
       },
     });
+  } else if (!mb.supportedCpuGens.includes(cpu.generation)) {
+    checks.push({
+      ruleId: 'cpu-generation',
+      category: { ar: 'دعم جيل المعالج والشريحة', en: 'CPU Generation & Chipset' },
+      status: 'incompatible',
+      summary: {
+        ar: `المقبس متطابق (${cpu.socket}) لكن اللوحة (${mb.chipset}) لا تدعم جيل المعالج ${cpu.generation}.`,
+        en: `Socket matches (${cpu.socket}), but motherboard chipset (${mb.chipset}) does not support ${cpu.generation} CPUs.`,
+      },
+      explanation: {
+        ar: `الأجيال المدعومة لهذه اللوحة هي: ${mb.supportedCpuGens.join(', ')} فقط؛ توافق المقبس الفيزيائي لا يعني دائماً دعم الشريحة والـ BIOS.`,
+        en: `This motherboard supports only ${mb.supportedCpuGens.join(', ')}; sharing a physical socket does not guarantee chipset or firmware support.`,
+      },
+    });
   } else if (mb.biosUpdateRequiredFor?.includes(cpu.generation)) {
     checks.push({
       ruleId: 'cpu-bios',
@@ -96,15 +110,29 @@ export function evaluateDesktopCompatibility(sel: DesktopBuildSelection): Compat
       explanation: { ar: 'ذاكرة المحمول أقصر وتملك عدداً مختلفاً من الدبابيس مقارنة بفتحات DIMM المكتبية.', en: 'Laptop SO-DIMM modules are physically shorter with a different pin count than desktop DIMM slots.' },
     });
   } else if (ram.type !== mb.ramType || !cpu.supportedRamTypes.includes(ram.type as 'DDR4' | 'DDR5')) {
+    const cpuUnsupported = !cpu.supportedRamTypes.includes(ram.type as 'DDR4' | 'DDR5');
     checks.push({
       ruleId: 'ram-gen',
       category: { ar: 'الذاكرة العشوائية (RAM)', en: 'Memory Generation' },
       status: 'incompatible',
       summary: {
-        ar: `عدم توافق جيل الذاكرة: المختار ${ram.type} بينما اللوحة تدعم ${mb.ramType} فقط.`,
-        en: `Memory generation mismatch: selected ${ram.type}, but motherboard requires ${mb.ramType}.`,
+        ar:
+          ram.type !== mb.ramType
+            ? `عدم توافق جيل الذاكرة: المختار ${ram.type} بينما اللوحة تدعم ${mb.ramType} فقط.`
+            : `متحكم الذاكرة داخل المعالج (IMC) لا يدعم ${ram.type} (يدعم فقط: ${cpu.supportedRamTypes.join('/')}).`,
+        en:
+          ram.type !== mb.ramType
+            ? `Memory generation mismatch: selected ${ram.type}, but motherboard requires ${mb.ramType}.`
+            : `CPU integrated memory controller does not support ${ram.type} (supports: ${cpu.supportedRamTypes.join('/')}).`,
       },
-      explanation: { ar: 'أجيال DDR3 و DDR4 و DDR5 لها مواضع شق (Key Notch) وجهود مختلفة ولا يمكن التبديل بينها.', en: 'DDR3, DDR4, and DDR5 have incompatible key notches and electrical signaling.' },
+      explanation: {
+        ar: cpuUnsupported
+          ? 'يجب أن يدعم كل من اللوحة الأم ومتحكم الذاكرة المدمج في المعالج نفس جيل DDR.'
+          : 'أجيال DDR3 و DDR4 و DDR5 لها مواضع شق (Key Notch) وجهود مختلفة ولا يمكن التبديل بينها.',
+        en: cpuUnsupported
+          ? 'Both the motherboard DIMM slots and the CPU memory controller must support the selected DDR generation.'
+          : 'DDR3, DDR4, and DDR5 have incompatible key notches and electrical signaling.',
+      },
     });
   } else if (ram.sticks > mb.ramSlots) {
     checks.push({
@@ -194,25 +222,28 @@ export function evaluateDesktopCompatibility(sel: DesktopBuildSelection): Compat
       },
       explanation: { ar: 'ستصطدم بطاقة الشاشة بالواجهة الأمامية أو المراوح ولا يمكن تركيبها.', en: 'GPU will physically collide with front fans or chassis frame.' },
     });
-  } else if (gpu.pcieGen > mb.pcieX16Gen) {
-    checks.push({
-      ruleId: 'gpu-pcie-gen',
-      category: { ar: 'بطاقة الرسوميات و PCIe', en: 'GPU Clearance & PCIe Gen' },
-      status: 'warning',
-      summary: {
-        ar: `الطول مناسب (${gpu.lengthMm}mm)، لكن بطاقة PCIe ${gpu.pcieGen}.0 ستعمل بسرعة PCIe ${mb.pcieX16Gen}.0 للوحة.`,
-        en: `Length fits (${gpu.lengthMm}mm), but PCIe ${gpu.pcieGen}.0 GPU will negotiate at motherboard PCIe ${mb.pcieX16Gen}.0 speed.`,
-      },
-      explanation: { ar: 'واجهة PCIe متوافقة خلفياً وأمامياً، وتعمل بسرعة الجيل الأقل بين اللوحة والمعالج والبطاقة.', en: 'PCIe is backward-compatible and automatically negotiates to the lower shared generation.' },
-    });
   } else {
-    checks.push({
-      ruleId: 'gpu-ok',
-      category: { ar: 'بطاقة الرسوميات و PCIe', en: 'GPU Clearance & PCIe' },
-      status: 'compatible',
-      summary: { ar: `خلوص الطول مناسب (${gpu.lengthMm}mm / ${pcCase.maxGpuLengthMm}mm) وتوافق PCIe ${gpu.pcieGen}.0.`, en: `GPU fits (${gpu.lengthMm}mm / ${pcCase.maxGpuLengthMm}mm) with full PCIe ${gpu.pcieGen}.0 support.` },
-      explanation: { ar: 'توجد مساحة كافية داخل الصندوق وتطابق لجيل PCIe.', en: 'Adequate interior clearance and matching PCIe generation.' },
-    });
+    const effectivePcieGen = Math.min(cpu.pcieGen, mb.pcieX16Gen);
+    if (gpu.pcieGen > effectivePcieGen) {
+      checks.push({
+        ruleId: 'gpu-pcie-gen',
+        category: { ar: 'بطاقة الرسوميات و PCIe', en: 'GPU Clearance & PCIe Gen' },
+        status: 'warning',
+        summary: {
+          ar: `الطول مناسب (${gpu.lengthMm}mm)، لكن بطاقة PCIe ${gpu.pcieGen}.0 ستعمل بسرعة PCIe ${effectivePcieGen}.0 (الحد الأقصى المشترك بين المعالج واللوحة).`,
+          en: `Length fits (${gpu.lengthMm}mm), but PCIe ${gpu.pcieGen}.0 GPU will negotiate at PCIe ${effectivePcieGen}.0 (shared CPU/motherboard ceiling).`,
+        },
+        explanation: { ar: 'واجهة PCIe متوافقة خلفياً وأمامياً، وتعمل بسرعة الجيل الأقل بين اللوحة والمعالج والبطاقة.', en: 'PCIe is backward-compatible and automatically negotiates to the lower shared generation across CPU, motherboard, and GPU.' },
+      });
+    } else {
+      checks.push({
+        ruleId: 'gpu-ok',
+        category: { ar: 'بطاقة الرسوميات و PCIe', en: 'GPU Clearance & PCIe' },
+        status: 'compatible',
+        summary: { ar: `خلوص الطول مناسب (${gpu.lengthMm}mm / ${pcCase.maxGpuLengthMm}mm) وتوافق PCIe ${gpu.pcieGen}.0.`, en: `GPU fits (${gpu.lengthMm}mm / ${pcCase.maxGpuLengthMm}mm) with full PCIe ${gpu.pcieGen}.0 support.` },
+        explanation: { ar: 'توجد مساحة كافية داخل الصندوق وتطابق لجيل PCIe.', en: 'Adequate interior clearance and matching PCIe generation.' },
+      });
+    }
   }
 
   // 5. Cooler Mounting & Clearance
@@ -291,7 +322,7 @@ export function evaluateDesktopCompatibility(sel: DesktopBuildSelection): Compat
       });
     }
   } else if (storage.interfaceType === 'M.2-NVMe') {
-    const maxM2Gen = Math.max(...mb.m2Slots.map((s) => s.pcieGen));
+    const maxM2Gen = Math.min(cpu.pcieGen, Math.max(...mb.m2Slots.map((s) => s.pcieGen)));
     if (storage.pcieGen && storage.pcieGen > maxM2Gen) {
       checks.push({
         ruleId: 'storage-pcie-gen',
@@ -299,9 +330,9 @@ export function evaluateDesktopCompatibility(sel: DesktopBuildSelection): Compat
         status: 'warning',
         summary: {
           ar: `القرص متوافق لكنه سيعمل بسرعة PCIe ${maxM2Gen}.0 بدلاً من PCIe ${storage.pcieGen}.0.`,
-          en: `NVMe drive is compatible but capped at motherboard PCIe ${maxM2Gen}.0 speed instead of PCIe ${storage.pcieGen}.0.`,
+          en: `NVMe drive is compatible but capped at platform PCIe ${maxM2Gen}.0 speed instead of PCIe ${storage.pcieGen}.0.`,
         },
-        explanation: { ar: 'أقراص NVMe متوافقة خلفياً عبر أجيال PCIe لكنها تلتزم بأقصى سرعة للفتحة.', en: 'NVMe drives are backward-compatible across PCIe generations at the lower link speed.' },
+        explanation: { ar: 'أقراص NVMe متوافقة خلفياً عبر أجيال PCIe لكنها تلتزم بأقصى سرعة مشتركة للمعالج واللوحة.', en: 'NVMe drives are backward-compatible across PCIe generations at the shared CPU/motherboard link speed.' },
       });
     } else {
       checks.push({

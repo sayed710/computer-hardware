@@ -21,6 +21,13 @@ import {
   buildRealisticWifiCard,
 } from '../builders/cadHardwareModels';
 
+export type AssetQualityClassification =
+  | 'verified-reference-based'
+  | 'high-fidelity-external'
+  | 'high-fidelity-internal'
+  | 'educational-approximation'
+  | 'temporary-fallback';
+
 export interface ManifestAssetRecord {
   id: string;
   path: string;
@@ -29,13 +36,16 @@ export interface ManifestAssetRecord {
   description: string;
   author?: string;
   sourceUrl?: string;
+  catalogUrl?: string;
   license: string;
   redistributionPermissions?: string;
+  originalFormat?: string;
   physicalReference?: string;
   verifiedManufacturerModel?: string | null;
-  qualityClassification?: 'verified-reference-based' | 'high-fidelity-internal' | 'educational-approximation';
+  qualityClassification?: AssetQualityClassification;
   dimensionsMm?: { w: number; h: number; d: number };
   coordinateSystem?: string;
+  materialChannels?: string[];
   triangles: number;
   bytes: number;
   preserveEmbeddedMaterials: boolean;
@@ -60,6 +70,8 @@ export interface HardwareAssetManifest {
   };
   summary: {
     assetCount: number;
+    externalAssetCount?: number;
+    internalAssetCount?: number;
     totalTriangles: number;
     totalBytes: number;
     totalKilobytes: number;
@@ -69,8 +81,10 @@ export interface HardwareAssetManifest {
 
 export interface AssetLoadTelemetry {
   loadedGlbIds: string[];
+  externalGlbIds: string[];
+  internalGlbIds: string[];
   fallbackAssetIds: string[];
-  qualityClassification: 'verified-reference-based' | 'high-fidelity-internal' | 'educational-approximation';
+  qualityClassification: AssetQualityClassification;
   manifestVersion: string;
 }
 
@@ -80,14 +94,25 @@ const gltfLoader = new GLTFLoader();
 let manifestPromise: Promise<HardwareAssetManifest | null> | null = null;
 const rawGlbCache = new Map<string, Promise<THREE.Group>>();
 const loadedGlbSet = new Set<string>();
+const externalGlbSet = new Set<string>();
+const internalGlbSet = new Set<string>();
 const fallbackAssetSet = new Set<string>();
 let latestManifestVersion = 'unknown';
 
 export function getAssetLoadTelemetry(): AssetLoadTelemetry {
+  const qualityClassification: AssetQualityClassification =
+    fallbackAssetSet.size > 0
+      ? 'temporary-fallback'
+      : externalGlbSet.size > 0
+        ? 'high-fidelity-external'
+        : 'high-fidelity-internal';
+
   return {
     loadedGlbIds: Array.from(loadedGlbSet),
+    externalGlbIds: Array.from(externalGlbSet),
+    internalGlbIds: Array.from(internalGlbSet),
     fallbackAssetIds: Array.from(fallbackAssetSet),
-    qualityClassification: fallbackAssetSet.size > 0 ? 'educational-approximation' : 'high-fidelity-internal',
+    qualityClassification,
     manifestVersion: latestManifestVersion,
   };
 }
@@ -126,6 +151,7 @@ const DEFAULT_ASSET_PATHS: Record<string, string> = {
   cooler_aio_240: '/models/components/cooler_aio_240.glb',
   case_fan_120: '/models/components/case_fan_120.glb',
   wifi_m2_2230: '/models/components/wifi_m2_2230.glb',
+  wifi_pcie: '/models/components/wifi_pcie.glb',
   laptop_battery: '/models/components/laptop_battery.glb',
   laptop_cooling_dual: '/models/components/laptop_cooling_dual.glb',
   laptop_cooling_single: '/models/components/laptop_cooling_single.glb',
@@ -136,6 +162,7 @@ const DEFAULT_ASSET_PATHS: Record<string, string> = {
   laptop_business: '/models/chassis/laptop_business.glb',
   laptop_gaming: '/models/chassis/laptop_gaming.glb',
   laptop_ultrabook: '/models/chassis/laptop_ultrabook.glb',
+  laptop_internal_bay: '/models/chassis/laptop_internal_bay.glb',
 };
 
 /**
@@ -176,6 +203,7 @@ function buildFallbackAsset(assetId: string, mats: HardwareMaterialLibrary): THR
     case 'case_fan_120':
       return buildRealisticCaseFan(mats, 0.96);
     case 'wifi_m2_2230':
+    case 'wifi_pcie':
       return buildRealisticWifiCard(mats);
     case 'laptop_battery':
       return buildRealisticLaptopBattery(mats);
@@ -195,6 +223,14 @@ function buildFallbackAsset(assetId: string, mats: HardwareMaterialLibrary): THR
       sidePanelGroup.name = 'hw_pc_case_panel';
       const g = new THREE.Group();
       g.add(shellGroup, sidePanelGroup);
+      return g;
+    }
+    case 'laptop_internal_bay': {
+      const p = buildRealisticLaptopChassisParts(mats, 'business');
+      p.internalMotherboardGroup.name = 'hw_laptop_board';
+      p.bottomCoverGroup.name = 'hw_laptop_bottom';
+      const g = new THREE.Group();
+      g.add(p.internalMotherboardGroup, p.bottomCoverGroup);
       return g;
     }
     case 'laptop_business':
@@ -241,11 +277,12 @@ function applyManifestComponentMappings(
 /**
  * Lazily loads a binary GLB hardware asset from /public/models/, caches the parsed
  * scene graph in memory, clones a fresh instance, maps mesh IDs to educational
- * component IDs, and hydrates full 5-channel PBR materials.
+ * component IDs, and hydrates PBR materials (preserving embedded textures on external GLBs).
  */
 export async function loadHardwareGlb(
   assetId: string,
-  mats: HardwareMaterialLibrary
+  mats: HardwareMaterialLibrary,
+  options?: { maxAnisotropy?: number; isSoftwareGl?: boolean }
 ): Promise<THREE.Group> {
   const manifest = await loadHardwareManifest();
   const record = manifest?.assets.find((a) => a.id === assetId);
@@ -272,9 +309,16 @@ export async function loadHardwareGlb(
     });
 
     applyManifestComponentMappings(clone, record);
-    hydrateGltfMaterials(clone, mats, Boolean(record?.preserveEmbeddedMaterials));
+    hydrateGltfMaterials(clone, mats, Boolean(record?.preserveEmbeddedMaterials), options);
+
     loadedGlbSet.add(assetId);
     fallbackAssetSet.delete(assetId);
+    if (record?.qualityClassification === 'high-fidelity-external') {
+      externalGlbSet.add(assetId);
+      internalGlbSet.delete(assetId);
+    } else {
+      internalGlbSet.add(assetId);
+    }
     return clone;
   } catch (err) {
     console.warn(`[HardwareLab GLB] Fallback active for ${assetId}:`, err);

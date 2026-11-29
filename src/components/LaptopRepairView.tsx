@@ -36,7 +36,7 @@ export const LaptopRepairView: React.FC = () => {
   };
 
   const handleViewportComponentClick = (componentId: string) => {
-    // Map clicked 3D laptop part to its corresponding repair step
+    // Map clicked 3D laptop part to its real corresponding step ID in LAPTOP_REPAIR_STEPS
     if (componentId === 'laptop_battery') {
       if (!completed.includes('lap-disconnect-battery')) {
         handlePerformStep('lap-disconnect-battery');
@@ -45,13 +45,23 @@ export const LaptopRepairView: React.FC = () => {
       }
       return;
     }
+    if (componentId === 'front_panel') {
+      if (!completed.includes('lap-shutdown')) {
+        handlePerformStep('lap-shutdown');
+      } else if (!completed.includes('lap-unplug')) {
+        handlePerformStep('lap-unplug');
+      } else if (!completed.includes('lap-verify')) {
+        handlePerformStep('lap-verify');
+      }
+      return;
+    }
     const map: Record<string, string> = {
-      sodimm: 'lap-upgrade-ram',
-      nvme_ssd: 'lap-upgrade-ssd',
-      wifi_card: 'lap-wifi',
+      sodimm: 'lap-service-ram',
+      nvme_ssd: 'lap-service-ssd',
+      wifi_card: 'lap-inspect-wifi',
       laptop_cooling: 'lap-clean-cooling',
-      front_panel: 'lap-power-drain',
-      laptop_display: 'lap-power-off',
+      laptop_display: 'lap-shutdown',
+      pc_case: 'lap-bottom-cover',
       motherboard: 'lap-bottom-cover',
     };
     const targetStep = map[componentId];

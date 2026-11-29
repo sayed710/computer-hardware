@@ -62,7 +62,13 @@ export interface HardwareViewport3DProps {
   focusComponentTrigger?: number;
   compact?: boolean;
   onSelectComponent?: (componentId: string) => void;
-  onTelemetryUpdate?: (info: { hdriLoaded: boolean; fallbackCount: number; loadedGlbCount: number }) => void;
+  onTelemetryUpdate?: (info: {
+    hdriLoaded: boolean;
+    fallbackCount: number;
+    loadedGlbCount: number;
+    externalGlbCount: number;
+    qualityClassification: string;
+  }) => void;
   testId?: string;
 }
 
@@ -157,11 +163,11 @@ function getPresetCameraCoords(
 ): { pos: [number, number, number]; target: [number, number, number] } {
   const isDesktop = mode === 'desktop';
   const target: [number, number, number] = isDesktop
-    ? [0, 2.15, 0]
+    ? [0, 2.28, 0]
     : mode === 'laptop'
       ? [0, 0.68, -0.05]
       : [0, 0.34, 0];
-  const dist = isDesktop ? 6.25 : mode === 'isolated' ? 3.65 : 4.55;
+  const dist = isDesktop ? 7.15 : mode === 'isolated' ? 3.65 : 4.65;
 
   switch (preset) {
     case 'macro':
@@ -360,6 +366,8 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
             hdriLoaded: true,
             fallbackCount: tel.fallbackAssetIds.length,
             loadedGlbCount: tel.loadedGlbIds.length,
+            externalGlbCount: tel.externalGlbIds.length,
+            qualityClassification: tel.qualityClassification,
           });
           requestRender();
         } catch {
@@ -606,17 +614,30 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         Math.abs(curBottomSlide - targetBottom) > 0.005;
 
       if (builtScene) {
+        const hiddenSet = new Set(p.hiddenComponentIds ?? []);
+        const showLaptopInternals =
+          p.mode === 'laptop' && (curBottomSlide > 0.04 || curExplode > 0.04 || Boolean(p.xrayMode));
+        const deckLiftY = p.mode === 'laptop' ? curBottomSlide * 0.16 : 0;
+
         for (const part of builtScene.parts) {
           if (part.isRemovablePanel) {
             if (p.mode === 'desktop') {
               part.group.visible = curPanelSlide < 0.96;
-              part.group.position.set(0, 0, curPanelSlide * 2.0);
+              part.group.position.copy(part.basePosition);
+              part.group.position.z += curPanelSlide * 2.0;
             } else if (p.mode === 'laptop') {
-              part.group.visible = curBottomSlide < 0.96;
-              part.group.position.set(0, -curBottomSlide * 1.65, 0);
+              part.group.visible = showLaptopInternals && curBottomSlide < 0.96;
+              part.group.position.copy(part.basePosition);
+              part.group.position.y -= curBottomSlide * 1.65;
             }
           } else {
+            if (part.isInternalLaptopBay) {
+              part.group.visible = showLaptopInternals && !hiddenSet.has(part.componentId);
+            }
             part.group.position.copy(part.basePosition).addScaledVector(part.explodeOffset, curExplode);
+            if (part.isLaptopDeck && deckLiftY > 0.001) {
+              part.group.position.y += deckLiftY;
+            }
           }
         }
 
@@ -627,7 +648,15 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         }
 
         if (builtScene.lidPivot) {
-          builtScene.lidPivot.rotation.x = -THREE.MathUtils.degToRad(curLidDeg);
+          const offsetDeg =
+            typeof builtScene.lidPivot.userData.lidAngleOffsetDeg === 'number'
+              ? builtScene.lidPivot.userData.lidAngleOffsetDeg
+              : 0;
+          builtScene.lidPivot.rotation.x = THREE.MathUtils.degToRad(offsetDeg - curLidDeg);
+          if (typeof builtScene.lidPivot.userData.baseY === 'number') {
+            builtScene.lidPivot.position.y =
+              builtScene.lidPivot.userData.baseY + deckLiftY + curExplode * 0.58;
+          }
         }
       }
 
@@ -705,6 +734,9 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         hdriPath: isHdriActive ? STUDIO_HDRI_PATH : 'procedural-fallback',
         manifestVersion: tel.manifestVersion,
         loadedGlbCount: tel.loadedGlbIds.length,
+        externalGlbCount: tel.externalGlbIds.length,
+        internalGlbCount: tel.internalGlbIds.length,
+        qualityClassification: tel.qualityClassification,
         fallbackAssetIds: tel.fallbackAssetIds,
         triangles: renderer.info.render.triangles,
         drawCalls: renderer.info.render.calls,
@@ -821,9 +853,15 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       const p = propsRef.current;
       const hiddenSet = new Set(p.hiddenComponentIds ?? []);
 
+      const showLaptopInternals =
+        p.mode === 'laptop' &&
+        (Boolean(p.bottomCoverRemoved) || (p.explodeFactor ?? 0) > 0.04 || Boolean(p.xrayMode));
+
       for (const part of builtScene.parts) {
         if (part.isCable) {
           part.group.visible = Boolean(p.showCables) && !hiddenSet.has(part.componentId);
+        } else if (part.isInternalLaptopBay && !part.isRemovablePanel) {
+          part.group.visible = showLaptopInternals && !hiddenSet.has(part.componentId);
         } else if (!part.isRemovablePanel) {
           part.group.visible = !hiddenSet.has(part.componentId);
         }
@@ -869,21 +907,31 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       }, 120);
 
       try {
+        const loadOptions = {
+          maxAnisotropy: renderer.capabilities.getMaxAnisotropy(),
+          isSoftwareGl,
+        };
         let nextScene: BuiltHardwareScene;
         if (p.isolatedMeshKey || p.mode === 'isolated') {
           nextScene = await buildIsolatedComponentSceneAsync(
             mats,
-            p.isolatedMeshKey || p.selectedComponentId || 'cpu'
+            p.isolatedMeshKey || p.selectedComponentId || 'cpu',
+            loadOptions
           );
         } else if (p.mode === 'laptop') {
-          nextScene = await buildLaptopSceneAsync(mats, p.laptopProfile ?? 'business');
+          nextScene = await buildLaptopSceneAsync(mats, p.laptopProfile ?? 'business', loadOptions);
         } else if (p.mode === 'motherboard') {
-          nextScene = await buildMotherboardExplorerSceneAsync(mats, p.motherboardFormFactor ?? 'ATX');
+          nextScene = await buildMotherboardExplorerSceneAsync(
+            mats,
+            p.motherboardFormFactor ?? 'ATX',
+            loadOptions
+          );
         } else {
           nextScene = await buildDesktopPcSceneAsync(
             mats,
             p.desktopCoolerType ?? 'air',
-            p.visibleOnlyComponentIds
+            p.visibleOnlyComponentIds,
+            loadOptions
           );
         }
 
@@ -910,6 +958,8 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
           hdriLoaded: isHdriActive,
           fallbackCount: tel.fallbackAssetIds.length,
           loadedGlbCount: tel.loadedGlbIds.length,
+          externalGlbCount: tel.externalGlbIds.length,
+          qualityClassification: tel.qualityClassification,
         });
         setLoadingModels(false);
 

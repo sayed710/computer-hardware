@@ -8,16 +8,45 @@ import { validatePcTargetPlacement } from './assemblyEngine';
 const ROOT_DIR = process.cwd();
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 
-test('Manifest v2.0.0 exists, enforces honest provenance, and all 26 GLBs are valid binary glTF 2.0 files', () => {
+interface ManifestAsset {
+  id: string;
+  path: string;
+  author?: string;
+  license?: string;
+  sourceUrl?: string;
+  verifiedManufacturerModel?: string | null;
+  qualityClassification?: string;
+  preserveEmbeddedMaterials?: boolean;
+  dimensionsMm?: { w: number; h: number; d: number };
+  meshToComponentMap?: Record<string, string>;
+  teardownLayers?: string[];
+  triangles?: number;
+  bytes?: number;
+}
+
+const VALID_CLASSIFICATIONS = new Set([
+  'high-fidelity-external',
+  'high-fidelity-internal',
+]);
+
+test('Manifest v3.0.0 dynamically validates all GLB binaries, honest provenance, and hybrid external/internal attribution', () => {
   const manifestPath = path.join(PUBLIC_DIR, 'models', 'manifest.json');
   assert.equal(fs.existsSync(manifestPath), true, 'public/models/manifest.json must exist');
 
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
-  assert.equal(manifest.schemaVersion, '2.0.0');
-  assert.equal(manifest.assets.length, 26, 'Expected 26 hardware GLB assets');
+  assert.equal(manifest.schemaVersion, '3.0.0');
+  assert.ok(Array.isArray(manifest.assets) && manifest.assets.length > 0, 'Manifest must declare assets');
+  assert.equal(manifest.summary?.assetCount, manifest.assets.length, 'summary.assetCount must match assets.length');
   assert.ok(manifest.environmentHdri?.path === '/env/studio_small_09_1k.hdr');
 
-  for (const asset of manifest.assets) {
+  const ids = new Set<string>();
+  let externalCount = 0;
+  let internalCount = 0;
+
+  for (const asset of manifest.assets as ManifestAsset[]) {
+    assert.ok(asset.id && !ids.has(asset.id), `Duplicate or missing asset id: ${asset.id}`);
+    ids.add(asset.id);
+
     const absPath = path.join(PUBLIC_DIR, asset.path.replace(/^\//, ''));
     assert.equal(fs.existsSync(absPath), true, `Missing GLB file on disk: ${asset.path}`);
     const buf = fs.readFileSync(absPath);
@@ -28,24 +57,72 @@ test('Manifest v2.0.0 exists, enforces honest provenance, and all 26 GLBs are va
 
     // Honest provenance & schema fields
     assert.equal(asset.verifiedManufacturerModel, null, `Must not fabricate OEM verification for ${asset.id}`);
-    assert.equal(asset.qualityClassification, 'high-fidelity-internal');
-    assert.ok(asset.dimensionsMm && asset.dimensionsMm.w > 0 && asset.dimensionsMm.h > 0 && asset.dimensionsMm.d > 0);
-    assert.ok(Object.keys(asset.meshToComponentMap).length > 0, `Empty meshToComponentMap in ${asset.id}`);
+    assert.ok(
+      asset.qualityClassification && VALID_CLASSIFICATIONS.has(asset.qualityClassification),
+      `Unexpected qualityClassification on ${asset.id}: ${asset.qualityClassification}`
+    );
+    assert.ok(asset.author && asset.author.length > 0, `Missing author on ${asset.id}`);
+    assert.ok(asset.license && asset.license.length > 0, `Missing license on ${asset.id}`);
+    assert.ok(asset.sourceUrl && asset.sourceUrl.length > 0, `Missing sourceUrl on ${asset.id}`);
+    assert.ok(
+      asset.dimensionsMm && asset.dimensionsMm.w > 0 && asset.dimensionsMm.h > 0 && asset.dimensionsMm.d > 0,
+      `Invalid dimensionsMm on ${asset.id}`
+    );
+    assert.ok(
+      asset.meshToComponentMap && Object.keys(asset.meshToComponentMap).length > 0,
+      `Empty meshToComponentMap in ${asset.id}`
+    );
+
+    if (asset.qualityClassification === 'high-fidelity-external') {
+      externalCount += 1;
+      assert.ok(
+        asset.sourceUrl!.startsWith('https://'),
+        `External asset ${asset.id} must cite a real https:// sourceUrl`
+      );
+      assert.equal(
+        asset.preserveEmbeddedMaterials,
+        true,
+        `External PBR GLB ${asset.id} must preserve embedded PBR materials`
+      );
+    } else {
+      internalCount += 1;
+    }
+  }
+
+  assert.equal(manifest.summary?.externalAssetCount, externalCount);
+  assert.equal(manifest.summary?.internalAssetCount, internalCount);
+  assert.ok(externalCount >= 7, 'Must include at least the core pilot external PBR hardware assets');
+
+  // Verify core hero/pilot assets are genuinely externally authored PBR GLBs
+  const byId = new Map((manifest.assets as ManifestAsset[]).map((a) => [a.id, a]));
+  for (const pilotId of [
+    'desktop_mid_tower',
+    'laptop_business',
+    'motherboard_atx',
+    'gpu_triple_fan',
+    'ram_ddr5',
+    'cpu_desktop',
+    'nvme_m2_2280',
+  ]) {
+    const entry = byId.get(pilotId);
+    assert.ok(entry, `Missing required pilot asset: ${pilotId}`);
+    assert.equal(entry!.qualityClassification, 'high-fidelity-external', `${pilotId} must be high-fidelity-external`);
+    assert.equal(entry!.preserveEmbeddedMaterials, true, `${pilotId} must preserve embedded PBR textures`);
   }
 });
 
-test('Teardown-capable GLBs declare named internal teardown sub-layers (td_*)', () => {
+test('Teardown-capable GLBs declare named teardown sub-layers', () => {
   const manifestPath = path.join(PUBLIC_DIR, 'models', 'manifest.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
-  const byId = new Map<string, { teardownLayers?: string[] }>(
-    manifest.assets.map((a: { id: string; teardownLayers?: string[] }) => [a.id, a])
+  const byId = new Map<string, ManifestAsset>(
+    (manifest.assets as ManifestAsset[]).map((a) => [a.id, a])
   );
 
-  assert.ok((byId.get('gpu_triple_fan')?.teardownLayers?.length ?? 0) >= 4, 'GPU must expose 4 teardown layers');
-  assert.ok((byId.get('hdd_35')?.teardownLayers?.length ?? 0) >= 4, 'HDD cutaway must expose platter/actuator/cover/pcb layers');
-  assert.ok((byId.get('cpu_desktop')?.teardownLayers?.length ?? 0) >= 2, 'CPU LGA must expose IHS/die layers');
+  assert.ok((byId.get('gpu_triple_fan')?.teardownLayers?.length ?? 0) >= 3, 'GPU must expose axial fan teardown nodes');
+  assert.ok((byId.get('hdd_35')?.teardownLayers?.length ?? 0) >= 3, 'HDD cutaway must expose cover/platter/actuator layers');
   assert.ok((byId.get('cpu_desktop_pga')?.teardownLayers?.length ?? 0) >= 2, 'CPU PGA must expose IHS/die layers');
-  assert.ok((byId.get('ram_ddr5')?.teardownLayers?.length ?? 0) >= 3, 'RAM DDR5 must expose heatspreader & PCB layers');
+  assert.ok((byId.get('ram_ddr5')?.teardownLayers?.length ?? 0) >= 2, 'RAM DDR5 kit must expose dual stick teardown nodes');
+  assert.ok((byId.get('ram_ddr4')?.teardownLayers?.length ?? 0) >= 3, 'RAM DDR4 must expose heatspreader & PCB layers');
   assert.ok((byId.get('nvme_m2_2280')?.teardownLayers?.length ?? 0) >= 2, 'NVMe must expose PCB & thermal shield layers');
 });
 

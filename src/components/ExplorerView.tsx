@@ -80,7 +80,13 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
   const [focusTrigger, setFocusTrigger] = useState(0);
   const [cpuVariant, setCpuVariant] = useState<CpuPackageVariant>('lga');
   const [ramVariant, setRamVariant] = useState<RamModuleVariant>('heatspreader');
-  const [viewportTel, setViewportTel] = useState({ hdriLoaded: false, fallbackCount: 0, loadedGlbCount: 0 });
+  const [viewportTel, setViewportTel] = useState({
+    hdriLoaded: false,
+    fallbackCount: 0,
+    loadedGlbCount: 0,
+    externalGlbCount: 0,
+    qualityClassification: 'high-fidelity-external',
+  });
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   const modeComponentIds = mode === 'desktop' ? DESKTOP_IDS : mode === 'laptop' ? LAPTOP_IDS : MOBO_IDS;
@@ -217,17 +223,21 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
               }`}
               title={
                 language === 'ar'
-                  ? 'نماذج CAD GLB داخلية عالية الدقة مع إضاءة استوديو HDRI حقيقية'
-                  : 'High-fidelity internally authored CAD GLB models with CC0 Studio HDRI'
+                  ? 'نماذج PBR GLB خارجية واقعية من vinish.dev (CC BY 4.0) مع إضاءة استوديو HDRI حقيقية'
+                  : 'Externally authored PBR GLB hardware models (vinish.dev, CC BY 4.0) with CC0 Studio HDRI'
               }
             >
               {viewportTel.fallbackCount > 0
                 ? language === 'ar'
                   ? `وضع احتياطي (${viewportTel.fallbackCount})`
                   : `Fallback (${viewportTel.fallbackCount})`
-                : viewportTel.hdriLoaded
-                  ? 'CAD GLB · CC0 HDRI'
-                  : 'CAD GLB · Studio IBL'}
+                : viewportTel.externalGlbCount > 0
+                  ? viewportTel.hdriLoaded
+                    ? 'External PBR GLB (CC BY 4.0) · CC0 HDRI'
+                    : 'External PBR GLB (CC BY 4.0) · Studio IBL'
+                  : viewportTel.hdriLoaded
+                    ? 'CAD GLB · CC0 HDRI'
+                    : 'CAD GLB · Studio IBL'}
             </span>
           </div>
 
@@ -736,7 +746,15 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                   <button
                     key={preset}
                     type="button"
-                    onClick={() => setCameraPreset(preset)}
+                    onClick={() => {
+                      if (
+                        mode === 'laptop' &&
+                        (preset === 'internal' || preset === 'bottom' || preset === 'pcb')
+                      ) {
+                        updateScene({ bottomCoverRemoved: true });
+                      }
+                      setCameraPreset(preset);
+                    }}
                     className={`px-1.5 py-1 rounded text-[11px] font-medium transition-colors whitespace-nowrap ${
                       scene.cameraPreset === preset
                         ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900'

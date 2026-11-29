@@ -682,13 +682,105 @@ export function createMaterialLibrary(
 
 /**
  * Hydrates a loaded GLB scene graph with full 5-channel PBR runtime materials
- * matched by material slot name (mat_*). Ensures uv1 exists for AO maps.
+ * matched by material slot name (mat_*), OR gently tunes embedded external PBR
+ * materials (anisotropy, envMapIntensity, realistic glass, backlit displays,
+ * decal shadow cleanup) without overwriting authored external textures.
  */
 export function hydrateGltfMaterials(
   root: THREE.Object3D,
   mats: HardwareMaterialLibrary,
-  preserveEmbeddedMaterials = false
+  preserveEmbeddedMaterials = false,
+  options?: { maxAnisotropy?: number; isSoftwareGl?: boolean }
 ): void {
+  const maxAniso = options?.maxAnisotropy ?? 4;
+
+  const enhanceEmbeddedMaterial = (orig: THREE.Material, mesh: THREE.Mesh): void => {
+    const std = orig as THREE.MeshStandardMaterial;
+    const name = (orig.name || '').toLowerCase();
+
+    // Boost oblique texture sharpness on embedded PCB silkscreen, labels & keyboard legends
+    const texList = [std.map, std.normalMap, std.roughnessMap, std.metalnessMap, std.emissiveMap, std.aoMap];
+    for (const tex of texList) {
+      if (tex) {
+        tex.anisotropy = Math.min(maxAniso, 8);
+        tex.needsUpdate = true;
+      }
+    }
+
+    if (name.includes('stand_clear')) {
+      mesh.visible = false;
+      return;
+    }
+
+    if (name.includes('glass') && !name.includes('screen_glass')) {
+      std.transparent = true;
+      std.opacity = Math.min(std.opacity || 0.32, 0.3);
+      std.roughness = 0.08;
+      std.metalness = 0.08;
+      std.depthWrite = false;
+      std.envMapIntensity = 1.25;
+      mesh.renderOrder = 10;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      std.needsUpdate = true;
+      return;
+    }
+
+    if (name.includes('screen_glass')) {
+      std.transparent = true;
+      std.opacity = Math.min(std.opacity || 0.16, 0.16);
+      std.roughness = 0.06;
+      std.depthWrite = false;
+      mesh.renderOrder = 8;
+      mesh.castShadow = false;
+      std.needsUpdate = true;
+      return;
+    }
+
+    if (name.includes('screen_sheet')) {
+      if (std.map) {
+        std.emissive = new THREE.Color(0xffffff);
+        std.emissiveMap = std.map;
+        std.emissiveIntensity = 0.42;
+      }
+      std.roughness = 0.22;
+      std.envMapIntensity = 0.85;
+      std.needsUpdate = true;
+      return;
+    }
+
+    if (name.includes('fan_glow')) {
+      std.depthWrite = false;
+      std.envMapIntensity = 1.1;
+      mesh.castShadow = false;
+      std.needsUpdate = true;
+      return;
+    }
+
+    if (name.includes('label')) {
+      std.alphaTest = Math.max(std.alphaTest || 0, 0.35);
+      std.depthWrite = true;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      std.needsUpdate = true;
+      return;
+    }
+
+    if (name.includes('mesh')) {
+      std.side = THREE.DoubleSide;
+      std.alphaTest = Math.max(std.alphaTest || 0, 0.35);
+      std.envMapIntensity = 1.0;
+      std.needsUpdate = true;
+      return;
+    }
+
+    if (typeof std.metalness === 'number') {
+      const isMetal = std.metalness >= 0.55;
+      std.envMapIntensity = isMetal ? 1.25 : 0.98;
+      std.needsUpdate = true;
+    }
+  };
+
   root.traverse((obj) => {
     if (!(obj as THREE.Mesh).isMesh) return;
     const mesh = obj as THREE.Mesh;
@@ -697,6 +789,17 @@ export function hydrateGltfMaterials(
     const geo = mesh.geometry;
     if (geo && geo.attributes.uv && !geo.attributes.uv1) {
       geo.setAttribute('uv1', geo.attributes.uv);
+    }
+
+    if (preserveEmbeddedMaterials && mesh.material) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      if (Array.isArray(mesh.material)) {
+        mesh.material.forEach((m) => enhanceEmbeddedMaterial(m, mesh));
+      } else {
+        enhanceEmbeddedMaterial(mesh.material, mesh);
+      }
+      return;
     }
 
     if (!preserveEmbeddedMaterials && mesh.material) {

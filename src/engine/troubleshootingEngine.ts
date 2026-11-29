@@ -8,10 +8,16 @@ export interface TroubleshootingEvaluation {
   feedback: { ar: string; en: string };
 }
 
+export interface TroubleshootingAttemptHistory {
+  incorrectCount?: number;
+  unsafeCount?: number;
+}
+
 export function evaluateTroubleshootingAttempt(
   scenario: TroubleshootingScenario,
   inspectedTools: DiagnosticToolId[],
-  selectedActionId: string
+  selectedActionId: string,
+  priorFailedAttempts: TroubleshootingAttemptHistory = {}
 ): TroubleshootingEvaluation {
   const action = scenario.actions.find((a) => a.id === selectedActionId);
   if (!action) {
@@ -35,10 +41,15 @@ export function evaluateTroubleshootingAttempt(
   }
 
   const availableToolsCount = Object.keys(scenario.diagnostics).length;
-  const usedValidTools = inspectedTools.filter((t) => Boolean(scenario.diagnostics[t])).length;
+  const uniqueTools = Array.from(new Set(inspectedTools));
+  const usedValidTools = uniqueTools.filter((t) => Boolean(scenario.diagnostics[t])).length;
+
+  const wrongPrior = Math.max(0, Math.floor(priorFailedAttempts.incorrectCount ?? 0));
+  const unsafePrior = Math.max(0, Math.floor(priorFailedAttempts.unsafeCount ?? 0));
+  const retryPenalty = wrongPrior * 15 + unsafePrior * 30;
 
   if (!action.isCorrect) {
-    const partialCredit = Math.min(35, usedValidTools * 15);
+    const partialCredit = Math.max(0, Math.min(35, usedValidTools * 15) - retryPenalty);
     return {
       solved: false,
       safe: true,
@@ -48,13 +59,13 @@ export function evaluateTroubleshootingAttempt(
     };
   }
 
-  // Correct and safe action — reward systematic diagnostics before acting!
+  // Correct and safe action — reward systematic diagnostics before acting, and penalize brute-force retries
   if (usedValidTools === 0 && availableToolsCount > 0) {
     return {
       solved: true,
       safe: true,
-      score: 65,
-      methodologyGrade: 'lucky-guess',
+      score: Math.max(20, 65 - retryPenalty),
+      methodologyGrade: wrongPrior + unsafePrior > 0 ? 'needs-review' : 'lucky-guess',
       feedback: {
         ar: `${action.feedback.ar} (ملاحظة منهجية: قمت بالحل قبل فحص أدوات التشخيص — في الدعم الفني الحقيقي افحص الأدلة أولاً قبل استبدال أو تعديل أي قطعة).`,
         en: `${action.feedback.en} (Methodology note: You acted before running diagnostics—always gather evidence first in real IT support.)`,
@@ -63,13 +74,20 @@ export function evaluateTroubleshootingAttempt(
   }
 
   const diagRatio = availableToolsCount > 0 ? usedValidTools / availableToolsCount : 1;
-  const score = Math.round(80 + diagRatio * 20);
+  const rawScore = Math.round(80 + diagRatio * 20);
+  const finalScore = Math.max(20, Math.min(100, rawScore - retryPenalty));
+  const hadPriorMiss = wrongPrior > 0 || unsafePrior > 0;
 
   return {
     solved: true,
     safe: true,
-    score: Math.min(100, score),
-    methodologyGrade: 'systematic',
-    feedback: action.feedback,
+    score: finalScore,
+    methodologyGrade: hadPriorMiss ? 'needs-review' : 'systematic',
+    feedback: hadPriorMiss
+      ? {
+          ar: `${action.feedback.ar} (تم خصم ${retryPenalty} نقطة بسبب محاولات خاطئة أو غير آمنة سابقة — احرص على التحقق المنهجي من الأدلة قبل التنفيذ).`,
+          en: `${action.feedback.en} (${retryPenalty}-point penalty applied for prior incorrect/unsafe guesses — verify evidence systematically before acting.)`,
+        }
+      : action.feedback,
   };
 }

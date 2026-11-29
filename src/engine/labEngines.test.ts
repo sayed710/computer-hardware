@@ -269,3 +269,140 @@ test('computeConceptualThermals models pressure modes and throttling warning', (
   assert.equal(chokedHot.pressureMode, 'negative');
   assert.equal(chokedHot.throttlingWarning, true);
 });
+
+test('Compatibility engine enforces same-socket CPU generation support and shared CPU/motherboard PCIe ceiling', () => {
+  // Same socket (AM4), but A320 board does not support Ryzen 5000
+  const unsupportedGen = evaluateDesktopCompatibility({
+    ...VALID_AM5_BUILD,
+    cpuId: 'cpu-r7-5800x',
+    motherboardId: 'mb-a320-matx',
+    ramId: 'ram-ddr4-16',
+    storageId: 'ssd-sata-25',
+  });
+  assert.equal(unsupportedGen.overallStatus, 'incompatible');
+  assert.ok(
+    unsupportedGen.checks.some((c) => c.ruleId === 'cpu-generation' && c.status === 'incompatible'),
+    'Must flag cpu-generation incompatibility when socket matches but chipset lacks generation support'
+  );
+
+  // PCIe 3.0 CPU (Ryzen 5 5500) on PCIe 4.0 B550 board caps both PCIe 4.0 GPU and PCIe 4.0 NVMe at PCIe 3.0
+  const cpuPcieCap = evaluateDesktopCompatibility({
+    ...VALID_AM5_BUILD,
+    cpuId: 'cpu-r5-5500',
+    motherboardId: 'mb-b550-atx',
+    ramId: 'ram-ddr4-16',
+    gpuId: 'gpu-rtx4070s',
+    storageId: 'ssd-nvme-gen4',
+  });
+  assert.equal(cpuPcieCap.overallStatus, 'warning');
+  assert.ok(
+    cpuPcieCap.checks.some((c) => c.ruleId === 'gpu-pcie-gen' && c.status === 'warning' && /PCIe 3\.0/.test(c.summary.en)),
+    'GPU PCIe link must negotiate to CPU PCIe 3.0 ceiling'
+  );
+  assert.ok(
+    cpuPcieCap.checks.some((c) => c.ruleId === 'storage-pcie-gen' && c.status === 'warning' && /PCIe 3\.0/.test(c.summary.en)),
+    'NVMe PCIe link must negotiate to CPU PCIe 3.0 ceiling'
+  );
+});
+
+test('evaluateSimulatedPost supports iGPU VGA pass, SATA boot storage, and no-storage UEFI Setup entry', () => {
+  const coreOnly = ['step-psu', 'step-cables', 'step-cpu', 'step-paste', 'step-cooler', 'step-ram'];
+
+  // Without discrete GPU or iGPU -> VGA fault
+  const noVga = evaluateSimulatedPost(coreOnly, { hasIntegratedGraphics: false });
+  assert.equal(noVga.passed, false);
+  assert.equal(noVga.ledStatus.vga, 'err');
+  assert.match(noVga.errorCode ?? '', /VGA/i);
+
+  // With iGPU and no storage -> passes VGA and enters UEFI Setup with BOOT LED warning
+  const igpuNoStorage = evaluateSimulatedPost(coreOnly, { hasIntegratedGraphics: true });
+  assert.equal(igpuNoStorage.passed, true);
+  assert.equal(igpuNoStorage.bootStage, 'bios');
+  assert.equal(igpuNoStorage.ledStatus.vga, 'ok');
+  assert.equal(igpuNoStorage.ledStatus.boot, 'err');
+
+  // With iGPU + SATA storage -> clean POST with BOOT LED ok
+  const igpuSata = evaluateSimulatedPost([...coreOnly, 'step-sata'], { hasIntegratedGraphics: true });
+  assert.equal(igpuSata.passed, true);
+  assert.equal(igpuSata.ledStatus.vga, 'ok');
+  assert.equal(igpuSata.ledStatus.boot, 'ok');
+});
+
+test('Troubleshooting engine deduplicates repeated diagnostic inspections and penalizes brute-force retries', () => {
+  const scenario = TROUBLESHOOTING_SCENARIOS[0];
+  const correctAction = scenario.actions.find((a) => a.isCorrect && a.isSafe)!;
+  const diagTools = Object.keys(scenario.diagnostics) as Array<keyof typeof scenario.diagnostics>;
+
+  // Inspecting the same single tool 4 times must score identically to inspecting it once (< 100)
+  const singleToolAttempt = evaluateTroubleshootingAttempt(scenario, [diagTools[0]], correctAction.id);
+  const duplicateToolAttempt = evaluateTroubleshootingAttempt(
+    scenario,
+    [diagTools[0], diagTools[0], diagTools[0], diagTools[0]],
+    correctAction.id
+  );
+  assert.equal(duplicateToolAttempt.score, singleToolAttempt.score);
+  assert.ok(duplicateToolAttempt.score < 100);
+
+  // Brute-force failed attempts before picking the correct answer incur penalty & downgrade grade
+  const bruteForced = evaluateTroubleshootingAttempt(
+    scenario,
+    diagTools,
+    correctAction.id,
+    { incorrectCount: 2, unsafeCount: 0 }
+  );
+  assert.equal(bruteForced.solved, true);
+  assert.equal(bruteForced.methodologyGrade, 'needs-review');
+  assert.equal(bruteForced.score, 70);
+});
+
+test('validateImportedProgress strictly rejects corrupt nested records, invalid module IDs, and prototype-pollution keys', () => {
+  const base = createDefaultProgress();
+
+  // Rejects unknown module IDs
+  assert.equal(
+    validateImportedProgress({ ...base, completedModules: ['desktop', 'nonexistent-module'] }).valid,
+    false
+  );
+
+  // Rejects non-boolean completion flags
+  assert.equal(
+    validateImportedProgress({ ...base, pcBuildCompleted: 'yes' }).valid,
+    false
+  );
+
+  // Rejects corrupt spacedRepetition box / missing fields
+  assert.equal(
+    validateImportedProgress({
+      ...base,
+      spacedRepetition: { q1: { questionId: 'q1', box: 9, wrongCount: 1, lastReviewedAt: 1000 } },
+    }).valid,
+    false
+  );
+
+  // Rejects prototype pollution keys parsed from JSON
+  const protoPayload = JSON.parse(
+    JSON.stringify(base).replace('"topicAccuracy":{}', '"topicAccuracy":{"__proto__":{"correct":1,"total":1}}')
+  );
+  assert.equal(validateImportedProgress(protoPayload).valid, false);
+
+  // Rejects out-of-range quizHistory
+  assert.equal(
+    validateImportedProgress({
+      ...base,
+      quizHistory: [{ id: 'q1', date: 1000, mode: 'practice', score: 10, total: 5, percentage: 200 }],
+    }).valid,
+    false
+  );
+
+  // Deduplicates valid repeated entries cleanly
+  const deduped = validateImportedProgress({
+    ...base,
+    viewedComponents: ['cpu', 'cpu', 'gpu'],
+    completedModules: ['desktop', 'desktop'],
+  });
+  assert.equal(deduped.valid, true);
+  assert.deepEqual(deduped.data?.viewedComponents, ['cpu', 'gpu']);
+  assert.deepEqual(deduped.data?.completedModules, ['desktop']);
+});
+
+

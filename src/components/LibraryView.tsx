@@ -47,6 +47,7 @@ export const LibraryView: React.FC = () => {
   const [teardownFactor, setTeardownFactor] = useState(0);
   const [cpuVariant, setCpuVariant] = useState<CpuPackageVariant>('lga');
   const [ramVariant, setRamVariant] = useState<'ddr5' | 'bare' | 'ddr4'>('ddr5');
+  const [wifiVariant, setWifiVariant] = useState<'pcie' | 'm2'>('pcie');
   const [previewMode, setPreviewMode] = useState<'3d' | 'photo'>('3d');
 
   const filteredComponents = useMemo(() => {
@@ -97,8 +98,11 @@ export const LibraryView: React.FC = () => {
       if (ramVariant === 'ddr4') return 'ram_ddr4';
       return 'ram';
     }
+    if (activeComp.id === 'wifi_card') {
+      return wifiVariant === 'm2' ? 'wifi_m2' : 'wifi_card';
+    }
     return activeComp.meshId;
-  }, [activeComp, cpuVariant, ramVariant]);
+  }, [activeComp, cpuVariant, ramVariant, wifiVariant]);
 
   const hasTeardown = Boolean(activeComp && TEARDOWN_IDS.has(activeComp.id));
   const dimSpec = activeComp ? PHYSICAL_DIMENSION_SPECS[activeComp.id] : undefined;
@@ -366,6 +370,31 @@ export const LibraryView: React.FC = () => {
                   onClick={() => setRamVariant(v.id)}
                   className={`px-2 py-0.5 rounded border ${
                     ramVariant === v.id
+                      ? 'bg-sky-600 text-white border-sky-500'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {previewMode === '3d' && activeComp?.id === 'wifi_card' && (
+            <div className="flex items-center gap-0.5 text-[10px]">
+              {(
+                [
+                  { id: 'pcie', label: 'PCIe x1' },
+                  { id: 'm2', label: 'M.2 2230' },
+                ] as const
+              ).map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  data-testid={`wifi-variant-${v.id}`}
+                  onClick={() => setWifiVariant(v.id)}
+                  className={`px-2 py-0.5 rounded border ${
+                    wifiVariant === v.id
                       ? 'bg-sky-600 text-white border-sky-500'
                       : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
                   }`}

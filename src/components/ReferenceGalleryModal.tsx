@@ -323,6 +323,23 @@ export const ReferenceGalleryModal: React.FC<ReferenceGalleryModalProps> = ({
               <ExternalLink className="w-3 h-3" />
             </a>
           </div>
+          <div className="pt-2 mt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[10px]">
+            <span>
+              <strong className="text-slate-800 dark:text-slate-200">
+                {language === 'ar' ? 'النماذج ثلاثية الأبعاد والإضاءة:' : '3D Models & HDRI:'}
+              </strong>{' '}
+              vinish.dev (CC BY 4.0) · Poly Haven (CC0)
+            </span>
+            <a
+              href="https://vinish.dev/free-3d-models/pc-parts"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-sky-600 dark:text-sky-400 hover:underline shrink-0"
+            >
+              <span>vinish.dev</span>
+              <ExternalLink className="w-2.5 h-2.5" />
+            </a>
+          </div>
         </div>
       </div>
     </div>

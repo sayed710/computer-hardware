@@ -25,6 +25,10 @@ export const TroubleshootingLabView: React.FC = () => {
   const [inspectedTools, setInspectedTools] = useState<DiagnosticToolId[]>([]);
   const [chosenActionId, setChosenActionId] = useState<string | null>(null);
   const [evaluation, setEvaluation] = useState<TroubleshootingEvaluation | null>(null);
+  const [failedAttempts, setFailedAttempts] = useState<{ incorrectCount: number; unsafeCount: number }>({
+    incorrectCount: 0,
+    unsafeCount: 0,
+  });
 
   const scenario = TROUBLESHOOTING_SCENARIOS.find((s) => s.id === selectedId) ?? TROUBLESHOOTING_SCENARIOS[0];
 
@@ -33,6 +37,7 @@ export const TroubleshootingLabView: React.FC = () => {
     setInspectedTools([]);
     setChosenActionId(null);
     setEvaluation(null);
+    setFailedAttempts({ incorrectCount: 0, unsafeCount: 0 });
   };
 
   const runTool = (toolId: DiagnosticToolId) => {
@@ -43,10 +48,14 @@ export const TroubleshootingLabView: React.FC = () => {
 
   const submitAction = () => {
     if (!chosenActionId) return;
-    const res = evaluateTroubleshootingAttempt(scenario, inspectedTools, chosenActionId);
+    const res = evaluateTroubleshootingAttempt(scenario, inspectedTools, chosenActionId, failedAttempts);
     setEvaluation(res);
     if (res.solved) {
       markSolved(scenario.id);
+    } else if (!res.safe) {
+      setFailedAttempts((prev) => ({ ...prev, unsafeCount: prev.unsafeCount + 1 }));
+    } else {
+      setFailedAttempts((prev) => ({ ...prev, incorrectCount: prev.incorrectCount + 1 }));
     }
   };
 
