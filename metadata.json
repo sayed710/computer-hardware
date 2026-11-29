@@ -1,0 +1,6 @@
+{
+  "name": "HardwareLab 3D — Interactive Hardware Academy & Virtual IT Lab",
+  "description": "Interactive 3D computer hardware academy and virtual IT laboratory for PC assembly, laptop repair, motherboard architecture, compatibility checking, and CompTIA A+ troubleshooting in Arabic and English.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
