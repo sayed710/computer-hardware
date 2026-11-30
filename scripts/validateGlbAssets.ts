@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { validateBytes } from 'gltf-validator';
@@ -8,6 +9,9 @@ interface ManifestAsset {
   qualityClassification?: string;
   license?: string;
   author?: string;
+  bytes?: number;
+  triangles?: number;
+  sha256?: string;
 }
 
 interface ManifestFile {
@@ -26,7 +30,7 @@ async function main() {
   }
 
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as ManifestFile;
-  console.log(`\nValidating ${manifest.assets.length} GLB assets (Manifest v${manifest.schemaVersion}) with Khronos gltf-validator...\n`);
+  console.log(`\nValidating ${manifest.assets.length} GLB assets (Manifest v${manifest.schemaVersion}) with Khronos gltf-validator + SHA-256 parity...\n`);
 
   let totalErrors = 0;
   let totalWarnings = 0;
@@ -42,6 +46,7 @@ async function main() {
     }
 
     const bytes = fs.readFileSync(absPath);
+    const actualSha = crypto.createHash('sha256').update(bytes).digest('hex');
     totalBytes += bytes.byteLength;
     const report = await validateBytes(new Uint8Array(bytes));
     const errs = report.issues.numErrors;
@@ -50,14 +55,28 @@ async function main() {
     const mats = report.info?.materialCount ?? 0;
     const drawCalls = report.info?.drawCallCount ?? 0;
 
-    totalErrors += errs;
+    let syncErrors = 0;
+    if (asset.sha256 && asset.sha256 !== actualSha) {
+      console.error(`  [SHA MISMATCH] ${asset.id}: manifest=${asset.sha256.slice(0, 12)} actual=${actualSha.slice(0, 12)}`);
+      syncErrors += 1;
+    }
+    if (typeof asset.bytes === 'number' && asset.bytes !== bytes.byteLength) {
+      console.error(`  [SIZE MISMATCH] ${asset.id}: manifest=${asset.bytes} actual=${bytes.byteLength}`);
+      syncErrors += 1;
+    }
+    if (typeof asset.triangles === 'number' && asset.triangles !== tris) {
+      console.error(`  [TRIS MISMATCH] ${asset.id}: manifest=${asset.triangles} actual=${tris}`);
+      syncErrors += 1;
+    }
+
+    totalErrors += errs + syncErrors;
     totalWarnings += warns;
     totalTriangles += tris;
 
-    const status = errs === 0 ? 'PASS' : 'FAIL';
+    const status = errs === 0 && syncErrors === 0 ? 'PASS' : 'FAIL';
     const kb = Math.round(bytes.byteLength / 1024);
     console.log(
-      `  [${status}] ${asset.id.padEnd(26)} | ${String(tris).padStart(7)} tris | ${String(kb).padStart(5)} KB | ${String(mats).padStart(2)} mats | ${String(drawCalls).padStart(3)} draws | errs=${errs} warns=${warns} | ${asset.qualityClassification ?? 'unknown'}`
+      `  [${status}] ${asset.id.padEnd(26)} | ${String(tris).padStart(7)} tris | ${String(kb).padStart(5)} KB | ${String(mats).padStart(2)} mats | ${String(drawCalls).padStart(3)} draws | errs=${errs} warns=${warns} | sha=${actualSha.slice(0, 12)} | ${asset.qualityClassification ?? 'unknown'}`
     );
 
     if (errs > 0) {

@@ -148,11 +148,22 @@ async function main() {
     await page.goto(URL, { waitUntil: 'networkidle' });
     const desktopMetrics = await waitForMetrics(
       page,
-      (m) => m.mode === 'desktop' && m.loadedGlbCount >= 8 && m.triangles > 1000 && m.drawCalls > 5 && m.hdriActive,
-      'Desktop Explorer initial load'
+      (m) => m.mode === 'desktop' && m.loadedGlbCount >= 8 && m.triangles >= 650000 && m.drawCalls > 5 && m.hdriActive,
+      'Desktop Explorer initial load (upgraded CustomPc AM4 + DDR4 assembly)'
     );
     assert.equal(desktopMetrics.fallbackAssetIds.length, 0, 'Desktop Explorer must have zero GLB fallbacks');
     assert.equal(desktopMetrics.manifestVersion, '4.1.0', 'Manifest version must be 4.1.0');
+    for (const expectedId of ['desktop_mid_tower', 'motherboard_atx', 'cpu_desktop_pga', 'ram_ddr4', 'nvme_m2_2280', 'gpu_triple_fan', 'psu_modular', 'cooler_dual_tower']) {
+      assert.ok(
+        desktopMetrics.sceneLoadedAssetIds?.includes(expectedId),
+        `Desktop Explorer missing expected coherent AM4/DDR4 asset: ${expectedId}`
+      );
+    }
+    assert.equal(
+      desktopMetrics.sceneLoadedAssetIds?.includes('cpu_desktop'),
+      false,
+      'Desktop AM4 B550-F must NOT mount incompatible Intel LGA cpu_desktop'
+    );
     await assertCanvasRendered(page, 'Desktop Explorer');
 
     // Interactive Desktop controls
@@ -236,15 +247,16 @@ async function main() {
     await page.locator('[data-testid="nav-motherboard"]').click();
     for (const ff of ['ATX', 'Micro-ATX', 'Mini-ITX']) {
       await page.locator(`[data-testid="mobo-ff-${ff}"]`).click();
+      const minTris = ff === 'ATX' ? 300000 : 5000;
       const moboMetrics = await waitForMetrics(
         page,
-        (m) => m.mode === 'motherboard' && m.motherboardFormFactor === ff && m.loadedGlbCount >= 1 && m.triangles > 5000,
+        (m) => m.mode === 'motherboard' && m.motherboardFormFactor === ff && m.loadedGlbCount >= 1 && m.triangles >= minTris,
         `Motherboard ${ff}`
       );
       assert.equal(moboMetrics.fallbackAssetIds.length, 0);
     }
     await assertCanvasRendered(page, 'Motherboard Explorer');
-    console.log('3. Motherboard Explorer (ATX / Micro-ATX / Mini-ITX) PASSED');
+    console.log('3. Motherboard Explorer (ATX 366k+ ASUS B550-F / Micro-ATX / Mini-ITX) PASSED');
 
     // ------------------------------------------------------------------
     // 4. Component Library: 360° Macro, Teardown & Official OEM CAD Parts
@@ -281,10 +293,32 @@ async function main() {
     assert.equal(fw13CardMetrics.verifiedOemGlbCount, 1);
 
     await page.locator('[data-testid="library-card-gpu"]').click();
+    const gpuLibMetrics = await waitForMetrics(
+      page,
+      (m) => m.mode === 'isolated' && m.isolatedMeshKey === 'gpu' && m.triangles >= 90000,
+      'Library RTX 3080 FE GPU'
+    );
+    assert.equal(gpuLibMetrics.fallbackAssetIds.length, 0);
     await page.locator('[data-testid="library-teardown-slider"]').fill('75');
     await page.waitForTimeout(350);
     await assertCanvasRendered(page, 'Component Library GPU Teardown');
-    console.log('4. Component Library (OEM CAD variants + GPU teardown) PASSED');
+
+    await page.locator('[data-testid="library-card-ram"]').click();
+    const ramLibMetrics = await waitForMetrics(
+      page,
+      (m) => m.mode === 'isolated' && m.isolatedMeshKey === 'ram_ddr4' && m.triangles >= 30000,
+      'Library Corsair Vengeance DDR4 RAM'
+    );
+    assert.equal(ramLibMetrics.fallbackAssetIds.length, 0);
+
+    await page.locator('[data-testid="library-card-cpu"]').click();
+    const cpuLibMetrics = await waitForMetrics(
+      page,
+      (m) => m.mode === 'isolated' && m.isolatedMeshKey === 'cpu' && m.sceneLoadedAssetIds?.includes('cpu_desktop'),
+      'Library Intel LGA CPU'
+    );
+    assert.equal(cpuLibMetrics.fallbackAssetIds.length, 0);
+    console.log('4. Component Library (OEM CAD variants + RTX 3080 FE teardown + Corsair DDR4 + Intel LGA CPU) PASSED');
 
     // ------------------------------------------------------------------
     // 5. PC Builder & Laptop Disassembly Labs

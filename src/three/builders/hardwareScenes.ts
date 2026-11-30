@@ -33,15 +33,91 @@ export interface TeardownLayerHandle {
   explodeOffset: THREE.Vector3;
 }
 
+export interface FanRotorHandle {
+  node: THREE.Object3D;
+  axis: 'x' | 'y' | 'z';
+  speed: number;
+}
+
 export interface BuiltHardwareScene {
   root: THREE.Group;
   parts: ScenePartHandle[];
   teardownLayers?: TeardownLayerHandle[];
+  fanRotors?: FanRotorHandle[];
   lidPivot?: THREE.Group;
   dataFlowGroup?: THREE.Group;
   chassisMeshes: THREE.Mesh[];
   cableMeshes: Array<{ mesh: THREE.Mesh; endpoints: [string, string]; isPower: boolean }>;
   loadedAssetIds: string[];
+}
+
+function collectFanRotors(
+  root: THREE.Object3D,
+  assetId: string,
+  out: FanRotorHandle[]
+): void {
+  const seen = new Set(out.map((r) => r.node));
+  const push = (node: THREE.Object3D, axis: 'x' | 'y' | 'z', speed: number) => {
+    if (seen.has(node)) return;
+    seen.add(node);
+    out.push({ node, axis, speed });
+  };
+
+  root.traverse((obj) => {
+    const nm = obj.name || '';
+    if (assetId === 'desktop_mid_tower') {
+      if (nm === 'Front_Fan_1_Rotor' || nm === 'Front_Fan_2_Rotor') {
+        push(obj, 'x', 9.5);
+        return;
+      }
+      if (nm === 'Rear_Fan_Rotor') {
+        push(obj, 'x', -10.2);
+        return;
+      }
+    } else if (assetId === 'gpu_triple_fan') {
+      if (nm === 'Fan_1') {
+        push(obj, 'y', 13.5);
+        return;
+      }
+      if (nm === 'Fan_2') {
+        push(obj, 'y', -13.5);
+        return;
+      }
+    } else if (assetId === 'case_fan_120') {
+      if (nm === 'Rotor') {
+        push(obj, 'z', 10.5);
+        return;
+      }
+    } else if (assetId === 'cooler_dual_tower') {
+      if (nm === 'Fan') {
+        push(obj, 'z', 12.5);
+        return;
+      }
+    } else if (assetId === 'cooler_aio_240') {
+      if (nm === 'Fan_1' || nm === 'Fan_2') {
+        push(obj, 'z', 11.5);
+        return;
+      }
+    } else if (assetId === 'psu_modular') {
+      if (nm === 'Fan') {
+        push(obj, 'z', 8.0);
+        return;
+      }
+    } else if (assetId === 'laptop_cooling_dual') {
+      if (
+        nm === 'baked_instanced_array' &&
+        obj.parent &&
+        Math.abs(obj.parent.position.x) > 0.8 &&
+        Math.abs(obj.parent.position.z) < 0.2
+      ) {
+        push(obj, 'y', obj.parent.position.x > 0 ? 15.5 : -15.5);
+        return;
+      }
+    }
+    if (obj.userData?.isFanRotor) {
+      push(obj, 'z', 10.0);
+    }
+  });
 }
 
 function createFlowPipe(
@@ -94,16 +170,19 @@ function addCombedCable(
   endpoints: [string, string],
   isPower: boolean,
   cableMeshes: BuiltHardwareScene['cableMeshes'],
-  plugSize?: [number, number, number]
+  plugSize?: [number, number, number],
+  hideStartPlug = false
 ) {
   const bundle = buildBraidedCableBundle(points, strands, strandRadius, spreadAxis, mat, combMat);
-  // Add realistic molded connector plug housings at BOTH ends so cables visibly seat into headers & PSU
+  // Add realistic molded connector plug housings so cables visibly seat flush into headers & PSU
   if (points.length >= 2) {
     const [pw, ph, pd] = plugSize ?? [0.11, 0.08, 0.16];
-    const startPlug = createConnectorPlugHousing(pw, ph, pd, combMat, mat);
-    startPlug.position.copy(points[0]);
-    startPlug.lookAt(points[1]);
-    bundle.add(startPlug);
+    if (!hideStartPlug) {
+      const startPlug = createConnectorPlugHousing(pw, ph, pd, combMat, mat);
+      startPlug.position.copy(points[0]);
+      startPlug.lookAt(points[1]);
+      bundle.add(startPlug);
+    }
 
     const endPlug = createConnectorPlugHousing(pw, ph, pd, combMat, mat);
     endPlug.position.copy(points[points.length - 1]);
@@ -158,6 +237,7 @@ export async function buildDesktopPcSceneAsync(
 ): Promise<BuiltHardwareScene> {
   const root = new THREE.Group();
   const parts: ScenePartHandle[] = [];
+  const fanRotors: FanRotorHandle[] = [];
   const chassisMeshes: THREE.Mesh[] = [];
   const cableMeshes: BuiltHardwareScene['cableMeshes'] = [];
   const loadedAssetIds: string[] = [];
@@ -228,6 +308,7 @@ export async function buildDesktopPcSceneAsync(
 
     if (builtInFans && allow('case_fans')) {
       root.add(builtInFans);
+      collectFanRotors(builtInFans, 'desktop_mid_tower', fanRotors);
       tagNodeHierarchy(builtInFans, 'case_fans', '120mm Axial Case Fans (2× Front Intake + 1× Rear Exhaust)', 'مراوح الصندوق 120mm');
       parts.push({
         componentId: 'case_fans',
@@ -299,6 +380,7 @@ export async function buildDesktopPcSceneAsync(
       cooler.position.set(-0.415, 3.466, -0.52);
     }
     root.add(cooler);
+    collectFanRotors(cooler, coolerType === 'liquid' ? 'cooler_aio_240' : 'cooler_dual_tower', fanRotors);
     parts.push({
       componentId: 'cpu_cooler',
       labelEn: coolerType === 'liquid' ? 'AIO Liquid Cooler' : 'CPU Air Cooler',
@@ -349,6 +431,7 @@ export async function buildDesktopPcSceneAsync(
     tagNodeHierarchy(gpu, 'gpu', 'NVIDIA GeForce RTX 3080 Founders Edition', 'بطاقة الرسوميات RTX 3080 FE');
     gpu.position.set(-0.40, 2.365, 0.08);
     root.add(gpu);
+    collectFanRotors(gpu, 'gpu_triple_fan', fanRotors);
     parts.push({
       componentId: 'gpu',
       labelEn: 'GPU (RTX 3080 FE)',
@@ -367,6 +450,7 @@ export async function buildDesktopPcSceneAsync(
     psu.scale.setScalar(0.86);
     psu.position.set(-1.08, 0.16, -0.04);
     root.add(psu);
+    collectFanRotors(psu, 'psu_modular', fanRotors);
     parts.push({
       componentId: 'psu',
       labelEn: 'Power Supply (PSU)',
@@ -437,7 +521,8 @@ export async function buildDesktopPcSceneAsync(
       ['psu', 'motherboard'],
       true,
       cableMeshes,
-      [0.09, 0.11, 0.34]
+      [0.09, 0.11, 0.34],
+      true
     );
     tagNodeHierarchy(atx24Grp, 'atx_24pin', '24-Pin ATX Mainboard Power Cable', 'كابل الطاقة الرئيسي 24-Pin ATX');
     cablesGrp.add(atx24Grp);
@@ -461,31 +546,37 @@ export async function buildDesktopPcSceneAsync(
       ['psu', 'cpu'],
       true,
       cableMeshes,
-      [0.13, 0.08, 0.10]
+      [0.13, 0.08, 0.10],
+      true
     );
     tagNodeHierarchy(eps8Grp, 'atx_24pin', '8-Pin EPS12V CPU Power Cable', 'كابل طاقة المعالج 8-Pin EPS');
     cablesGrp.add(eps8Grp);
 
-    // NVIDIA 12-Pin Micro-Fit PCIe GPU Power Cable: emerges cleanly from beneath PSU shroud cutout -> RTX 3080 FE 12-pin header (-0.21, 2.40, 0.52)
+    // NVIDIA 12-Pin Micro-Fit PCIe GPU Power Cable:
+    // Routes cleanly from PSU shroud cutout, arcs inside the tempered glass (Z<=0.77 < 0.98),
+    // then enters strictly horizontally (Y=2.394, Z=0.685 -> 0.545) dead-flush into RTX 3080 FE 12-pin receptacle (-0.206, 2.394, 0.545).
     const gpuPwrGrp = new THREE.Group();
     gpuPwrGrp.name = 'hw_cable_pcie_gpu';
     addCombedCable(
       gpuPwrGrp,
       [
-        new THREE.Vector3(-0.20, 0.88, 0.08),
-        new THREE.Vector3(-0.20, 1.24, 0.42),
-        new THREE.Vector3(-0.21, 1.98, 0.70),
-        new THREE.Vector3(-0.21, 2.40, 0.52),
+        new THREE.Vector3(-0.206, 0.78, 0.14),
+        new THREE.Vector3(-0.206, 1.08, 0.44),
+        new THREE.Vector3(-0.206, 1.66, 0.72),
+        new THREE.Vector3(-0.206, 2.24, 0.77),
+        new THREE.Vector3(-0.206, 2.394, 0.685),
+        new THREE.Vector3(-0.206, 2.394, 0.545),
       ],
-      4,
-      0.012,
+      6,
+      0.0074,
       'x',
       mats.cableBraid,
       mats.mattePolymer,
       ['psu', 'gpu'],
       true,
       cableMeshes,
-      [0.11, 0.075, 0.10]
+      [0.098, 0.068, 0.105],
+      true
     );
     tagNodeHierarchy(gpuPwrGrp, 'atx_24pin', '12-Pin PCIe GPU Power Cable', 'كابل طاقة بطاقة الرسوميات 12-Pin');
     cablesGrp.add(gpuPwrGrp);
@@ -520,7 +611,7 @@ export async function buildDesktopPcSceneAsync(
     });
   }
 
-  return { root, parts, chassisMeshes, cableMeshes, loadedAssetIds };
+  return { root, parts, fanRotors, chassisMeshes, cableMeshes, loadedAssetIds };
 }
 
 // ---------------------------------------------------------------------------
@@ -533,6 +624,7 @@ export async function buildLaptopSceneAsync(
 ): Promise<BuiltHardwareScene> {
   const root = new THREE.Group();
   const parts: ScenePartHandle[] = [];
+  const fanRotors: FanRotorHandle[] = [];
   const chassisMeshes: THREE.Mesh[] = [];
   const cableMeshes: BuiltHardwareScene['cableMeshes'] = [];
   const loadedAssetIds: string[] = [];
@@ -781,6 +873,7 @@ export async function buildLaptopSceneAsync(
       cooling.position.set(0, 0.128 + bayYOffset, -0.46 * bayScaleZ);
     }
     root.add(cooling);
+    collectFanRotors(cooling, coolingAssetId, fanRotors);
     parts.push({
       componentId: 'laptop_cooling',
       labelEn: isGaming ? 'Dual-Blower Cooling' : isFramework13 ? 'Blower & Heatpipe Cooling' : 'Laptop Cooling',
@@ -956,7 +1049,7 @@ export async function buildLaptopSceneAsync(
 
   root.position.y = isFramework13 ? 0.0 : 0.02;
 
-  return { root, parts, lidPivot, chassisMeshes, cableMeshes, loadedAssetIds };
+  return { root, parts, fanRotors, lidPivot, chassisMeshes, cableMeshes, loadedAssetIds };
 }
 
 // ---------------------------------------------------------------------------
@@ -1217,6 +1310,9 @@ export async function buildIsolatedComponentSceneAsync(
     }
   });
 
+  const fanRotors: FanRotorHandle[] = [];
+  collectFanRotors(model, cfg.assetId, fanRotors);
+
   const parts: ScenePartHandle[] = [
     {
       componentId: meshKey,
@@ -1232,6 +1328,7 @@ export async function buildIsolatedComponentSceneAsync(
     root,
     parts,
     teardownLayers,
+    fanRotors,
     chassisMeshes: [],
     cableMeshes: [],
     loadedAssetIds: [cfg.assetId],

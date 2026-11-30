@@ -9,6 +9,7 @@ import {
   Crosshair,
   Eye,
   EyeOff,
+  Fan,
   Gauge,
   Info,
   Layers,
@@ -213,6 +214,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
           cameraTrigger={scene.cameraTrigger}
           focusComponentTrigger={focusTrigger}
           workbenchMode={Boolean(scene.workbenchMode)}
+          fansRunning={scene.fansRunning ?? true}
           onSelectComponent={(cid) => selectComponent(cid, true)}
           onTelemetryUpdate={setViewportTel}
           testId={`viewport-${mode}`}
@@ -723,6 +725,32 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                       {bi(language, UI_STRINGS.controls.cables)}
                     </button>
                   </>
+                )}
+
+                {(mode === 'desktop' ||
+                  mode === 'laptop' ||
+                  (scene.isolatedComponentId &&
+                    ['gpu', 'case_fans', 'cpu_cooler', 'psu', 'laptop_cooling'].includes(
+                      scene.isolatedComponentId
+                    ))) && (
+                  <button
+                    type="button"
+                    data-testid="toggle-fans-btn"
+                    onClick={() => updateScene({ fansRunning: !(scene.fansRunning ?? true) })}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
+                      scene.fansRunning !== false
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    }`}
+                    title={
+                      language === 'ar'
+                        ? 'تشغيل أو إيقاف دوران مراوح الصندوق وبطاقة الرسوميات والمعالج'
+                        : 'Start or stop case, GPU, CPU cooler, and PSU cooling fans'
+                    }
+                  >
+                    <Fan className="w-3.5 h-3.5" />
+                    {bi(language, UI_STRINGS.controls.fans)}
+                  </button>
                 )}
 
                 {mode === 'laptop' && !scene.isolatedComponentId && (

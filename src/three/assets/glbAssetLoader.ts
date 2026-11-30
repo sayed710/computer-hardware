@@ -258,10 +258,15 @@ export function loadHardwareManifest(): Promise<HardwareAssetManifest | null> {
         if (m) {
           cachedManifest = m;
           if (m.schemaVersion) latestManifestVersion = m.schemaVersion;
+        } else {
+          manifestPromise = null;
         }
         return m;
       })
-      .catch(() => null);
+      .catch(() => {
+        manifestPromise = null;
+        return null;
+      });
   }
   return manifestPromise;
 }
@@ -415,6 +420,31 @@ function applyManifestComponentMappings(
   walk(root);
 }
 
+async function fetchGlbTemplateWithRetry(url: string): Promise<THREE.Group> {
+  let cachedPromise = rawGlbCache.get(url);
+  if (!cachedPromise) {
+    cachedPromise = (async () => {
+      try {
+        const gltf = await gltfLoader.loadAsync(url);
+        return gltf.scene;
+      } catch (firstErr) {
+        // Retry once after a short backoff in case of transient dev-server restart or network hiccup
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        try {
+          const retryUrl = url.includes('?') ? `${url}&r=${Date.now()}` : `${url}?r=${Date.now()}`;
+          const gltf = await gltfLoader.loadAsync(retryUrl);
+          return gltf.scene;
+        } catch {
+          rawGlbCache.delete(url);
+          throw firstErr;
+        }
+      }
+    })();
+    rawGlbCache.set(url, cachedPromise);
+  }
+  return cachedPromise;
+}
+
 /**
  * Lazily loads a binary GLB hardware asset from /public/models/, caches the parsed
  * scene graph in memory, clones a fresh instance, maps mesh IDs to educational
@@ -434,13 +464,7 @@ export async function loadHardwareGlb(
   }
 
   try {
-    let cachedPromise = rawGlbCache.get(url);
-    if (!cachedPromise) {
-      cachedPromise = gltfLoader.loadAsync(url).then((gltf) => gltf.scene);
-      rawGlbCache.set(url, cachedPromise);
-    }
-
-    const template = await cachedPromise;
+    const template = await fetchGlbTemplateWithRetry(url);
     const clone = template.clone(true);
 
     clone.traverse((child) => {

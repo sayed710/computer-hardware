@@ -152,6 +152,7 @@ export interface SceneControlState {
   cameraPreset: CameraPreset;
   cameraTrigger: number;
   workbenchMode?: boolean;
+  fansRunning?: boolean;
 }
 
 // Compatibility Lab Types

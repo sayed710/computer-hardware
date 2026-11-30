@@ -62,6 +62,7 @@ export interface HardwareViewport3DProps {
   cameraTrigger?: number;
   focusComponentTrigger?: number;
   workbenchMode?: boolean;
+  fansRunning?: boolean;
   compact?: boolean;
   onSelectComponent?: (componentId: string) => void;
   onTelemetryUpdate?: (info: {
@@ -263,6 +264,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     cameraTrigger = 0,
     focusComponentTrigger = 0,
     workbenchMode = false,
+    fansRunning = true,
     compact = false,
     onSelectComponent,
     testId = 'hardware-viewport-3d',
@@ -639,12 +641,14 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     let frameId = 0;
     let renderBusy = false;
     let renderDirty = false;
+    let selectionDirty = true;
+    let controlsDirty = true;
     let disposed = false;
     let buildSequence = 0;
     let lastTickTime = performance.now();
     let lastSceneLoadMs = 0;
 
-    function afterDraw(cb: () => void) {
+    function afterDraw(cb: () => void, delayMs = 80) {
       if (disposed) return;
       const gl = renderer.getContext() as WebGL2RenderingContext;
       if (gl && typeof gl.fenceSync === 'function') {
@@ -660,12 +664,12 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
             frameId = window.setTimeout(poll, 5);
           } else {
             if (sync) gl.deleteSync(sync);
-            frameId = window.setTimeout(cb, 80);
+            frameId = window.setTimeout(cb, delayMs);
           }
         };
         frameId = window.setTimeout(poll, 5);
       } else {
-        frameId = window.setTimeout(cb, 80);
+        frameId = window.setTimeout(cb, delayMs);
       }
     }
 
@@ -723,7 +727,10 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       setLabels(nextLabels);
     }
 
-    function applyTransformsAndCheckSettled(dt: number): boolean {
+    function applyTransformsAndCheckSettled(
+      dt: number,
+      fanDt: number
+    ): { transformMoving: boolean; fansActive: boolean } {
       const p = propsRef.current;
       const instant = isSoftwareGl || Boolean(p.reducedMotion);
       const targetExplode = p.explodeFactor ?? 0;
@@ -818,7 +825,22 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         }
       }
 
-      return moving;
+      let fansActive = false;
+      if (
+        builtScene &&
+        builtScene.fanRotors &&
+        builtScene.fanRotors.length > 0 &&
+        (p.fansRunning ?? true) &&
+        !Boolean(p.reducedMotion)
+      ) {
+        fansActive = true;
+        const twoPi = Math.PI * 2;
+        for (const rotor of builtScene.fanRotors) {
+          rotor.node.rotation[rotor.axis] = (rotor.node.rotation[rotor.axis] + rotor.speed * fanDt) % twoPi;
+        }
+      }
+
+      return { transformMoving: moving, fansActive };
     }
 
     function updateSelectionOutlines() {
@@ -887,6 +909,8 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         textures: renderer.info.memory.textures,
         lastRenderMs: Number(renderMs.toFixed(2)),
         lastSceneLoadMs: Number(lastSceneLoadMs.toFixed(1)),
+        fansRunning: Boolean(p.fansRunning ?? true) && !Boolean(p.reducedMotion),
+        activeFanCount: builtScene?.fanRotors?.length ?? 0,
         isSoftwareGl,
       };
     }
@@ -903,12 +927,18 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         if (disposed) return;
         renderDirty = false;
         const now = performance.now();
-        const dt = Math.min(0.05, Math.max(0.001, (now - lastTickTime) / 1000));
+        const rawDt = Math.max(0.001, (now - lastTickTime) / 1000);
+        const dt = Math.min(0.05, rawDt);
+        const fanDt = Math.min(0.16, rawDt);
         lastTickTime = now;
 
-        const stillMoving = applyTransformsAndCheckSettled(dt);
+        const { transformMoving, fansActive } = applyTransformsAndCheckSettled(dt, fanDt);
+        const stillMoving = transformMoving || fansActive;
         controls.update();
-        updateSelectionOutlines();
+        if (transformMoving || selectionDirty) {
+          updateSelectionOutlines();
+          selectionDirty = false;
+        }
 
         // Auto-clear workbench tabletop whenever camera orbits underneath (e.g., laptop underside teardown)
         const wantWorkbench = Boolean(propsRef.current.workbenchMode);
@@ -927,8 +957,9 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         const renderMs = performance.now() - t0;
         publishMetrics(renderMs);
 
-        if (now - labelTimer > 120 || !stillMoving) {
+        if ((transformMoving || controlsDirty) && (now - labelTimer > 120 || !transformMoving)) {
           labelTimer = now;
+          controlsDirty = false;
           updateProjectedLabels();
         }
 
@@ -939,7 +970,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
             requestRender();
           }
         };
-        if (isSoftwareGl) afterDraw(done);
+        if (isSoftwareGl) afterDraw(done, !transformMoving && fansActive ? 110 : 80);
         else done();
       });
     }
@@ -1069,6 +1100,8 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       }
 
       applyPixelRatio();
+      selectionDirty = true;
+      controlsDirty = true;
       requestRender();
     }
 
@@ -1235,6 +1268,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       camTransition = null;
     });
     controls.addEventListener('change', () => {
+      controlsDirty = true;
       requestRender();
     });
 
@@ -1298,6 +1332,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         hoveredComponentId = nextId;
         renderer.domElement.style.cursor = hit ? 'pointer' : 'grab';
         setHoveredLabel(hit ? hit.label : null);
+        selectionDirty = true;
         requestRender();
       }
     };
@@ -1306,6 +1341,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       if (hoveredComponentId) {
         hoveredComponentId = null;
         setHoveredLabel(null);
+        selectionDirty = true;
         requestRender();
       }
     };
@@ -1410,6 +1446,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     tracedComponentId,
     reducedMotion,
     workbenchMode,
+    fansRunning,
     language,
     JSON.stringify(hiddenComponentIds),
   ]);
@@ -1460,6 +1497,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       data-camera-projection={cameraProjection}
       data-viewing-mode={viewingMode}
       data-workbench-mode={workbenchMode ? 'true' : 'false'}
+      data-fans-running={fansRunning && !reducedMotion ? 'true' : 'false'}
       data-assembly-classification={assemblyClassification}
       className="relative w-full h-full overflow-hidden select-none"
     >

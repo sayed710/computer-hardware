@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { validateBytes } from 'gltf-validator';
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { MeshoptDecoder } from 'meshoptimizer';
 import { REAL_REFERENCE_PHOTOS, PHYSICAL_DIMENSION_SPECS } from '../data/referenceGallery';
 import { validatePcTargetPlacement } from './assemblyEngine';
 import { classifySceneAssembly } from '../three/assets/glbAssetLoader';
@@ -91,6 +95,24 @@ test('Manifest v4.1.0 dynamically validates all 36 GLB binaries, Khronos gltf-va
       asset.sha256 || '',
       /^[a-f0-9]{64}$/,
       `Manifest asset ${asset.id} must record a valid 64-char SHA-256 hash`
+    );
+
+    // Exact on-disk binary <-> manifest parity (catches unpersisted or reverted GLB binaries immediately)
+    const actualSha256 = crypto.createHash('sha256').update(buf).digest('hex');
+    assert.equal(
+      actualSha256,
+      asset.sha256,
+      `SHA-256 mismatch between manifest and on-disk GLB for ${asset.id} (manifest=${asset.sha256}, disk=${actualSha256})`
+    );
+    assert.equal(
+      buf.byteLength,
+      asset.bytes,
+      `Byte size mismatch between manifest and on-disk GLB for ${asset.id} (manifest=${asset.bytes}, disk=${buf.byteLength})`
+    );
+    assert.equal(
+      report.info?.totalTriangleCount ?? 0,
+      asset.triangles,
+      `Triangle count mismatch between manifest and on-disk GLB for ${asset.id}`
     );
 
     if (asset.qualityClassification === 'verified-manufacturer-reference') {
@@ -281,4 +303,183 @@ test('classifySceneAssembly separates device-level vs component-level provenance
   assert.equal(isoEdu.assemblyClassification, 'educational-approximation');
   assert.equal(isoEdu.verifiedOemGlbCount, 0);
 });
+
+test('Regression Guard: all 7 upgraded CustomPc desktop GLBs replaced stale pre-upgrade binaries, match verified Sketchfab CC BY 4.0 provenance, and contain expected GLB semantic nodes & teardown layers', async () => {
+  const manifestPath = path.join(PUBLIC_DIR, 'models', 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+  const byId = new Map<string, ManifestAsset>(
+    (manifest.assets as ManifestAsset[]).map((a) => [a.id, a])
+  );
+
+  // Exact SHA-256 hashes of the stale pre-upgrade binaries from commit a911beb — MUST NEVER reappear
+  const STALE_PRE_UPGRADE_SHA256: Record<string, string> = {
+    desktop_mid_tower: '43d9edf29afefb9290f8264fc48ab04ca2e5677d83ac5596293f0cfe734f6886',
+    motherboard_atx: '843d808e4e4b73218d9d135c4a9129676cb75da76618026c8537c55eed102c95',
+    gpu_triple_fan: '1abfafa5dbfc3ba6ce4d47799a2940bdbeb399c5d97e60fdb3b872fceeaf03bd',
+    ram_ddr4: '37a050e0062dc4934cb49d9dbbadcbd5d70f75d22e7a3e5929527e350eb159ae',
+    nvme_m2_2280: 'cfad9912cb4349ea32e9f57af4c8099d1dca1c979959195dd5dba885b07cee74',
+    case_fan_120: 'e107af742f287c3a16f21e2c758f99209698683d94957875e063161fe74db17d',
+    cpu_desktop: '4715d2841a8a621f2e608470d414d430172dbd44db521ad0c3419bed5be548f2',
+  };
+
+  interface ExpectedAssetContract {
+    id: string;
+    authorIncludes: string;
+    sketchfabUid: string;
+    minTris: number;
+    minBytes: number;
+    minTextures: number;
+    requiredNodes: string[];
+    requiredMaterials: string[];
+  }
+
+  const EXPECTED_CONTRACTS: ExpectedAssetContract[] = [
+    {
+      id: 'desktop_mid_tower',
+      authorIncludes: 'MUSHROOM_BUILDS',
+      sketchfabUid: 'a46526af2ac84fa098edc3f01c012450',
+      minTris: 200_000,
+      minBytes: 2_000_000,
+      minTextures: 0,
+      requiredNodes: ['hw_pc_case_root', 'hw_pc_case_shell', 'hw_pc_case_panel', 'hw_pc_case_fans', 'Front_Fan_1', 'Front_Fan_2', 'Rear_Fan'],
+      requiredMaterials: ['meshify_steel_powder', 'meshify_tempered_glass'],
+    },
+    {
+      id: 'motherboard_atx',
+      authorIncludes: 'MUSHROOM_BUILDS',
+      sketchfabUid: '25f4ef91d2264023a0540328a748bf8e',
+      minTris: 300_000,
+      minBytes: 5_000_000,
+      minTextures: 25,
+      requiredNodes: ['hw_motherboard_root', 'hw_mb_m2_shield', 'Object_226', 'Object_256'],
+      requiredMaterials: ['AM4_Socket_Polymer', 'ROG_GLow'],
+    },
+    {
+      id: 'gpu_triple_fan',
+      authorIncludes: 'samuelsurovic',
+      sketchfabUid: '2a0b24df120c4c29a3b046d1f6f8368f',
+      minTris: 90_000,
+      minBytes: 1_500_000,
+      minTextures: 3,
+      requiredNodes: ['hw_gpu_root', 'td_gpu_backplate', 'td_gpu_pcb', 'td_gpu_heatsink', 'td_gpu_shroud', 'Fan_1', 'Fan_2'],
+      requiredMaterials: ['RTX_3080_FE_PBR'],
+    },
+    {
+      id: 'ram_ddr4',
+      authorIncludes: 'Nouraiz',
+      sketchfabUid: '68fd4016b25b49e580747ab5127e7d47',
+      minTris: 30_000,
+      minBytes: 1_000_000,
+      minTextures: 0,
+      requiredNodes: ['hw_ram_root', 'Ram_Stick_1', 'Ram_Stick_2', 'td_ram_spreader_l', 'td_ram_spine', 'td_ram_pcb'],
+      requiredMaterials: ['corsair_alu_heatsink', 'corsair_rgb_diffuser'],
+    },
+    {
+      id: 'nvme_m2_2280',
+      authorIncludes: 'lime.ball.animations.official',
+      sketchfabUid: '2633dd4b7f8241d2ab965e713dd4879f',
+      minTris: 1_500,
+      minBytes: 350_000,
+      minTextures: 4,
+      requiredNodes: ['hw_nvme_root', 'td_nvme_shield', 'td_nvme_pcb'],
+      requiredMaterials: ['samsung_990pro_front', 'samsung_990pro_back'],
+    },
+    {
+      id: 'case_fan_120',
+      authorIncludes: 'kusuma844',
+      sketchfabUid: '0fc457007c864e78a98a09d97f5dc10c',
+      minTris: 4_000,
+      minBytes: 150_000,
+      minTextures: 0,
+      requiredNodes: ['hw_case_fan_root', 'Case_Fan', 'Rotor'],
+      requiredMaterials: ['fan_frame_pbt', 'fan_rotor_pbt'],
+    },
+    {
+      id: 'cpu_desktop',
+      authorIncludes: 'apleesee',
+      sketchfabUid: '0526b9102d1249a39589dc0d5886a71e',
+      minTris: 400,
+      minBytes: 200_000,
+      minTextures: 5,
+      requiredNodes: ['hw_cpu_root', 'Processor'],
+      requiredMaterials: ['cpu_lga_substrate', 'cpu_lga_ihs_nickel'],
+    },
+  ];
+
+  await MeshoptDecoder.ready;
+  const io = new NodeIO()
+    .registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+
+  for (const contract of EXPECTED_CONTRACTS) {
+    const entry = byId.get(contract.id);
+    assert.ok(entry, `Missing upgraded asset in manifest: ${contract.id}`);
+
+    // 1. Stale binary detection
+    const absPath = path.join(PUBLIC_DIR, entry!.path.replace(/^\//, ''));
+    const diskBytes = fs.readFileSync(absPath);
+    const diskSha = crypto.createHash('sha256').update(diskBytes).digest('hex');
+    assert.notEqual(
+      diskSha,
+      STALE_PRE_UPGRADE_SHA256[contract.id],
+      `REGRESSION: ${contract.id} still contains the stale pre-upgrade binary (${diskSha})!`
+    );
+
+    // 2. Provenance & licensing integrity
+    assert.equal(entry!.qualityClassification, 'high-quality-external', `${contract.id} must be high-quality-external`);
+    assert.equal(entry!.verifiedManufacturerModel, null, `${contract.id} must keep verifiedManufacturerModel=null`);
+    assert.equal(entry!.license, 'CC BY 4.0', `${contract.id} must be CC BY 4.0`);
+    assert.ok(
+      entry!.author?.includes(contract.authorIncludes),
+      `${contract.id} author mismatch: expected '${contract.authorIncludes}', got '${entry!.author}'`
+    );
+    assert.ok(
+      entry!.sourceUrl?.startsWith('https://sketchfab.com/3d-models/') && entry!.sourceUrl.includes(contract.sketchfabUid),
+      `${contract.id} must reference verified Sketchfab CC BY 4.0 URL (${contract.sketchfabUid})`
+    );
+    assert.ok(diskBytes.byteLength >= contract.minBytes, `${contract.id} file too small (${diskBytes.byteLength} < ${contract.minBytes})`);
+    assert.ok((entry!.triangles ?? 0) >= contract.minTris, `${contract.id} triangle count below expected upgraded mesh (${entry!.triangles})`);
+
+    // 3. Real GLB scene graph node, teardown layer, material, and embedded texture verification
+    const doc = await io.read(absPath);
+    const nodeNames = new Set(doc.getRoot().listNodes().map((n) => n.getName()));
+    const matNames = new Set(doc.getRoot().listMaterials().map((m) => m.getName()));
+    const texCount = doc.getRoot().listTextures().length;
+
+    for (const reqNode of contract.requiredNodes) {
+      assert.ok(nodeNames.has(reqNode), `${contract.id} GLB missing required semantic/teardown node '${reqNode}'`);
+    }
+    for (const reqMat of contract.requiredMaterials) {
+      assert.ok(matNames.has(reqMat), `${contract.id} GLB missing calibrated PBR material '${reqMat}'`);
+    }
+    assert.ok(texCount >= contract.minTextures, `${contract.id} GLB expected >= ${contract.minTextures} embedded textures, got ${texCount}`);
+  }
+
+  // Verify rejected candidates retained superior vinish.dev assets
+  for (const retainedId of ['psu_modular', 'cooler_dual_tower', 'cooler_aio_240']) {
+    const entry = byId.get(retainedId);
+    assert.ok(entry, `Missing retained asset ${retainedId}`);
+    assert.ok(entry!.author?.includes('vinish.dev'), `${retainedId} should remain retained vinish.dev model`);
+  }
+});
+
+test('Regression Guard: Desktop PC Explorer enforces coherent AM4 + DDR4 platform compatibility (no Intel LGA mounted on ASUS B550-F)', () => {
+  const scenesPath = path.join(ROOT_DIR, 'src', 'three', 'builders', 'hardwareScenes.ts');
+  const src = fs.readFileSync(scenesPath, 'utf-8');
+
+  const desktopFnStart = src.indexOf('export async function buildDesktopPcSceneAsync');
+  const desktopFnEnd = src.indexOf('export async function buildLaptopSceneAsync');
+  assert.ok(desktopFnStart > -1 && desktopFnEnd > desktopFnStart, 'Could not locate buildDesktopPcSceneAsync');
+  const desktopCode = src.slice(desktopFnStart, desktopFnEnd);
+
+  assert.match(desktopCode, /queue\('chassis',\s*'desktop_mid_tower'\)/, 'Desktop must load Meshify C desktop_mid_tower');
+  assert.match(desktopCode, /queue\('motherboard',\s*'motherboard_atx'\)/, 'Desktop must load ASUS B550-F motherboard_atx');
+  assert.match(desktopCode, /queue\('cpu',\s*'cpu_desktop_pga'\)/, 'Desktop AM4 B550-F must mount compatible AM4 PGA cpu_desktop_pga');
+  assert.doesNotMatch(desktopCode, /queue\('cpu',\s*'cpu_desktop'\)/, 'Desktop AM4 B550-F must NOT mount incompatible Intel LGA cpu_desktop');
+  assert.match(desktopCode, /queue\('ram',\s*'ram_ddr4'\)/, 'Desktop AM4 B550-F must mount compatible DDR4 ram_ddr4');
+  assert.match(desktopCode, /queue\('nvme',\s*'nvme_m2_2280'\)/, 'Desktop must mount Samsung 990 Pro nvme_m2_2280');
+  assert.match(desktopCode, /queue\('gpu',\s*'gpu_triple_fan'\)/, 'Desktop must mount RTX 3080 FE gpu_triple_fan');
+  assert.match(desktopCode, /hw_mb_m2_shield/, 'Desktop must toggle hw_mb_m2_shield cleanly when NVMe is installed');
+});
+
 

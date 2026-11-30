@@ -507,6 +507,7 @@ export const LibraryView: React.FC = () => {
                 quality={graphicsQuality}
                 language={language}
                 theme={theme}
+                fansRunning={true}
                 compact
                 testId="library-3d-preview"
               />

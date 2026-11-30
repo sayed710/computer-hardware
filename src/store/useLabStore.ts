@@ -117,6 +117,7 @@ const DEFAULT_SCENE: SceneControlState = {
   cameraPreset: 'iso',
   cameraTrigger: 0,
   workbenchMode: false,
+  fansRunning: true,
 };
 
 interface LabStoreState {
