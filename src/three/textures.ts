@@ -1,11 +1,17 @@
 import * as THREE from 'three';
 import { GraphicsQuality } from '../types/hardware';
+import { FW13_ANSI_KEYCAPS, FW13_KEYBOARD_BOUNDS } from './data/framework13GeometryData';
 
 export interface ProceduralTextures {
   pcbColor: THREE.CanvasTexture;
   pcbNormal: THREE.CanvasTexture;
   pcbRoughness: THREE.CanvasTexture;
   pcbAo: THREE.CanvasTexture;
+  fw13MainboardColor: THREE.CanvasTexture;
+  fw13MainboardNormal: THREE.CanvasTexture;
+  fw13MainboardRoughness: THREE.CanvasTexture;
+  fw13KeyboardLegendMap: THREE.CanvasTexture;
+  fw13BatteryLabelMap: THREE.CanvasTexture;
   brushedMetalNormal: THREE.CanvasTexture;
   brushedMetalRoughness: THREE.CanvasTexture;
   beadBlastedNormal: THREE.CanvasTexture;
@@ -1029,11 +1035,377 @@ export function createProceduralTextures(
   displayScreen.colorSpace = THREE.SRGBColorSpace;
   displayScreen.anisotropy = aniso;
 
+  // -------------------------------------------------------------------------
+  // 10. FRAMEWORK LAPTOP 13 EXACT 78-KEY CAD-ALIGNED ANSI KEYBOARD LEGENDS
+  // -------------------------------------------------------------------------
+  const fwKbW = quality === 'low' ? 1024 : 2048;
+  const fwKbH = quality === 'low' ? 512 : 1024;
+  const fwKbCanvas = document.createElement('canvas');
+  fwKbCanvas.width = fwKbW;
+  fwKbCanvas.height = fwKbH;
+  const fkctx = fwKbCanvas.getContext('2d')!;
+  fkctx.clearRect(0, 0, fwKbW, fwKbH);
+
+  const kbSpanX = FW13_KEYBOARD_BOUNDS.maxX - FW13_KEYBOARD_BOUNDS.minX;
+  const kbSpanZ = FW13_KEYBOARD_BOUNDS.maxZ - FW13_KEYBOARD_BOUNDS.minZ;
+  const kxToPx = (x: number) => ((x - FW13_KEYBOARD_BOUNDS.minX) / kbSpanX) * fwKbW;
+  const kzToPy = (z: number) => ((z - FW13_KEYBOARD_BOUNDS.minZ) / kbSpanZ) * fwKbH;
+
+  fkctx.textAlign = 'center';
+  fkctx.textBaseline = 'middle';
+  const kScale = fwKbW / 2048;
+
+  for (const key of FW13_ANSI_KEYCAPS) {
+    const x1 = kxToPx(key.minX);
+    const x2 = kxToPx(key.maxX);
+    const y1 = kzToPy(key.minZ);
+    const y2 = kzToPy(key.maxZ);
+    const cx = (x1 + x2) * 0.5;
+    const cy = (y1 + y2) * 0.5;
+    const kw = x2 - x1;
+    const kh = y2 - y1;
+
+    // Subtle satin bevel highlight on keycap perimeter so each physical key reads clearly in macro shots
+    fkctx.strokeStyle = 'rgba(210, 220, 232, 0.14)';
+    fkctx.lineWidth = Math.max(1, 2.2 * kScale);
+    fkctx.strokeRect(x1 + 4 * kScale, y1 + 4 * kScale, Math.max(2, kw - 8 * kScale), Math.max(2, kh - 8 * kScale));
+
+    if (key.label) {
+      const isAlpha = key.label.length === 1 && /[A-Z]/.test(key.label);
+      const isMod = key.label.length > 2;
+      const isFnRow = key.label.startsWith('F') && key.label.length >= 2;
+      fkctx.fillStyle = 'rgba(235, 240, 247, 0.94)';
+
+      if (key.sub) {
+        // Dual-legend keycap (number row, symbols, F1-F12 media icons)
+        if (isFnRow) {
+          fkctx.font = `600 ${Math.round(24 * kScale)}px system-ui, -apple-system, sans-serif`;
+          fkctx.fillText(key.sub, cx, cy - kh * 0.08);
+          fkctx.fillStyle = 'rgba(186, 198, 212, 0.85)';
+          fkctx.font = `600 ${Math.round(16 * kScale)}px system-ui, -apple-system, sans-serif`;
+          fkctx.fillText(key.label, x2 - kw * 0.24, y2 - kh * 0.22);
+        } else {
+          fkctx.font = `500 ${Math.round(24 * kScale)}px system-ui, -apple-system, sans-serif`;
+          fkctx.fillText(key.sub, cx, y1 + kh * 0.30);
+          fkctx.font = `600 ${Math.round(28 * kScale)}px system-ui, -apple-system, sans-serif`;
+          fkctx.fillText(key.label, cx, y1 + kh * 0.68);
+        }
+      } else if (isAlpha) {
+        fkctx.font = `500 ${Math.round(34 * kScale)}px system-ui, -apple-system, sans-serif`;
+        fkctx.fillText(key.label, cx, cy);
+      } else if (isMod) {
+        fkctx.font = `500 ${Math.round(22 * kScale)}px system-ui, -apple-system, sans-serif`;
+        fkctx.fillText(key.label, cx, cy);
+      } else {
+        fkctx.font = `600 ${Math.round(26 * kScale)}px system-ui, -apple-system, sans-serif`;
+        fkctx.fillText(key.label, cx, cy);
+      }
+    }
+
+    // Tactile homing bar indicator on F and J keys
+    if (key.homing) {
+      fkctx.fillStyle = 'rgba(226, 232, 240, 0.78)';
+      fkctx.fillRect(cx - 18 * kScale, y2 - 22 * kScale, 36 * kScale, 4 * kScale);
+    }
+  }
+
+  const fw13KeyboardLegendMap = new THREE.CanvasTexture(fwKbCanvas);
+  fw13KeyboardLegendMap.colorSpace = THREE.SRGBColorSpace;
+  fw13KeyboardLegendMap.anisotropy = aniso;
+
+  // -------------------------------------------------------------------------
+  // 11. FRAMEWORK LAPTOP 13 55Wh BATTERY TECHNICAL DECAL (MATCHING REAL PHOTO 1)
+  // -------------------------------------------------------------------------
+  const fwBatW = quality === 'low' ? 1024 : 2048;
+  const fwBatH = quality === 'low' ? 384 : 768;
+  const fwBatC = document.createElement('canvas');
+  fwBatC.width = fwBatW;
+  fwBatC.height = fwBatH;
+  const fbctx = fwBatC.getContext('2d')!;
+  const bsc = fwBatW / 2048;
+
+  // Deep satin matte-black Li-Po foil pouch base with subtle cell seam lines
+  fbctx.fillStyle = '#15181f';
+  fbctx.fillRect(0, 0, fwBatW, fwBatH);
+  fbctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  fbctx.lineWidth = 4 * bsc;
+  for (const sx of [512, 1024, 1536]) {
+    fbctx.beginPath();
+    fbctx.moveTo(sx * bsc, 32 * bsc);
+    fbctx.lineTo(sx * bsc, 736 * bsc);
+    fbctx.stroke();
+  }
+
+  // Top frame embossed instructions bar ("1 of 3 M2x4.2L | Unplug connector before removing battery | 2 of 3 | 3 of 3")
+  fbctx.fillStyle = '#1d212a';
+  fbctx.fillRect(0, 0, fwBatW, 64 * bsc);
+  fbctx.fillStyle = 'rgba(205, 214, 226, 0.72)';
+  fbctx.font = `600 ${Math.round(22 * bsc)}px system-ui, sans-serif`;
+  fbctx.fillText('◀  1 of 3   M2x4.2L', 72 * bsc, 42 * bsc);
+  fbctx.fillText('Unplug connector before removing battery', 420 * bsc, 42 * bsc);
+  fbctx.fillText('▲  2 of 3   M2x4.2L', 1020 * bsc, 42 * bsc);
+  fbctx.fillText('M2x4.2L   3 of 3  ▶', 1640 * bsc, 42 * bsc);
+
+  // Iconic white QR code sticker block on left ("o framework" + dense QR matrix + "FRANBBATA / 1343400HQ")
+  const qrX = 76 * bsc;
+  const qrY = 128 * bsc;
+  const qrW = 292 * bsc;
+  const qrH = 540 * bsc;
+  fbctx.fillStyle = '#e6ebf2';
+  fbctx.fillRect(qrX, qrY, qrW, qrH);
+  fbctx.fillStyle = '#12161d';
+  fbctx.font = `bold ${Math.round(34 * bsc)}px system-ui, sans-serif`;
+  fbctx.fillText('⚙ framework', qrX + 26 * bsc, qrY + 52 * bsc);
+  // Crisp deterministic 21x21 QR matrix
+  const qrCell = 10.6 * bsc;
+  const qrOx = qrX + 34 * bsc;
+  const qrOy = qrY + 86 * bsc;
+  for (let r = 0; r < 21; r++) {
+    for (let c = 0; c < 21; c++) {
+      const inTL = r < 7 && c < 7;
+      const inTR = r < 7 && c >= 14;
+      const inBL = r >= 14 && c < 7;
+      let fill = false;
+      if (inTL || inTR || inBL) {
+        const lr = r >= 14 ? r - 14 : r;
+        const lc = c >= 14 ? c - 14 : c;
+        fill = lr === 0 || lr === 6 || lc === 0 || lc === 6 || (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4);
+      } else {
+        fill = ((r * 31 + c * 17 + r * c * 7) % 11) < 5;
+      }
+      if (fill) fbctx.fillRect(qrOx + c * qrCell, qrOy + r * qrCell, qrCell * 0.92, qrCell * 0.92);
+    }
+  }
+  fbctx.font = `bold ${Math.round(32 * bsc)}px monospace`;
+  fbctx.fillText('FRANBBATA', qrX + 38 * bsc, qrY + 412 * bsc);
+  fbctx.fillText('1343400HQ', qrX + 38 * bsc, qrY + 462 * bsc);
+
+  // Center-left bold "BATTERY" title & polarity marks
+  fbctx.fillStyle = '#e5ebf2';
+  fbctx.font = `600 ${Math.round(58 * bsc)}px system-ui, sans-serif`;
+  fbctx.fillText('BATTERY', 410 * bsc, 210 * bsc);
+  fbctx.font = `500 ${Math.round(24 * bsc)}px system-ui, sans-serif`;
+  fbctx.fillStyle = '#cbd5e1';
+  fbctx.fillText('This battery is replaceable', 412 * bsc, 268 * bsc);
+  fbctx.fillText('To see more details:', 412 * bsc, 304 * bsc);
+  fbctx.fillText('https://fr.mw/FRANBB', 412 * bsc, 338 * bsc);
+  fbctx.fillText('FRANBBAT01', 412 * bsc, 372 * bsc);
+
+  // Compliance badges (UL / UKCA / CE / PSE)
+  fbctx.fillStyle = '#e5ebf2';
+  fbctx.font = `bold ${Math.round(38 * bsc)}px system-ui, sans-serif`;
+  fbctx.fillText('UK', 1055 * bsc, 224 * bsc);
+  fbctx.fillText('CA', 1055 * bsc, 266 * bsc);
+  fbctx.font = `bold ${Math.round(44 * bsc)}px system-ui, sans-serif`;
+  fbctx.fillText('CE', 1055 * bsc, 326 * bsc);
+  fbctx.font = `bold ${Math.round(22 * bsc)}px monospace`;
+  fbctx.fillText('cULus MH29195', 845 * bsc, 240 * bsc);
+
+  // Iconic crossed-out wheelie bin + Li-ion 00 graphic
+  fbctx.strokeStyle = '#e5ebf2';
+  fbctx.lineWidth = 7 * bsc;
+  fbctx.strokeRect(720 * bsc, 415 * bsc, 118 * bsc, 152 * bsc);
+  fbctx.beginPath();
+  fbctx.moveTo(696 * bsc, 404 * bsc);
+  fbctx.lineTo(862 * bsc, 588 * bsc);
+  fbctx.moveTo(862 * bsc, 404 * bsc);
+  fbctx.lineTo(696 * bsc, 588 * bsc);
+  fbctx.stroke();
+  fbctx.fillStyle = '#e5ebf2';
+  fbctx.font = `bold ${Math.round(52 * bsc)}px system-ui, sans-serif`;
+  fbctx.fillText('Li-ion 00', 925 * bsc, 624 * bsc);
+
+  // Right technical electrical rating columns (matching exact Framework 13 55Wh spec!)
+  fbctx.fillStyle = '#dde5ef';
+  fbctx.font = `600 ${Math.round(21 * bsc)}px system-ui, sans-serif`;
+  const specLines = [
+    'Rechargeable Li-ion Polymer Battery',
+    'Model: Framework Laptop 13',
+    'Typical Capacity: 3678mAh / 56.64Wh',
+    'Rated Capacity: 3572mAh / 55.0Wh',
+    'Nominal Voltage: 15.4VDC',
+    'Limited Charging Voltage: 17.6VDC',
+    '4ICP6/59/67   •   R32418',
+  ];
+  specLines.forEach((ln, i) => {
+    fbctx.fillText(ln, 1255 * bsc, (186 + i * 56) * bsc);
+  });
+
+  // Far-right safety warning block
+  fbctx.fillStyle = '#cbd5e1';
+  fbctx.font = `bold ${Math.round(24 * bsc)}px system-ui, sans-serif`;
+  fbctx.fillText('⚠ Caution', 1655 * bsc, 186 * bsc);
+  fbctx.font = `500 ${Math.round(18 * bsc)}px system-ui, sans-serif`;
+  const warnLines = [
+    'Do not disassemble, puncture,',
+    'crush, tear or burn the battery.',
+    'Use only the charger specified',
+    'by the original manufacturer.',
+    'Do not expose to temperatures',
+    'above 60°C (140°F).',
+  ];
+  warnLines.forEach((ln, i) => {
+    fbctx.fillText(ln, 1655 * bsc, (236 + i * 38) * bsc);
+  });
+
+  const fw13BatteryLabelMap = new THREE.CanvasTexture(fwBatC);
+  fw13BatteryLabelMap.colorSpace = THREE.SRGBColorSpace;
+  fw13BatteryLabelMap.anisotropy = aniso;
+
+  // -------------------------------------------------------------------------
+  // 12. FRAMEWORK LAPTOP 13 DXF MAINBOARD PBR MAPS (2048x1024 COLOR/NORMAL/ROUGH)
+  // -------------------------------------------------------------------------
+  const fmW = quality === 'low' ? 1024 : 2048;
+  const fmH = quality === 'low' ? 512 : 1024;
+  const fmC = document.createElement('canvas');
+  fmC.width = fmW;
+  fmC.height = fmH;
+  const fmctx = fmC.getContext('2d')!;
+
+  const fmHC = document.createElement('canvas');
+  fmHC.width = fmW;
+  fmHC.height = fmH;
+  const fmhctx = fmHC.getContext('2d')!;
+
+  const fmRC = document.createElement('canvas');
+  fmRC.width = fmW;
+  fmRC.height = fmH;
+  const fmrctx = fmRC.getContext('2d')!;
+
+  const fsc = fmW / 2048;
+  // Deep matte-black Framework solder mask base (matching Real Photo 1!)
+  fmctx.fillStyle = '#141820';
+  fmctx.fillRect(0, 0, fmW, fmH);
+  fmhctx.fillStyle = '#707070';
+  fmhctx.fillRect(0, 0, fmW, fmH);
+  fmrctx.fillStyle = '#929292'; // matte solder mask roughness ~0.57
+  fmrctx.fillRect(0, 0, fmW, fmH);
+
+  // Subtle copper ground pours & differential routing buses across the 233.3 x 105.8mm mainboard
+  const drawFwBus = (sx: number, sy: number, len1: number, diag: number, len2: number, lanes: number) => {
+    for (let k = 0; k < lanes; k++) {
+      const off = k * 7;
+      const trace = (ctx: CanvasRenderingContext2D) => {
+        ctx.beginPath();
+        ctx.moveTo(sx * fsc, (sy + off) * fsc);
+        ctx.lineTo((sx + len1) * fsc, (sy + off) * fsc);
+        ctx.lineTo((sx + len1 + Math.abs(diag)) * fsc, (sy + off + diag) * fsc);
+        ctx.lineTo((sx + len1 + Math.abs(diag) + len2) * fsc, (sy + off + diag) * fsc);
+        ctx.stroke();
+      };
+      fmctx.strokeStyle = k % 2 === 0 ? '#1e2835' : '#253242';
+      fmctx.lineWidth = 2.2 * fsc;
+      trace(fmctx);
+      fmhctx.strokeStyle = '#c8c8c8';
+      fmhctx.lineWidth = 2.4 * fsc;
+      trace(fmhctx);
+      fmrctx.strokeStyle = '#525252';
+      fmrctx.lineWidth = 2.4 * fsc;
+      trace(fmrctx);
+    }
+  };
+  drawFwBus(80, 120, 320, 120, 480, 14);
+  drawFwBus(980, 140, 260, 140, 460, 16);
+  drawFwBus(960, 440, 220, -90, 520, 14);
+  drawFwBus(280, 740, 420, -60, 620, 12);
+  drawFwBus(1140, 720, 300, 65, 360, 10);
+
+  // Dense SMD resistor / MLCC silver-and-gold pad clusters
+  for (let row = 0; row < 28; row++) {
+    const bx = (90 + (row % 7) * 270) * fsc;
+    const by = (110 + Math.floor(row / 7) * 225) * fsc;
+    for (let k = 0; k < 8; k++) {
+      const x = bx + k * 18 * fsc;
+      fmctx.fillStyle = '#c8a650';
+      fmctx.fillRect(x, by, 5 * fsc, 9 * fsc);
+      fmctx.fillStyle = '#252c36';
+      fmctx.fillRect(x + 5 * fsc, by, 5 * fsc, 9 * fsc);
+      fmctx.fillStyle = '#c8a650';
+      fmctx.fillRect(x + 10 * fsc, by, 5 * fsc, 9 * fsc);
+      fmhctx.fillStyle = '#dcdcdc';
+      fmhctx.fillRect(x, by, 15 * fsc, 9 * fsc);
+    }
+  }
+
+  // Gold ENIG stitched vias & test pads
+  for (let i = 0; i < 420; i++) {
+    const vx = ((i * 173 + 47) % 1960 + 44) * fsc;
+    const vy = ((i * 211 + 39) % 940 + 42) * fsc;
+    const r = (i % 6 === 0 ? 5.2 : 2.8) * fsc;
+    fmctx.fillStyle = '#cfa444';
+    fmctx.beginPath();
+    fmctx.arc(vx, vy, r, 0, Math.PI * 2);
+    fmctx.fill();
+    fmctx.fillStyle = '#090c11';
+    fmctx.beginPath();
+    fmctx.arc(vx, vy, r * 0.46, 0, Math.PI * 2);
+    fmctx.fill();
+    fmhctx.fillStyle = '#e6e6e6';
+    fmhctx.beginPath();
+    fmhctx.arc(vx, vy, r, 0, Math.PI * 2);
+    fmhctx.fill();
+    fmrctx.fillStyle = '#383838';
+    fmrctx.beginPath();
+    fmrctx.arc(vx, vy, r, 0, Math.PI * 2);
+    fmrctx.fill();
+  }
+
+  // Crisp White Framework Silkscreen Markings, Component Outlines & QR Blocks
+  // Aligned 1:1 to DXF planar UVs: px(x) = ((1.1665 - x) / 2.333) * 2048, py(z) = ((z + 1.029) / 1.0583) * 1024
+  fmctx.strokeStyle = 'rgba(232, 238, 246, 0.44)';
+  fmctx.lineWidth = 2.4 * fsc;
+  fmctx.strokeRect(245 * fsc, 165 * fsc, 575 * fsc, 450 * fsc); // DDR5 SO-DIMM bay (left, X=+0.56)
+  fmctx.strokeRect(985 * fsc, 720 * fsc, 695 * fsc, 210 * fsc); // M.2 2280 NVMe bay (bottom-right, X=-0.34)
+  fmctx.strokeRect(65 * fsc, 675 * fsc, 210 * fsc, 240 * fsc); // M.2 2230 Wi-Fi 6E bay (bottom-left, X=+1.00)
+
+  fmctx.fillStyle = 'rgba(235, 241, 248, 0.80)';
+  fmctx.font = `bold ${Math.round(22 * fsc)}px monospace`;
+  fmctx.fillText('FRAMEWORK 13 MAINBOARD • DXF-DERIVED LAYOUT', 240 * fsc, 108 * fsc);
+  fmctx.font = `bold ${Math.round(19 * fsc)}px monospace`;
+  fmctx.fillText('DDR5 SO-DIMM CH-A / CH-B', 268 * fsc, 148 * fsc);
+  fmctx.fillText('M.2 2280 PCIe Gen4x4 NVMe', 1005 * fsc, 706 * fsc);
+  fmctx.fillText('Wi-Fi 6E', 98 * fsc, 660 * fsc);
+  fmctx.fillText('BAT1 10-PIN', 196 * fsc, 982 * fsc);
+  fmctx.fillText('VRM R15 5+2', 990 * fsc, 210 * fsc);
+  fmctx.fillText('J_INPUT_FFC   J_TPAD1', 510 * fsc, 982 * fsc);
+  fmctx.fillText('USB4_R1  USB4_R2', 42 * fsc, 395 * fsc);
+  fmctx.fillText('USB4_L1  USB4_L2', 1820 * fsc, 395 * fsc);
+
+  // Small crisp white silkscreen QR badges under SO-DIMMs & flanking NVMe (matching Real Photo 1!)
+  for (const [qx, qy] of [
+    [665, 735],
+    [1725, 755],
+  ]) {
+    fmctx.fillStyle = '#e5ebf2';
+    fmctx.fillRect(qx * fsc, qy * fsc, 78 * fsc, 78 * fsc);
+    fmctx.fillStyle = '#141820';
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        if ((r * 7 + c * 11) % 3 !== 0) {
+          fmctx.fillRect((qx + 6 + c * 7.4) * fsc, (qy + 6 + r * 7.4) * fsc, 5.8 * fsc, 5.8 * fsc);
+        }
+      }
+    }
+  }
+
+  const fw13MainboardColor = new THREE.CanvasTexture(fmC);
+  fw13MainboardColor.colorSpace = THREE.SRGBColorSpace;
+  fw13MainboardColor.anisotropy = aniso;
+
+  const fw13MainboardNormal = createNormalMapFromHeightCanvas(fmHC, 1.8, aniso);
+  const fw13MainboardRoughness = new THREE.CanvasTexture(fmRC);
+  fw13MainboardRoughness.anisotropy = aniso;
+
   return {
     pcbColor,
     pcbNormal,
     pcbRoughness,
     pcbAo,
+    fw13MainboardColor,
+    fw13MainboardNormal,
+    fw13MainboardRoughness,
+    fw13KeyboardLegendMap,
+    fw13BatteryLabelMap,
     brushedMetalNormal,
     brushedMetalRoughness,
     beadBlastedNormal,
@@ -1063,6 +1435,11 @@ export function createProceduralTextures(
       pcbNormal.dispose();
       pcbRoughness.dispose();
       pcbAo.dispose();
+      fw13MainboardColor.dispose();
+      fw13MainboardNormal.dispose();
+      fw13MainboardRoughness.dispose();
+      fw13KeyboardLegendMap.dispose();
+      fw13BatteryLabelMap.dispose();
       brushedMetalNormal.dispose();
       brushedMetalRoughness.dispose();
       beadBlastedNormal.dispose();

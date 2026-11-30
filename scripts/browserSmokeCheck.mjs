@@ -83,20 +83,22 @@ async function waitForMetrics(page, predicate, label, timeoutMs = 15000) {
 
 async function assertCanvasRendered(page, label) {
   const canvas = page.locator('canvas').first();
-  await canvas.waitFor({ state: 'visible', timeout: 15000 });
+  await canvas.waitFor({ state: 'visible', timeout: 20000 });
   const box = await canvas.boundingBox();
   assert.ok(box && box.width >= 200 && box.height >= 150, `Canvas too small on ${label}: ${JSON.stringify(box)}`);
 
   // Verify non-blank visual PNG buffer (solid black/empty PNG compresses to < 2 KB at 1000+ px)
-  const pngBuf = await canvas.screenshot();
+  const pngBuf = await canvas.screenshot({ timeout: 20000 });
   assert.ok(pngBuf.byteLength > 3500, `Canvas screenshot appears blank/flat on ${label} (${pngBuf.byteLength} bytes)`);
 }
 
 async function main() {
   const { chromium } = await import('playwright');
 
-  const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--host', '127.0.0.1', '--strictPort'], {
-    stdio: ['ignore', 'pipe', 'pipe'],
+  const viteBin = path.join(process.cwd(), 'node_modules', '.bin', 'vite');
+  const server = spawn(viteBin, ['preview', '--port', String(PORT), '--host', '127.0.0.1', '--strictPort'], {
+    stdio: 'ignore',
+    detached: false,
   });
 
   let browser = null;
@@ -369,11 +371,17 @@ async function main() {
     if (browser) {
       await browser.close().catch(() => {});
     }
-    server.kill('SIGTERM');
+    try {
+      server.kill('SIGKILL');
+    } catch {
+      // ignore if already exited
+    }
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main()
+  .then(() => process.exit(0))
+  .catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });

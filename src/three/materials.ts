@@ -5,6 +5,8 @@ import { ProceduralTextures } from './textures';
 
 export interface HardwareMaterialLibrary extends CadMaterialPalette {
   chassisXray: THREE.MeshStandardMaterial;
+  fw13KeyboardLegend: THREE.MeshStandardMaterial;
+  textures: ProceduralTextures;
   dataFlowCpuRam: THREE.MeshStandardMaterial;
   dataFlowCpuGpu: THREE.MeshStandardMaterial;
   dataFlowChipset: THREE.MeshStandardMaterial;
@@ -541,7 +543,7 @@ export function createMaterialLibrary(
     'mat_trackpoint_red'
   );
 
-  // Crisp Backlit ANSI Keyboard Legend Plane
+  // Crisp Backlit ANSI Keyboard Legend Plane (generic laptops)
   const keyboardLegend = track(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -558,6 +560,25 @@ export function createMaterialLibrary(
       polygonOffsetFactor: -2,
     }),
     'mat_keyboard_legend'
+  );
+
+  // Exact 78-Key CAD-Aligned Framework Laptop 13 ANSI QWERTY Legend Plane (crisp matte-white legends)
+  const fw13KeyboardLegend = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: textures.fw13KeyboardLegendMap,
+      emissive: 0xe2e8f0,
+      emissiveMap: textures.fw13KeyboardLegendMap,
+      emissiveIntensity: 0.22,
+      transparent: true,
+      opacity: 0.96,
+      roughness: 0.52,
+      metalness: 0.04,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+    }),
+    'mat_fw13_keyboard_legend'
   );
 
   // Active Anti-Glare Enterprise UEFI Display Panel
@@ -660,6 +681,8 @@ export function createMaterialLibrary(
     speakerGrille,
     trackpointRed,
     keyboardLegend,
+    fw13KeyboardLegend,
+    textures,
     screenDisplay,
     usbBlue,
     usbRed,
@@ -749,9 +772,82 @@ export function hydrateGltfMaterials(
       return;
     }
 
+    // --- Framework Laptop 13 Focused Photorealistic PBR Hydration ---
+    if (
+      name === 'fw13_cnc_aluminum_a' ||
+      name === 'fw13_cnc_aluminum_c' ||
+      name === 'fw13_cnc_aluminum_d' ||
+      name === 'fw13_expansion_card_alu'
+    ) {
+      std.normalMap = mats.textures.beadBlastedNormal;
+      std.normalScale = new THREE.Vector2(0.16, 0.16);
+      std.roughnessMap = mats.textures.beadBlastedRoughness;
+      std.roughness = 0.42;
+      std.metalness = 0.82;
+      std.envMapIntensity = 0.76;
+      std.needsUpdate = true;
+      return;
+    }
+
+    if (name === 'fw13_keycap_abs_dark') {
+      std.normalMap = mats.textures.powderCoatNormal;
+      std.normalScale = new THREE.Vector2(0.08, 0.08);
+      std.roughness = 0.62;
+      std.metalness = 0.04;
+      std.envMapIntensity = 0.72;
+      std.needsUpdate = true;
+      return;
+    }
+
+    if (name === 'fw13_lcd_panel_matte') {
+      std.color.setHex(0x070a0f);
+      std.roughness = 0.24;
+      std.metalness = 0.06;
+      std.envMapIntensity = 0.56;
+      std.needsUpdate = true;
+      return;
+    }
+
+    if (name === 'fw13_glass_touchpad') {
+      std.roughness = 0.34;
+      std.metalness = 0.14;
+      std.envMapIntensity = 0.72;
+      std.needsUpdate = true;
+      return;
+    }
+
+    if (name === 'fw13_pcb_mainboard') {
+      std.color.setHex(0xffffff);
+      std.map = mats.textures.fw13MainboardColor;
+      std.normalMap = mats.textures.fw13MainboardNormal;
+      std.normalScale = new THREE.Vector2(0.45, 0.45);
+      std.roughnessMap = mats.textures.fw13MainboardRoughness;
+      std.roughness = 0.56;
+      std.metalness = 0.16;
+      std.envMapIntensity = 0.84;
+      std.needsUpdate = true;
+      return;
+    }
+
+    if (name === 'fw13_battery_label_plate') {
+      std.color.setHex(0xffffff);
+      std.map = mats.textures.fw13BatteryLabelMap;
+      std.roughness = 0.48;
+      std.metalness = 0.06;
+      std.envMapIntensity = 0.76;
+      std.side = THREE.DoubleSide;
+      std.polygonOffset = true;
+      std.polygonOffsetFactor = -2;
+      std.polygonOffsetUnits = -2;
+      mesh.castShadow = false;
+      std.needsUpdate = true;
+      return;
+    }
+
     if (name.includes('fan_glow')) {
       std.depthWrite = false;
-      std.envMapIntensity = 1.1;
+      std.emissiveIntensity = Math.min(std.emissiveIntensity || 0.75, 0.72);
+      std.envMapIntensity = 0.92;
       mesh.castShadow = false;
       std.needsUpdate = true;
       return;
@@ -769,14 +865,14 @@ export function hydrateGltfMaterials(
     if (name.includes('mesh')) {
       std.side = THREE.DoubleSide;
       std.alphaTest = Math.max(std.alphaTest || 0, 0.35);
-      std.envMapIntensity = 1.0;
+      std.envMapIntensity = 0.95;
       std.needsUpdate = true;
       return;
     }
 
     if (typeof std.metalness === 'number') {
       const isMetal = std.metalness >= 0.55;
-      std.envMapIntensity = isMetal ? 1.25 : 0.98;
+      std.envMapIntensity = isMetal ? 1.04 : 0.90;
       std.needsUpdate = true;
     }
   };

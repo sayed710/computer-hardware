@@ -176,22 +176,23 @@ function getPresetCameraCoords(
   switch (preset) {
     case 'macro':
       if (isDesktop) return { pos: [1.35, 2.7, 2.45], target: [-0.45, 2.55, -0.05] };
-      if (mode === 'laptop') return { pos: [1.65, 1.35, 1.85], target: [0, 0.36, -0.08] };
+      if (mode === 'laptop') return { pos: [0.25, 1.55, 1.65], target: [0, 0.16, -0.22] };
       if (mode === 'motherboard') return { pos: [0.95, 1.45, 1.05], target: [-0.15, 0.14, -0.35] };
       return { pos: [1.15, 0.92, 1.4], target: [0, 0.34, 0] };
     case 'internal':
       if (isDesktop) return { pos: [0.35, 2.32, 3.65], target: [-0.15, 2.25, -0.25] };
-      if (mode === 'laptop') return { pos: [0.25, -3.55, 0.72], target: [0, 0.08, -0.05] };
+      // Underside teardown framing: hinge/mainboard at TOP of frame, battery at BOTTOM (matching real teardown photos!)
+      if (mode === 'laptop') return { pos: [0.0, -3.55, -0.68], target: [0, 0.06, 0.02] };
       if (mode === 'motherboard') return { pos: [0.1, 2.35, 1.45], target: [0, 0.14, -0.1] };
       return { pos: [0.3, 1.25, 2.05], target: [0, 0.34, 0] };
     case 'connectors':
       if (isDesktop) return { pos: [-3.8, 2.15, -3.6], target: [-0.6, 2.05, -0.15] };
-      if (mode === 'laptop') return { pos: [-3.4, 0.95, 1.2], target: [-0.4, 0.2, 0] };
+      if (mode === 'laptop') return { pos: [-2.85, 0.58, 0.35], target: [-1.15, 0.08, -0.52] };
       if (mode === 'motherboard') return { pos: [-2.4, 1.45, -1.8], target: [-0.85, 0.18, -0.35] };
       return { pos: [-1.85, 0.75, 1.55], target: [0, 0.34, 0] };
     case 'pcb':
       if (isDesktop) return { pos: [0.15, 2.48, 2.9], target: [-0.1, 2.42, -0.32] };
-      if (mode === 'laptop') return { pos: [0, -3.85, 0.15], target: [0, 0.08, -0.05] };
+      if (mode === 'laptop') return { pos: [0, -2.55, -0.62], target: [0, 0.06, -0.42] };
       if (mode === 'motherboard') return { pos: [0, 3.85, 0.05], target: [0, 0.12, 0] };
       return { pos: [0, 2.45, 0.32], target: [0, 0.34, 0] };
     case 'front':
@@ -202,7 +203,7 @@ function getPresetCameraCoords(
       return { pos: [0, target[1] + dist * 0.95, 0.02], target };
     case 'bottom':
       if (mode === 'laptop') {
-        return { pos: [0, -4.45, 0.65], target: [0, 0.08, -0.05] };
+        return { pos: [0, -4.15, -0.55], target: [0, 0.06, 0.0] };
       }
       return { pos: [0, target[1] - dist * 0.88, 0.42], target };
     case 'left':
@@ -212,7 +213,7 @@ function getPresetCameraCoords(
     case 'iso':
     default:
       if (isDesktop) return { pos: [3.85, 3.05, 5.9], target };
-      if (mode === 'laptop') return { pos: [3.95, 2.95, 4.75], target: [0, 0.72, -0.05] };
+      if (mode === 'laptop') return { pos: [3.15, 2.35, 3.65], target: [0, 0.58, -0.05] };
       if (mode === 'motherboard') return { pos: [2.4, 3.35, 3.05], target };
       return { pos: [2.42, 1.85, 3.0], target: [0, 0.54, 0] };
   }
@@ -239,7 +240,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     reducedMotion = false,
     viewingMode = 'study',
     cameraProjection = 'perspective',
-    exposure = 1.12,
+    exposure = 0.98,
     explodeFactor = 0,
     componentExplodeFactor = 0,
     xrayMode = false,
@@ -311,7 +312,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = propsRef.current.exposure ?? 1.12;
+    renderer.toneMappingExposure = propsRef.current.exposure ?? 0.98;
     renderer.shadowMap.enabled = !isSoftwareGl && (propsRef.current.quality ?? 'high') !== 'low';
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -951,35 +952,57 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       scene.fog = new THREE.Fog(bgHex, 13, 28);
 
       const isIsoTurntable = p.mode === 'isolated' || Boolean(p.isolatedMeshKey);
-      const isoBoost = isIsoTurntable ? 1.18 : 1.0;
-      const userExp = p.exposure ?? 1.12;
+      const isoBoost = isIsoTurntable ? 1.12 : 1.0;
+      const userExp = p.exposure ?? 0.98;
+
+      // Tighten studio contact shadow under laptop rubber feet vs mid-tower desktop footprint
+      if (p.mode === 'laptop') {
+        shadowPlane.scale.set(0.56, 0.46, 1);
+        shadowPlane.position.y = -0.009;
+      } else {
+        shadowPlane.scale.set(1, 1, 1);
+        shadowPlane.position.y = -0.008;
+      }
 
       const preset = p.lightingPreset ?? 'studio';
       if (preset === 'bright') {
-        keyLight.intensity = 2.35 * isoBoost;
-        hemiLight.intensity = 1.15 * isoBoost;
-        fillLight.intensity = 1.3 * isoBoost;
-        rimLight.intensity = 1.15 * isoBoost;
-        underLight.intensity = 1.45 * isoBoost;
-        if (overheadSoftbox) overheadSoftbox.intensity = 2.9 * isoBoost;
-        renderer.toneMappingExposure = userExp * 1.1;
-      } else if (preset === 'contrast') {
-        keyLight.intensity = 2.15 * isoBoost;
-        hemiLight.intensity = 0.54 * isoBoost;
-        fillLight.intensity = 0.65 * isoBoost;
-        rimLight.intensity = 1.45 * isoBoost;
-        underLight.intensity = 1.0 * isoBoost;
-        if (overheadSoftbox) overheadSoftbox.intensity = 1.8 * isoBoost;
-        renderer.toneMappingExposure = userExp * 0.96;
-      } else {
         keyLight.intensity = 1.95 * isoBoost;
-        hemiLight.intensity = (isDark ? 0.92 : 1.08) * isoBoost;
-        fillLight.intensity = 1.18 * isoBoost;
-        rimLight.intensity = 1.08 * isoBoost;
-        underLight.intensity = 1.3 * isoBoost;
+        hemiLight.intensity = 0.92 * isoBoost;
+        fillLight.intensity = 1.05 * isoBoost;
+        rimLight.intensity = 0.98 * isoBoost;
+        underLight.intensity = 1.45 * isoBoost;
         if (overheadSoftbox) overheadSoftbox.intensity = 2.35 * isoBoost;
-        renderer.toneMappingExposure = isIsoTurntable ? userExp * 1.08 : userExp;
+        renderer.toneMappingExposure = userExp * 1.06;
+      } else if (preset === 'contrast') {
+        keyLight.intensity = 1.85 * isoBoost;
+        hemiLight.intensity = 0.48 * isoBoost;
+        fillLight.intensity = 0.58 * isoBoost;
+        rimLight.intensity = 1.28 * isoBoost;
+        underLight.intensity = 1.15 * isoBoost;
+        if (overheadSoftbox) overheadSoftbox.intensity = 1.55 * isoBoost;
+        renderer.toneMappingExposure = userExp * 0.94;
+      } else {
+        keyLight.intensity = 1.58 * isoBoost;
+        hemiLight.intensity = (isDark ? 0.72 : 0.86) * isoBoost;
+        fillLight.intensity = 0.92 * isoBoost;
+        rimLight.intensity = 0.92 * isoBoost;
+        underLight.intensity = 1.42 * isoBoost;
+        if (overheadSoftbox) overheadSoftbox.intensity = 1.85 * isoBoost;
+        renderer.toneMappingExposure = isIsoTurntable ? userExp * 1.05 : userExp;
       }
+
+      // Deterministic non-visual camera inspection hook for automated visual regression captures
+      (window as unknown as Record<string, unknown>).__HARDWARELAB_SET_VIEW__ = (
+        pos: [number, number, number],
+        target: [number, number, number]
+      ) => {
+        camTransition = null;
+        activeCamera.position.set(pos[0], pos[1], pos[2]);
+        controls.target.set(target[0], target[1], target[2]);
+        if (activeCamera === orthoCamera) syncOrthoFrustum();
+        controls.update();
+        requestRender();
+      };
       requestRender();
     }
 
@@ -1312,6 +1335,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         perspCamera.updateProjectionMatrix();
         syncOrthoFrustum();
         renderer.setSize(viewportW, viewportH);
+        renderer.render(scene, activeCamera);
         requestRender();
       }
     });

@@ -97,7 +97,7 @@ function savePrefs(prefs: StoredPrefs) {
 const DEFAULT_SCENE: SceneControlState = {
   viewingMode: 'study',
   cameraProjection: 'perspective',
-  exposure: 1.12,
+  exposure: 0.96,
   explodeFactor: 0,
   componentExplodeFactor: 0,
   xrayMode: false,

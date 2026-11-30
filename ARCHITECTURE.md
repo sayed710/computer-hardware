@@ -9,6 +9,7 @@
 ```
 scripts/
 ├── convertFrameworkCad.ts         # Reproducible CLI (--cache-dir, --download, --cleanup, --only) for 5 official Framework STEP -> GLB + 3 ref laptop boards
+├── reconstructFramework13Pilot.ts # Focused Framework 13 DXF mainboard (129 verts), 64.8mm blower cooling, triplanar UVs, ports, D-cover & battery label pipeline
 ├── integrateExternalGlbs.ts       # External PBR GLB normalization pipeline (@gltf-transform/core)
 ├── generateGlbAssets.ts           # Project-authored CAD GLB generator for specialized educational variants
 ├── updateManifestV4.ts            # Manifest v4.1.0 builder with SHA-256 checksums & live Khronos gltf-validator metrics
@@ -36,9 +37,10 @@ src/
 │   ├── labEngines.test.ts         # Core educational logic & Troubleshooting Step 3 unit tests (node:test)
 │   └── assetPipeline.test.ts      # Manifest v4.1.0 (36 GLBs), SHA-256, Khronos validation & classifySceneAssembly tests
 ├── three/
-│   ├── HardwareViewport3D.tsx     # Single-context Three.js stage (HDRLoader IBL, Virtual Walnut Workbench + ESD mat, Persp/Ortho)
-│   ├── textures.ts                # 4-tier procedural 5-channel PBR texture generator for educational CAD variants
-│   ├── materials.ts               # PBR material library + hydrateGltfMaterials() (preserves embedded external/OEM PBR)
+│   ├── HardwareViewport3D.tsx     # Single-context Three.js stage (HDRLoader IBL, calibrated 0.96 exposure, Virtual Walnut Workbench + ESD mat, Persp/Ortho)
+│   ├── data/framework13GeometryData.ts # Extracted official 129-vertex DXF mainboard contour, 5 tray.scad bosses & exact 78 ANSI CAD keycap bounds
+│   ├── textures.ts                # 4-tier PBR texture generator + 2048px Framework 13 keyboard legends, 55Wh battery spec label & DXF mainboard silkscreen
+│   ├── materials.ts               # PBR material library + hydrateGltfMaterials() (bead-blasted CNC aluminum, matte anti-glare LCD, DXF PCB & battery decal)
 │   ├── assets/glbAssetLoader.ts   # Cached GLTFLoader + MeshoptDecoder, Manifest v4.1.0 & per-scene classifySceneAssembly()
 │   └── builders/
 │       ├── cadPrimitives.ts       # Chamfered extrusions, curved fan blades, braided cables with molded connector housings
@@ -66,10 +68,10 @@ src/
    - Official **Framework Computer Inc.** STEP CAD files (`framework13_laptop.glb`, `framework13_battery.glb`, `framework13_webcam.glb`, `framework13_expansion_card.glb`, `framework16_expansion_bay.glb`, CC BY 4.0) converted directly to glTF 2.0 `.glb` in Node/WASM via `scripts/convertFrameworkCad.ts` (`occt-import-js` + `@gltf-transform` + `MeshoptSimplifier`), validated atomically with Khronos `gltf-validator`.
 2. **Externally Authored PBR GLBs (`high-quality-external`, 16 assets)**:
    - Prepared from `vinish.dev` (CC BY 4.0) via `@gltf-transform/core`/`functions` (zero Blender). `hydrateGltfMaterials()` preserves embedded base-color, normal, metallic-roughness, emissive, and clearcoat textures.
-3. **Reference-Based Laptop Mainboards (`high-fidelity-reference-based`, 3 assets)**:
-   - Distinct `ExtrudeGeometry` irregular-contour mainboards for `business` (Framework 13 cavity-matched + dark anodized EMI midframe shield), `gaming` (twin blower cutouts + dGPU/GDDR6 + dual M.2), and `ultrabook` (compact L-shaped HDI board + soldered LPDDR5X).
-4. **Educational Variant GLBs (`educational-approximation`, 12 assets)**:
-   - Specialized variants (`cpu_desktop_pga`, `cpu_mobile_bga`, `ram_ddr5_bare`, `ram_ddr4`, `ram_sodimm`, `wifi_m2_2230`, `motherboard_matx`, `motherboard_itx`, `laptop_internal_bay`, `laptop_cooling_dual`, `laptop_cooling_single`, `laptop_battery`).
+3. **DXF-Derived & Reference-Based Reconstructions (`high-fidelity-reference-based`, 4 assets)**:
+   - Official DXF-derived Framework 13 mainboard (`laptop_board_business.glb`, 129-vertex perimeter from `fw_main_pcb_generic_2_w_fan_2.dxf` + 5 `tray.scad` bosses + 2048×1024 silkscreen/copper-trace PBR maps), DXF-dimensioned 64.8mm blower cooling assembly (`laptop_cooling_single.glb`), plus `gaming` (twin blower cutouts + dGPU/GDDR6 + dual M.2) and `ultrabook` (compact L-shaped HDI board + soldered LPDDR5X) boards.
+4. **Educational Variant GLBs (`educational-approximation`, 11 assets)**:
+   - Specialized variants (`cpu_desktop_pga`, `cpu_mobile_bga`, `ram_ddr5_bare`, `ram_ddr4`, `ram_sodimm`, `wifi_m2_2230`, `motherboard_matx`, `motherboard_itx`, `laptop_internal_bay`, `laptop_cooling_dual`, `laptop_battery`).
 5. **Per-Scene Honest Provenance Classification (`classifySceneAssembly`)**:
    - Computes exact per-scene `assemblyClassification` (`verified-manufacturer-device`, `mixed-oem-reference-assembly`, `external-pbr-assembly`, `mixed-educational-assembly`, `educational-approximation`, `temporary-fallback`) strictly from the active scene's `loadedAssetIds`, preventing provenance bleed across profiles.
 6. **Studio HDRI, Virtual Workbench & Software-WebGL Safeguards**:

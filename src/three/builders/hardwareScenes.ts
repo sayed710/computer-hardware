@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { DesktopCoolerType, LaptopProfile, MotherboardFormFactor } from '../../types/hardware';
 import { loadHardwareGlb } from '../assets/glbAssetLoader';
 import { HardwareMaterialLibrary } from '../materials';
+import { FW13_KEYBOARD_BOUNDS } from '../data/framework13GeometryData';
 import { buildBraidedCableBundle } from './cadPrimitives';
 import { tagNodeHierarchy } from './cadHardwareModels';
 
@@ -587,6 +588,23 @@ export async function buildLaptopSceneAsync(
     const oemBottom = laptopRoot.getObjectByName('hw_laptop_bottom');
 
     if (deck) {
+      if (isFramework13) {
+        // Mount exact 78-key CAD-aligned ANSI QWERTY keyboard legend plane flush on keycap tops (Y=0.1356)
+        const kbW = FW13_KEYBOARD_BOUNDS.maxX - FW13_KEYBOARD_BOUNDS.minX;
+        const kbD = FW13_KEYBOARD_BOUNDS.maxZ - FW13_KEYBOARD_BOUNDS.minZ;
+        const kbPlane = new THREE.Mesh(new THREE.PlaneGeometry(kbW, kbD), mats.fw13KeyboardLegend);
+        kbPlane.name = 'fw13_keyboard_legend_overlay';
+        kbPlane.rotation.x = -Math.PI / 2;
+        kbPlane.position.set(
+          (FW13_KEYBOARD_BOUNDS.minX + FW13_KEYBOARD_BOUNDS.maxX) * 0.5,
+          FW13_KEYBOARD_BOUNDS.topY,
+          (FW13_KEYBOARD_BOUNDS.minZ + FW13_KEYBOARD_BOUNDS.maxZ) * 0.5
+        );
+        kbPlane.renderOrder = 6;
+        kbPlane.castShadow = false;
+        kbPlane.receiveShadow = false;
+        deck.add(kbPlane);
+      }
       root.add(deck);
       collectMeshes(deck, chassisMeshes);
       tagNodeHierarchy(
@@ -673,10 +691,9 @@ export async function buildLaptopSceneAsync(
   const boardObj = profileBoard || bayRoot?.getObjectByName('hw_laptop_board');
   if (boardObj) {
     if (isFramework13) {
-      // Built to exact Framework 13 cavity tolerances (X: -1.15..+1.15 between Expansion Card rails, Z: -1.01..+0.02)
-      // Seated cleanly inside the 15.8mm lower cavity below the recessed glass touchpad pocket
+      // Built directly from official 129-vertex DXF contour (233.30 x 105.83 mm) already seated at boardY=0.072, centerZ=-0.50
       boardObj.scale.set(1, 1, 1);
-      boardObj.position.set(0, -0.024, 0);
+      boardObj.position.set(0, 0, 0);
     } else {
       const boardFitX = isGaming ? 1.02 : 0.96;
       const boardFitZ = isGaming ? 1.04 : 0.96;
@@ -688,12 +705,12 @@ export async function buildLaptopSceneAsync(
       ? '16" Gaming Mainboard (Dual-Fan Cutout + dGPU)'
       : isUltra
         ? '13.5" Ultrabook L-Shaped HDI Logic Board'
-        : 'Framework 13 Cavity-Matched Mainboard (Reference Topology)';
+        : 'Framework 13 DXF-Derived Mainboard (233.3 × 105.8 mm)';
     const boardLabelAr = isGaming
       ? 'اللوحة الأم للمحمول (ألعاب — تبريد مزدوج + dGPU)'
       : isUltra
         ? 'لوحة منطق Ultrabook المدمجة (حرف L)'
-        : 'اللوحة الأم المطابقة لتجويف Framework 13 (مرجع هندسي)';
+        : 'اللوحة الأم لـ Framework 13 (محيط DXF الرسمي)';
     tagNodeHierarchy(boardObj, 'motherboard', boardLabelEn, boardLabelAr);
     parts.push({
       componentId: 'motherboard',
@@ -711,12 +728,13 @@ export async function buildLaptopSceneAsync(
   if (cpu) {
     tagNodeHierarchy(cpu, 'cpu', 'Mobile CPU (BGA SoC)', 'معالج محمول (BGA)');
     cpu.rotation.z = Math.PI;
-    cpu.scale.setScalar(isFramework13 ? 0.74 : Math.min(bayScaleX, bayScaleZ));
-    cpu.position.set(
-      isFramework13 ? 0.14 : 0.22 * bayScaleX,
-      isFramework13 ? 0.062 : 0.12 + bayYOffset,
-      isFramework13 ? -0.54 : -0.44 * bayScaleZ
-    );
+    if (isFramework13) {
+      cpu.scale.set(0.62, 0.20, 0.62);
+      cpu.position.set(0.15, 0.068, -0.54);
+    } else {
+      cpu.scale.setScalar(Math.min(bayScaleX, bayScaleZ));
+      cpu.position.set(0.22 * bayScaleX, 0.12 + bayYOffset, -0.44 * bayScaleZ);
+    }
     root.add(cpu);
     parts.push({
       componentId: 'cpu',
@@ -735,24 +753,31 @@ export async function buildLaptopSceneAsync(
     tagNodeHierarchy(
       cooling,
       'laptop_cooling',
-      isGaming ? 'Dual-Blower Sintered Copper Cooling' : 'Single-Blower Laptop Cooling',
-      isGaming ? 'تبريد نحاسي مزدوج للمحمول' : 'نظام تبريد المحمول'
+      isGaming
+        ? 'Dual-Blower Sintered Copper Cooling'
+        : isFramework13
+          ? 'Framework 13 Centrifugal Blower & Black Heatpipe Assembly'
+          : 'Single-Blower Laptop Cooling',
+      isGaming
+        ? 'تبريد نحاسي مزدوج للمحمول'
+        : isFramework13
+          ? 'مروحة الطرد المركزي والأنبوب الحراري لـ Framework 13'
+          : 'نظام تبريد المحمول'
     );
-    cooling.rotation.z = Math.PI;
-    cooling.scale.set(
-      isFramework13 ? 0.72 : bayScaleX,
-      isFramework13 ? 0.65 : 1,
-      isFramework13 ? 0.78 : bayScaleZ
-    );
-    cooling.position.set(
-      isFramework13 ? 0.10 : 0,
-      isFramework13 ? 0.066 : 0.128 + bayYOffset,
-      isFramework13 ? -0.58 : -0.46 * bayScaleZ
-    );
+    if (isFramework13) {
+      // Native Framework 13 DXF orientation: 64.8mm blower nests cleanly in exact DXF cutout (X=-0.55, Z=-0.56)
+      cooling.rotation.set(0, 0, 0);
+      cooling.scale.set(1, 1, 1);
+      cooling.position.set(0, 0.048, 0);
+    } else {
+      cooling.rotation.z = Math.PI;
+      cooling.scale.set(bayScaleX, 1, bayScaleZ);
+      cooling.position.set(0, 0.128 + bayYOffset, -0.46 * bayScaleZ);
+    }
     root.add(cooling);
     parts.push({
       componentId: 'laptop_cooling',
-      labelEn: isGaming ? 'Dual-Blower Cooling' : 'Laptop Cooling',
+      labelEn: isGaming ? 'Dual-Blower Cooling' : isFramework13 ? 'Blower & Heatpipe Cooling' : 'Laptop Cooling',
       labelAr: isGaming ? 'تبريد مزدوج نحاسي' : 'تبريد المحمول',
       group: cooling,
       basePosition: cooling.position.clone(),
@@ -774,25 +799,32 @@ export async function buildLaptopSceneAsync(
     const s1 = resolved.get('sodimm1');
     const s2 = resolved.get('sodimm2');
     if (s1 && s2) {
-      const rx = isFramework13 ? 0.48 : 0.68 * bayScaleX;
-      const rz = isFramework13 ? -0.14 : -0.04 * bayScaleZ;
-      const rScale = isFramework13 ? 0.74 : bayScaleX;
-      const ry1 = isFramework13 ? 0.060 : 0.118 + bayYOffset;
-      const ry2 = isFramework13 ? 0.036 : 0.076 + bayYOffset;
-      s1.rotation.x = Math.PI;
-      s1.scale.setScalar(rScale);
-      s1.position.set(rx, ry1, rz);
-      s2.rotation.x = Math.PI;
-      s2.scale.setScalar(rScale);
-      s2.position.set(rx, ry2, rz);
+      if (isFramework13) {
+        // Seated cleanly inside the right-hand brushed-steel DDR5 SO-DIMM retention frame (X=+0.56, Z=-0.64..-0.54)
+        s1.rotation.x = Math.PI;
+        s1.scale.setScalar(0.92);
+        s1.position.set(0.56, 0.056, -0.64);
+        s2.rotation.x = Math.PI;
+        s2.scale.setScalar(0.92);
+        s2.position.set(0.56, 0.036, -0.58);
+      } else {
+        const rx = 0.68 * bayScaleX;
+        const rz = -0.04 * bayScaleZ;
+        s1.rotation.x = Math.PI;
+        s1.scale.setScalar(bayScaleX);
+        s1.position.set(rx, 0.118 + bayYOffset, rz);
+        s2.rotation.x = Math.PI;
+        s2.scale.setScalar(bayScaleX);
+        s2.position.set(rx, 0.076 + bayYOffset, rz);
+      }
       ramGrp.add(s1, s2);
     }
-    tagNodeHierarchy(ramGrp, 'sodimm', '2× Upgradeable SO-DIMM Slots', 'ذاكرة محمول (SO-DIMM)');
+    tagNodeHierarchy(ramGrp, 'sodimm', '2× Upgradeable DDR5 SO-DIMM Slots', 'ذاكرة محمول (DDR5 SO-DIMM)');
   }
   root.add(ramGrp);
   parts.push({
     componentId: 'sodimm',
-    labelEn: isUltra ? 'Soldered LPDDR5X' : 'SO-DIMM RAM',
+    labelEn: isUltra ? 'Soldered LPDDR5X' : 'DDR5 SO-DIMM RAM',
     labelAr: isUltra ? 'ذاكرة ملحومة (LPDDR)' : 'ذاكرة SO-DIMM',
     group: ramGrp,
     basePosition: new THREE.Vector3(0, 0, 0),
@@ -806,8 +838,9 @@ export async function buildLaptopSceneAsync(
     const nvmeGrp = new THREE.Group();
     nvme.rotation.x = Math.PI;
     if (isFramework13) {
-      nvme.position.set(-0.62, 0.058, -0.16);
-      nvme.scale.set(0.74, 0.62, 0.74);
+      // Horizontal right below the blower fan (mating into M.2 Key-M socket at X=+0.08 and standoff at X=-0.74!)
+      nvme.position.set(-0.33, 0.056, -0.10);
+      nvme.scale.set(0.96, 0.60, 0.96);
     } else {
       nvme.position.set(-0.84 * bayScaleX, 0.115 + bayYOffset, 0.06 * bayScaleZ);
       nvme.scale.set(isUltra ? 0.44 : 0.92 * bayScaleX, 0.72, 0.92 * bayScaleZ);
@@ -853,20 +886,22 @@ export async function buildLaptopSceneAsync(
   if (wifi) {
     tagNodeHierarchy(wifi, 'wifi_card', 'M.2 2230 Wi-Fi 6E / BT Card', 'بطاقة Wi-Fi والبلوتوث');
     wifi.rotation.x = Math.PI;
-    wifi.scale.setScalar(isFramework13 ? 0.76 : bayScaleX * 0.94);
-    wifi.position.set(
-      isFramework13 ? -0.86 : -1.18 * bayScaleX,
-      isFramework13 ? 0.058 : 0.115 + bayYOffset,
-      isFramework13 ? -0.44 : -0.30 * bayScaleZ
-    );
+    if (isFramework13) {
+      // Far-right below right Expansion Card bay, mating into M.2 Key-E socket at Z=-0.22 & coax leads
+      wifi.scale.setScalar(0.68);
+      wifi.position.set(1.00, 0.056, -0.09);
+    } else {
+      wifi.scale.setScalar(bayScaleX * 0.94);
+      wifi.position.set(-1.18 * bayScaleX, 0.115 + bayYOffset, -0.30 * bayScaleZ);
+    }
     root.add(wifi);
     parts.push({
       componentId: 'wifi_card',
-      labelEn: 'Wi-Fi / BT Card',
+      labelEn: 'Wi-Fi 6E / BT Card',
       labelAr: 'بطاقة Wi-Fi والبلوتوث',
       group: wifi,
       basePosition: wifi.position.clone(),
-      explodeOffset: new THREE.Vector3(-0.85, -0.75, -0.15),
+      explodeOffset: new THREE.Vector3(0.85, -0.75, 0.15),
       isInternalLaptopBay: true,
     });
   }
@@ -892,9 +927,9 @@ export async function buildLaptopSceneAsync(
     );
     battery.rotation.z = Math.PI;
     if (isFramework13) {
-      // Exact 1:1 mechanical scale (240 x 7.6 x 100.6 mm) seated cleanly below the recessed glass touchpad pocket
+      // Exact 1:1 mechanical scale (240 x 7.6 x 100.6 mm) seated cleanly in front battery bay (Z=+0.08..+1.04)
       battery.scale.set(0.98, 0.90, 0.96);
-      battery.position.set(0, 0.070, 0.56);
+      battery.position.set(0, 0.072, 0.56);
     } else {
       const battScaleX = isGaming ? 1.04 : 0.82;
       const battScaleZ = isGaming ? 0.92 : 0.74;

@@ -157,5 +157,51 @@
       "bytes": 149375,
       "isRealPhotograph": true
     }
+  ],
+  "framework13EngineeringReferences": [
+    {
+      "id": "framework13_internal_real",
+      "subject": "framework13_internal",
+      "caption": "Framework Laptop 13 Internal Teardown (Mainboard, 64.8mm Blower, Heatpipe, SO-DIMMs, M.2 NVMe, Wi-Fi 6E & 55Wh Battery)",
+      "localPath": "/reference-photos/framework13-internal-real.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Framework_Laptop_13_internals.jpg",
+      "author": "Ogidya",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "isRealPhotograph": true
+    },
+    {
+      "id": "framework13_open_real",
+      "subject": "framework13_exterior",
+      "caption": "Framework Laptop 13 CNC Aluminum A-Cover & Inlaid Gear Logo",
+      "localPath": "/reference-photos/framework13-open-real.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Framework_Laptop_13_(AMD_Ryzen_7040_Series).jpg",
+      "author": "Thcipriani",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "isRealPhotograph": true
+    },
+    {
+      "id": "framework13_detail_open",
+      "subject": "framework13_display",
+      "caption": "Framework Laptop 13 Open 3:2 Anti-Glare Display, Bezel & Privacy Switches",
+      "localPath": "/reference-photos/framework13-detail-3.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Framework_Laptop_13_open.jpg",
+      "author": "Hdevine825",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "isRealPhotograph": true
+    },
+    {
+      "id": "framework13_detail_bottom",
+      "subject": "framework13_bottom",
+      "caption": "Framework Laptop 13 Bottom CNC D-Cover (Intake Vents, Silicone Rubber Strips & 5 Torx T5 Fasteners)",
+      "localPath": "/reference-photos/framework13-detail-4.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Framework_Laptop_13_bottom.jpg",
+      "author": "Hdevine825",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "isRealPhotograph": true
+    }
   ]
 }

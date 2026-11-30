@@ -16,6 +16,7 @@ const MANAGED_IDS = new Set([
   'laptop_board_gaming',
   'laptop_board_business',
   'laptop_board_ultrabook',
+  'laptop_cooling_single',
 ]);
 
 async function main() {
@@ -23,10 +24,10 @@ async function main() {
 
   manifest.schemaVersion = '4.1.0';
   manifest.generator =
-    'scripts/convertFrameworkCad.ts + scripts/integrateExternalGlbs.ts (occt-import-js + @gltf-transform/core/functions + meshoptimizer + Khronos gltf-validator)';
+    'scripts/convertFrameworkCad.ts + scripts/reconstructFramework13Pilot.ts + scripts/integrateExternalGlbs.ts (occt-import-js + @gltf-transform/core/functions + meshoptimizer + Khronos gltf-validator)';
   manifest.generatedAt = new Date().toISOString();
   manifest.notes =
-    'Multi-provider hybrid hardware library (v4.1.0): 5 verified official manufacturer CAD assemblies from Framework Computer Inc. (STEP -> GLB via occt-import-js, CC BY 4.0: Framework Laptop 13 full articulated chassis/lid/keyboard/expansion-cards/D-cover, Framework 13 Li-Po battery pack, Framework 13 webcam module, Framework Expansion Card, and Framework 16 Dual-M.2 Expansion Bay), 16 externally authored PBR GLBs from vinish.dev (CC BY 4.0), 3 profile-specific irregular laptop mainboards, and 12 project-authored educational variant GLBs, plus Poly Haven CC0 studio HDRI and American Walnut workbench PBR maps. Validated with zero errors via Khronos gltf-validator. No Blender required.';
+    'Multi-provider hybrid hardware library (v4.1.0): 5 verified official manufacturer CAD assemblies from Framework Computer Inc. (STEP -> GLB via occt-import-js, CC BY 4.0: Framework Laptop 13 full articulated chassis/lid/keyboard/expansion-cards/D-cover, Framework 13 Li-Po battery pack, Framework 13 webcam module, Framework Expansion Card, and Framework 16 Dual-M.2 Expansion Bay), 16 externally authored PBR GLBs from vinish.dev (CC BY 4.0), 4 reference-based hardware reconstructions (including Framework Laptop 13 DXF-derived mainboard from official Mainboard/2D/fw_main_pcb_generic_2_w_fan_2.dxf + tray.scad bosses and 64.8mm blower thermal assembly), and 11 project-authored educational variant GLBs, plus Poly Haven CC0 studio HDRI and American Walnut workbench PBR maps. Validated with zero errors via Khronos gltf-validator. No Blender required.';
 
   manifest.workbenchTextures = {
     diffuse: '/textures/workbench/walnut_diff_1k.jpg',
@@ -56,7 +57,7 @@ async function main() {
       category: 'chassis',
       componentId: 'front_panel',
       description:
-        'Official Framework Laptop 13 full mechanical CAD assembly (297 x 18 x 229 mm) converted directly from Framework Computer Inc. STEP CAD (Framework Laptop 13 CAD.stp, CC BY 4.0) via OpenCASCADE WASM (occt-import-js) + MeshoptSimplifier. Articulated into hw_laptop_deck (CNC C-cover, 78 ANSI keycaps, glass touchpad, fingerprint button, 4 modular Expansion Cards), hw_laptop_lid_pivot -> hw_laptop_lid (CNC A-cover, gear logo, 13.5" 3:2 LCD panel, bezel, red hardware privacy switches), and hw_laptop_bottom (removable CNC D-cover with expansion card latches).',
+        'Official Framework Laptop 13 full mechanical CAD assembly (297 x 18 x 229 mm) converted directly from Framework Computer Inc. STEP CAD (Framework Laptop 13 CAD.stp, CC BY 4.0) via OpenCASCADE WASM (occt-import-js) + MeshoptSimplifier, augmented with triplanar PBR UVs and reference-matched mechanical detail overlays (recessed dark keywell underplate, touchpad perimeter seam, recessed USB-C/USB-A/HDMI/3.5mm port sockets, D-cover rubber grip strips, 5 countersunk Torx T5 fasteners, and intake louver backing). Articulated into hw_laptop_deck, hw_laptop_lid_pivot -> hw_laptop_lid, and hw_laptop_bottom.',
       author: 'Framework Computer Inc.',
       sourceUrl:
         'https://github.com/FrameworkComputer/Framework-Laptop-13/blob/main/Framework%20Laptop%2013%20CAD.stp',
@@ -71,9 +72,9 @@ async function main() {
       dimensionsMm: { w: 297, h: 18, d: 229 },
       coordinateSystem:
         'Right-handed Y-up, 1 scene unit = 100mm (0.1m), centered X/Z with D-cover floor at Y=0 and rear hinge pivot at Z=-1.08, Y=0.145',
-      materialChannels: ['PBR MetallicRoughness'],
-      triangles: 84904,
-      bytes: 2726632,
+      materialChannels: ['PBR MetallicRoughness', 'Triplanar Normal/Roughness', 'Runtime ANSI Keycap Legends'],
+      triangles: 87392,
+      bytes: 2865000,
       preserveEmbeddedMaterials: true,
       meshToComponentMap: {
         hw_framework13_laptop: 'front_panel',
@@ -86,9 +87,9 @@ async function main() {
       installationAnchors: ['expansion_card_rails_4x', 'd_cover_captive_fasteners', 'battery_bay_front'],
       animationPivots: ['hw_laptop_lid_pivot'],
       knownLimitations:
-        'Official mechanical exterior/enclosure STEP CAD; internal mainboard, cooling, RAM, and SSD are paired separately inside the chassis cavity (assembly is transparently classified as mixed-oem-reference-assembly).',
+        'Primary enclosure, 78 keycaps, touchpad, display lid, and D-cover derive 1:1 from official OEM STEP CAD; recessed port cavities, D-cover rubber feet/Torx heads, and 78-key ANSI legend graphics are reconstructed overlays calibrated to real Framework 13 photography.',
       source:
-        'Official Framework Computer Inc. STEP CAD (CC BY 4.0), converted via scripts/convertFrameworkCad.ts',
+        'Official Framework Computer Inc. STEP CAD (CC BY 4.0), converted via scripts/convertFrameworkCad.ts and enhanced via scripts/reconstructFramework13Pilot.ts',
     },
     {
       id: 'framework13_battery',
@@ -127,9 +128,9 @@ async function main() {
       installationAnchors: ['battery_bay_captive_m2', 'battery_10pin_header'],
       animationPivots: [],
       knownLimitations:
-        'Converted from official 3D mechanical STEP CAD; silkscreen text graphics are omitted from STEP B-Rep geometry and represented with satin PBR materials.',
+        '3D pouch/frame/BMS/harness geometry derives 1:1 from official OEM STEP CAD; silkscreen specification label graphic is a runtime PBR decal reconstructed from real Framework 13 55Wh battery reference photography.',
       source:
-        'Official Framework Computer Inc. STEP CAD (CC BY 4.0), converted via scripts/convertFrameworkCad.ts',
+        'Official Framework Computer Inc. STEP CAD (CC BY 4.0), converted via scripts/convertFrameworkCad.ts + label UVs via scripts/reconstructFramework13Pilot.ts',
     },
     {
       id: 'framework13_webcam',
@@ -211,7 +212,7 @@ async function main() {
         'Official Framework Laptop 16 Expansion Bay Dual M.2 2280 NVMe SSD reference module converted directly from Framework Computer Inc. STEP CAD (FW_SSD_PCB_REF_DESIGN_0.stp) via OpenCASCADE WASM (occt-import-js), preserving notched OEM PCB, dual mounted M.2 2280 SSDs, precision M-Key sockets, brass standoffs, power inductors, and gold interposer blocks. Presented in Component Library isolated macro study (never grafted into mismatched generic laptops).',
       author: 'Framework Computer Inc.',
       sourceUrl:
-        'https://github.com/FrameworkComputer/ExpansionBay/blob/main/Electrical/Dual_M.2_Adapter/FW_SSD_PCB_REF_DESIGN_0.stp',
+        'https://github.com/FrameworkComputer/ExpansionBay/blob/main/Dual%20SSD%20Reference%20Design/FW_SSD_PCB_REF_DESIGN_0.stp',
       catalogUrl: 'https://github.com/FrameworkComputer/ExpansionBay',
       license: 'CC BY 4.0',
       redistributionPermissions:
@@ -281,31 +282,70 @@ async function main() {
       category: 'board',
       componentId: 'motherboard',
       description:
-        'Framework Laptop 13 cavity-matched asymmetric irregular mainboard: right-rear single-blower fan cutout, 4 USB-C expansion-card receptacles aligned to the official Framework 13 CAD card rails, 7-phase VRM array, dual EMI shield cans, CMOS battery, 10-pin battery header, SO-DIMM retention brackets, ZIF ribbons, coax Wi-Fi leads, and dual speakers.',
-      author: 'HardwareLab 3D Project (Framework 13 Cavity Reference)',
-      sourceUrl: 'local://scripts/convertFrameworkCad.ts',
-      license: 'MIT (Project-Authored)',
-      redistributionPermissions: 'Bundled project-authored reference GLB.',
-      originalFormat: 'GLB (glTF 2.0)',
-      physicalReference: 'Framework Laptop 13 Cavity-Matched Mainboard (276 x 204 mm envelope)',
+        'Framework Laptop 13 DXF-derived asymmetric mainboard (233.3 x 105.8 mm closed perimeter extracted directly from official FrameworkComputer/Framework-Laptop-13 Mainboard/2D/fw_main_pcb_generic_2_w_fan_2.dxf with 64.8mm circular blower cutout, plus 5 exact mounting bosses from Mainboard/OpenSCAD/tray.scad). Reconstructed SMD/connector layer includes 5 R15 grey VRM chokes, DrMOS/MLCC arrays, 4 USB-C expansion receptacles, left audio daughterboard, ZIF blue-tab FFCs, brushed-steel SO-DIMM clip frames, M.2 2280 & M.2 2230 sockets, 10-pin battery header, L/R speaker enclosures, and routed coax/eDP/speaker harnesses.',
+      author: 'Framework Computer Inc. (2D DXF Contour & tray.scad, CC BY 4.0) + HardwareLab 3D Project (3D Component Reconstruction)',
+      sourceUrl:
+        'https://github.com/FrameworkComputer/Framework-Laptop-13/blob/main/Mainboard/2D/fw_main_pcb_generic_2_w_fan_2.dxf',
+      catalogUrl: 'https://github.com/FrameworkComputer/Framework-Laptop-13/tree/main/Mainboard/2D',
+      license: 'CC BY 4.0 (DXF Contour) + MIT (3D Component Reconstruction)',
+      redistributionPermissions:
+        'DXF mainboard perimeter and tray.scad boss coordinates derived from Framework Computer Inc. (CC BY 4.0); 3D electronic component geometry and PBR silkscreen textures authored by HardwareLab 3D.',
+      originalFormat: 'Official 2D DXF Perimeter + OpenSCAD Boss Coordinates -> Reconstructed GLB (glTF 2.0)',
+      physicalReference: 'Framework Laptop 13 Official Mainboard Perimeter (233.3 x 105.8 mm)',
       verifiedManufacturerModel: null,
       qualityClassification: 'high-fidelity-reference-based',
-      dimensionsMm: { w: 276, h: 8, d: 204 },
-      coordinateSystem: 'Right-handed Y-up, 1 scene unit = 100mm (0.1m)',
-      materialChannels: ['PBR MetallicRoughness'],
-      triangles: 1204,
-      bytes: 49592,
+      dimensionsMm: { w: 233, h: 7, d: 106 },
+      coordinateSystem: 'Right-handed Y-up, 1 scene unit = 100mm (0.1m), centered on DXF bounding box',
+      materialChannels: ['PBR MetallicRoughness', '2048x1024 Matte-Black PCB Silkscreen & Copper Trace Normal/Roughness'],
+      triangles: 3684,
+      bytes: 160000,
       preserveEmbeddedMaterials: true,
       meshToComponentMap: {
         hw_laptop_board_business: 'motherboard',
         hw_laptop_pcb_substrate: 'motherboard',
+        fw13_pcb_mainboard: 'motherboard',
       },
       teardownLayers: [],
-      installationAnchors: ['single_blower_cutout', 'usb_c_expansion_ports_4x', 'sodimm_slots', 'm2_2280_slot'],
+      installationAnchors: ['single_blower_cutout_64_8mm', 'usb_c_expansion_ports_4x', 'sodimm_slots_2x', 'm2_2280_slot', 'm2_2230_wifi_slot', 'battery_10pin_header'],
       animationPivots: [],
       knownLimitations:
-        'Reference-based irregular mainboard sized to fit the real Framework Laptop 13 CAD cavity (not an official OEM mainboard STEP export).',
-      source: 'scripts/convertFrameworkCad.ts (ExtrudeGeometry reference topology -> glTF-Transform)',
+        'PCB silhouette (129 vertices) and 5 mounting bosses are extracted directly from official Framework 13 DXF and tray.scad; 3D connectors, VRM chokes, speaker enclosures, and cable routing are reconstructed from real Framework 13 teardown photography (not an OEM 3D STEP PCB export).',
+      source: 'scripts/reconstructFramework13Pilot.ts (Official Framework 13 DXF + tray.scad + real teardown reference -> glTF-Transform)',
+    },
+    {
+      id: 'laptop_cooling_single',
+      path: '/models/components/laptop_cooling_single.glb',
+      category: 'component',
+      componentId: 'laptop_cooling',
+      description:
+        'Framework Laptop 13 reference single-blower thermal module reconstructed to match the official 64.8mm DXF mainboard fan cutout and real teardown photography: matte-black anodized centrifugal shroud, 48 curved radial impeller blades, 6-lobe steel rotor hub, QR identification label, 4-color PWM fan wire lead, sweeping matte-black dual flat heatpipes, 42-fin rear exhaust stack, and nickel-copper CPU coldplate with 4 captive stainless tension screws.',
+      author: 'HardwareLab 3D Project (Framework 13 DXF & Teardown Reference)',
+      sourceUrl:
+        'https://github.com/FrameworkComputer/Framework-Laptop-13/blob/main/Mainboard/2D/fw_main_pcb_generic_2_w_fan_2.dxf',
+      license: 'MIT (Project-Authored Reference Reconstruction)',
+      redistributionPermissions: 'Bundled project-authored reference GLB.',
+      originalFormat: 'GLB (glTF 2.0)',
+      physicalReference: 'Framework Laptop 13 Single-Blower Thermal Assembly (64.8mm Centrifugal Fan + Dual Heatpipe)',
+      verifiedManufacturerModel: null,
+      qualityClassification: 'high-fidelity-reference-based',
+      dimensionsMm: { w: 145, h: 7, d: 88 },
+      coordinateSystem: 'Right-handed Y-up, 1 scene unit = 100mm (0.1m)',
+      materialChannels: ['PBR MetallicRoughness'],
+      triangles: 5604,
+      bytes: 271000,
+      preserveEmbeddedMaterials: true,
+      meshToComponentMap: {
+        hw_laptop_cooling_single: 'laptop_cooling',
+        fw13_blower_shroud: 'laptop_cooling',
+        fw13_blower_impeller: 'laptop_cooling',
+        fw13_heatpipe_black: 'laptop_cooling',
+      },
+      teardownLayers: [],
+      installationAnchors: ['cpu_coldplate_4x_captive', 'blower_64_8mm_cutout', 'rear_exhaust_fin_stack'],
+      animationPivots: [],
+      knownLimitations:
+        'Reconstructed from the official 64.8mm DXF fan cutout envelope and Framework 13 internal reference photography (not an official OEM thermal STEP file).',
+      source: 'scripts/reconstructFramework13Pilot.ts (DXF-dimensioned thermal reconstruction -> glTF-Transform)',
     },
     {
       id: 'laptop_board_ultrabook',
