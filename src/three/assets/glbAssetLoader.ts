@@ -131,6 +131,7 @@ const KNOWN_EXTERNAL_PBR_IDS = new Set([
   'motherboard_atx',
   'gpu_triple_fan',
   'cpu_desktop',
+  'ram_ddr4',
   'ram_ddr5',
   'ram_ddr5_bare',
   'nvme_m2_2280',

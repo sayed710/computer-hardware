@@ -844,6 +844,42 @@ export function hydrateGltfMaterials(
       return;
     }
 
+    if (name === 'meshify_steel_powder') {
+      std.normalMap = mats.textures.powderCoatNormal;
+      std.normalScale = new THREE.Vector2(0.14, 0.14);
+      std.roughness = 0.42;
+      std.metalness = 0.72;
+      std.envMapIntensity = 0.82;
+      std.needsUpdate = true;
+      return;
+    }
+
+    if (name === 'meshify_top_filter' || name === 'meshify_front_foam') {
+      std.transparent = true;
+      std.depthWrite = false;
+      std.side = THREE.DoubleSide;
+      std.roughness = 0.96;
+      std.metalness = 0.0;
+      std.envMapIntensity = 0.16;
+      mesh.castShadow = false;
+      std.needsUpdate = true;
+      return;
+    }
+
+    if (name === 'rtx_3080_fe_pbr') {
+      std.envMapIntensity = 1.08;
+      std.emissiveIntensity = 0.55;
+      std.needsUpdate = true;
+      return;
+    }
+
+    if (name === 'rog_glow') {
+      std.emissiveIntensity = 0.85;
+      std.envMapIntensity = 0.9;
+      std.needsUpdate = true;
+      return;
+    }
+
     if (name.includes('fan_glow')) {
       std.depthWrite = false;
       std.emissiveIntensity = Math.min(std.emissiveIntensity || 0.75, 0.72);
@@ -862,7 +898,7 @@ export function hydrateGltfMaterials(
       return;
     }
 
-    if (name.includes('mesh')) {
+    if (name.includes('mesh') && !name.startsWith('meshify_')) {
       std.side = THREE.DoubleSide;
       std.alphaTest = Math.max(std.alphaTest || 0, 0.35);
       std.envMapIntensity = 0.95;

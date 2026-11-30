@@ -1,67 +1,54 @@
-# Technical Audit, Verification Report & Readiness Assessment (v4.2.0 Pilot)
+# Technical Audit, Verification Report & Asset Acquisition Record
 
-This audit records the verified engineering and visual-fidelity results of the **Focused Photorealistic Hardware Reconstruction** milestone: resolving the CI `browser-smoke` job hang, completing a photorealistic **Framework Laptop 13** reference pilot built from official STEP CAD + official 2D DXF perimeter + `tray.scad` boss geometry + real Wikimedia Commons reference calibration, validating all 10 required camera angles in headless Chromium, and documenting honest provenance and optional manual asset acquisition paths.
-
----
-
-## 1. CI Stability Fix (Run `46389967271`)
-
-- **Root Cause Identified**: In GitHub Actions run `46389967271`, `verify` passed (`success`), while `browser-smoke` hung `in_progress` for 18+ minutes inside `node scripts/browserSmokeCheck.mjs` because `spawn('npx', ['vite', 'preview', ...], { stdio: ['ignore', 'pipe', 'pipe'] })` leaked un-drained stdio pipes and grandchild `vite` processes on `SIGTERM`, and workflow jobs lacked `timeout-minutes`.
-- **Verified Fix**:
-  - Updated `scripts/browserSmokeCheck.mjs` to spawn `./node_modules/.bin/vite` directly with `stdio: 'ignore'`, enforce `timeout: 20000` on `canvas.screenshot()`, terminate the preview server with `SIGKILL` in `finally`, and call `process.exit(0)` cleanly on completion.
-  - Added `timeout-minutes: 10` to both `verify` and `browser-smoke` jobs in `.github/workflows/ci.yml`.
-  - Verified locally against the production build (`npm run build && node scripts/browserSmokeCheck.mjs`) with clean fast exit and **0 console errors, 0 page errors, 0 HTTP >= 400 requests**.
+This audit records both the **Framework Laptop 13 Focused Reference Pilot** (preserved intact) and the **Direct Professional Desktop Asset Acquisition & Integration** milestone (`Jacob-Baker-Git/CustomPc` commit `d2eea8451924634aeb8e1af41b12a41d0aa9790c`, independently license-verified via official Sketchfab v3 API).
 
 ---
 
-## 2. Framework Laptop 13 Focused Photorealistic Pilot — Honest Provenance Breakdown
+## 1. Direct Professional Desktop Asset Acquisition Summary
 
-Rather than expanding horizontally with new modules, all visual engineering focused on making **Framework Laptop 13** physically convincing from closed exterior to macro internal teardown (zero Blender, zero local desktop CAD software, zero paid assets):
+All 9 GLB candidates hosted in `Jacob-Baker-Git/CustomPc` were downloaded directly to a temporary staging directory, cryptographically hashed (SHA-256), validated with Khronos `gltf-validator`, independently verified via `https://api.sketchfab.com/v3/models/<uid>` (`isDownloadable: true`, `CC BY 4.0`), and visually evaluated from front and back studio renders before any production integration.
 
-### A. Verified Official Manufacturer CAD Geometry (1:1 STEP — CC BY 4.0)
-- **`framework13_laptop.glb`** (`86,276` tris, `3,469 KB`, `297 × 18 × 229 mm`): 100% of official OEM STEP triangles preserved (`hw_laptop_deck`, `hw_laptop_lid_pivot -> hw_laptop_lid`, `hw_laptop_bottom`), upgraded with triplanar `TEXCOORD_0` UVs (`prune({ keepAttributes: true })`) for bead-blasted CNC anodized aluminum normal/roughness maps and non-clipped studio PBR (`roughness 0.42`, `metalness 0.82`, `exposure 0.96`).
-- **`framework13_battery.glb`** (`27,858` tris, `1,139 KB`, `240 × 8 × 101 mm`): 100% of official 1:1 OEM STEP pouch/frame/BMS/harness preserved, calibrated to satin charcoal Li-Po foil.
+### Accepted & Upgraded Production Assets (7 GLBs)
+1. **`chassis/desktop_mid_tower.glb`** — **Fractal Design Meshify C** (`MUSHROOM_BUILDS`, CC BY 4.0) + 3× embedded 120mm fans (`kusuma844`, CC BY 4.0). `12.26 MB -> 2.22 MB` via `EXT_meshopt_compression` (`228,675` tris, `403×457×216 mm`, separate `hw_pc_case_panel` tempered glass side panel).
+2. **`boards/motherboard_atx.glb`** — **ASUS ROG Strix B550-F Gaming** ATX AM4/DDR4 (`MUSHROOM_BUILDS`, CC BY 4.0). `8.07 MB -> 7.13 MB`, `774k -> 366,415` tris via selective `MeshoptSimplifier` on underside solder dots (`Object_33`) & plastic headers only; preserved all 27 embedded WebP PBR maps and fixed the 1 upstream `MESH_PRIMITIVE_GENERATED_TANGENT_SPACE` warning (`errs=0, warns=0`).
+3. **`components/gpu_triple_fan.glb`** — **NVIDIA GeForce RTX 3080 Founders Edition** (`samuelsurovic`, CC BY 4.0). `105,530` tris, `1,842 KB`, 4× 1024px WebP PBR maps, modular teardown layers (`td_gpu_backplate`, `td_gpu_pcb`, `td_gpu_heatsink`, `td_gpu_shroud`, `Fan_1`, `Fan_2`), horizontal desktop alignment with rear I/O bracket & `12_pin` power connector.
+4. **`components/ram_ddr4.glb`** — **Corsair Vengeance RGB Pro DDR4** (`Nouraiz`, CC BY 4.0). `36,622` tris, `1,396 KB`, assembled into a matched dual-channel 2-stick kit at exact 20mm DIMM A2/B2 pitch (`133.35 mm` JEDEC length) with separable teardown layers.
+5. **`components/nvme_m2_2280.glb`** — **Samsung 990 Pro 1TB M.2 2280 NVMe SSD** (`lime.ball.animations.official`, CC BY 4.0). `2,038` tris, `422 KB`, 4× 1024px WebP PBR maps, exact `80.0×2.2×22.2 mm` M.2 2280 scale.
+6. **`components/case_fan_120.glb`** — **120mm Axial Computer Fan** (`kusuma844`, CC BY 4.0). `4,755` tris, `174 KB`, `120×120×25.8 mm`, calibrated satin PBT frame/rotor and centered `Rotor` pivot.
+7. **`components/cpu_desktop.glb`** — **Intel LGA Desktop Processor** (`apleesee`, CC BY 4.0). `426` tris, `235 KB`, 5× 1024px WebP PBR maps, `37.5×37.5 mm`. **Platform Compatibility Rule**: Visual underside inspection confirmed Intel LGA gold contact pads + dual alignment notches; therefore it is kept exclusively as the **Component Library LGA variant**, while the **ASUS ROG Strix B550-F Gaming (AM4)** Desktop Explorer mounts the compatible **AM4 PGA CPU** (`cpu_desktop_pga.glb`) + **DDR4 RAM** (`ram_ddr4.glb`).
 
-### B. Official 2D DXF & OpenSCAD Derived Geometry (CC BY 4.0)
-- **`src/three/data/framework13GeometryData.ts`**:
-  - Extracted the **exact 129-vertex closed PCB contour** (`233.30 × 105.83 mm`, including the `64.8 mm` circular blower cutout and expansion card notches) directly from official `FrameworkComputer/Framework-Laptop-13/Mainboard/2D/fw_main_pcb_generic_2_w_fan_2.dxf`.
-  - Extracted the **5 exact mounting boss coordinates** from official `Mainboard/OpenSCAD/tray.scad`.
-  - Extracted the **exact 78 ANSI keycap bounding boxes** directly from official `framework13_laptop.glb` geometry (`fw13_keycap_abs_dark`) so runtime 2048×1024 QWERTY/Fn/homing-bar legends align dead-center onto the real 3D CAD keycaps.
-
-### C. Reconstructed Mechanical, Electronic & Surface Details (Clearly Disclosed)
-- **Chassis detail overlays** (`scripts/reconstructFramework13Pilot.ts`): recessed obsidian keywell underplate, touchpad perimeter gasket seam, stainless power-button collar, flush-recessed USB-C / USB-A (blue tongue) / HDMI / 3.5mm audio sockets, dark charcoal silicone D-cover rubber grip strips, and 5 countersunk Torx T5 fasteners.
-- **Mainboard SMD & connector reconstruction** (`laptop_board_business.glb`, `3,696` tris, `192 KB`): extruded from the exact 129-vertex DXF contour with planar UVs + 2048×1024 matte-black Framework silkscreen, copper routing normal/roughness maps, gold ENIG vias, QR badges, 5 grey `R15` VRM chokes + DrMOS/MLCC arrays, 4 USB-C expansion receptacles, left audio daughterboard, ZIF blue-tab FFCs, brushed-steel SO-DIMM clip frames, M.2 2280 & 2230 sockets, BAT1 10-pin header mated directly to the OEM battery plug, L/R acoustic speaker chambers, and 30AWG speaker/coax/eDP wiring.
-- **Thermal cooling assembly** (`laptop_cooling_single.glb`, `5,724` tris, `271 KB`): `64.8 mm` matte-black anodized centrifugal blower with 48 curved blades, refined dark gunmetal hub, QR label tab, 4-color PWM fan lead, sweeping matte-black dual flat heatpipes, 42-fin rear exhaust stack, and CPU coldplate with 4 captive tension screws.
-- **Battery specification decal** (`fw13BatteryLabelMap`, 2048×768): reconstructed crisp white-on-black `⚙ framework` QR block, `FRANBBATA / 1343400HQ`, `55.0Wh / 15.4VDC`, compliance marks (`cULus`, `UK CA`, `CE`), and `1 of 3` / `2 of 3` / `3 of 3` fastener callouts.
+### Rejected Candidates (2 GLBs — Retained Superior Existing Assets)
+- **`psu.glb`** (`Groovex` / `dhafintaufiqi21`, CC BY 4.0): Floating stray mesh polygon above top-rear corner, cubic non-ATX aspect ratio, zero PBR textures, cartoonish extruded `"POWER SUPPLY UNIT"` text. Retained existing `psu_modular.glb` (`vinish.dev`, `20,558` tris, PBR maps).
+- **`cooler.glb`** (`Denzerru`, CC BY 4.0): Untextured blown-out flat white radiator with no fin geometry, simplistic white cylinder pump with `256×256` sticker, pitch-black untextured fans. Retained existing `cooler_dual_tower.glb` and `cooler_aio_240.glb` (`vinish.dev`).
 
 ---
 
-## 3. Visual Inspection Gate (10 Required Framework 13 Views + Desktop PC Check)
+## 2. Preserved Framework Laptop 13 Reference Pilot & CI Stability
 
-All 10 required Framework Laptop 13 views (closed, open 3/4, keyboard macro, side ports macro, rear/bottom D-cover, full internal assembly, motherboard macro, cooling macro, battery/connectors macro, exploded view) plus Desktop PC were captured at `1440×900` in headless Chromium and critiqued side-by-side against real Wikimedia Commons Framework Laptop 13 photography:
-
-### Round 1 Defects Identified & Fixed
-1. **Stripped `TEXCOORD_0` UVs on GLB export (`prune()` default)**: `@gltf-transform/functions` `prune()` removed UVs on materials without embedded GLB textures, hiding the 2048×1024 mainboard silkscreen, battery spec label, and CNC aluminum micro-grain. **Fixed** with `prune({ keepAttributes: true })` and exact DXF-aligned left-to-right UV projection.
-2. **D-cover vent backing rectangle clipping & pale silicone feet**: The added backing plate at `y = 0.010` poked through the rear D-cover taper and linear rubber color `[0.14]` rendered light grey in sRGB. **Fixed** by removing the protruding plate (allowing the official OEM CAD milled slots to open onto the dark interior) and setting linear charcoal silicone `[0.018, 0.021, 0.026]`.
-3. **BAT1 header side mismatch & untextured light-grey EMI block**: Moved BAT1 10-pin header to `X = +0.86` to mate directly with the official OEM battery plug, replaced the bright square with a compact dark gunmetal shield, refined the blower hub, and slimmed speaker wiring to delicate 30AWG proportions.
-4. **Exposure blowout (`1.12`) & ResizeObserver blank frame**: Lowered default studio exposure in `useLabStore.ts` to `0.96`, raised CNC aluminum roughness to `0.42` and matte anti-glare LCD roughness to `0.24`, recessed left side ports strictly inside `|x| <= 1.4835`, and added synchronous `renderer.render(scene, activeCamera)` inside `ResizeObserver`.
-
-### Round 2 Re-Verification
-- Confirmed **0 console errors, 0 page errors, 0 failed requests** and verified all fixes visually: silky satin CNC aluminum with zero white clipping, readable 78-key QWERTY legends, flush recessed ports, spotless milled D-cover intake slots & charcoal rubber feet, razor-sharp upright 55Wh Framework battery label & QR code, full 2048×1024 DXF mainboard silkscreen/traces/vias, refined blower hub, and instant non-blank Desktop PC rendering on resize.
+- **Framework Laptop 13** remains completely untouched: official OEM STEP CAD chassis (`framework13_laptop.glb`, `86,276` tris) + 1:1 official OEM battery (`framework13_battery.glb`, `27,858` tris) + official 129-vertex DXF mainboard (`laptop_board_business.glb`) + DXF-dimensioned 64.8mm blower cooling (`laptop_cooling_single.glb`).
+- **CI `browser-smoke` stability**: Preserved direct `./node_modules/.bin/vite` spawning, `timeout-minutes: 10`, clean `SIGKILL` shutdown, and `0` console/page/HTTP errors.
 
 ---
 
-## 4. Remaining Limitations & Optional Manual Asset Acquisition List
+## 3. Supplementary Sketchfab Candidates — Authorized Metadata Audit & Consolidated Manual Download List
 
-### Honest Remaining Limitations
-- `laptop_board_business.glb` uses an official 2D DXF perimeter + `tray.scad` bosses, while its 3D connectors/SMDs and `laptop_cooling_single.glb` are reference-based reconstructions (not OEM 3D STEP ECAD exports).
-- Desktop PC and Motherboard Explorer (`ATX`) use externally authored `vinish.dev` PBR GLBs (CC BY 4.0) with calibrated `0.96` studio lighting; Gaming/Ultrabook laptop profiles and mATX/Mini-ITX boards remain `mixed-educational-assembly` / `educational-approximation`.
+All 7 supplementary Sketchfab candidates were verified via official read-only Sketchfab v3 API metadata (`https://api.sketchfab.com/v3/models/<uid>`) without any authentication bypass. All 7 are officially `isDownloadable: true` under **CC BY 4.0**, but Sketchfab requires an authenticated account session to fetch the archive.
 
-### Consolidated Manual Asset Acquisition List (Optional — Authenticated Free Downloads Only)
-The following realistic CC-licensed 3D models require interactive login on Sketchfab/GrabCAD (blocked from headless automated download) and can optionally be downloaded manually by the owner and dropped into `/public/models/` using `preserveEmbeddedMaterials: true`:
+| Priority | Hardware & Sketchfab Model | Creator | License | Faces | Verdict & Notes | Sketchfab URL | Target Drop Path |
+|---|---|---|---|---:|---|---|---|
+| **Optional (Medium)** | **TEAMGROUP T-FORCE DELTA DDR5/DDR4 RAM** | `PolyDavid` | CC BY 4.0 | 18,743 | Clean low-poly candidate if you want to upgrade the Component Library `ram_ddr5` variant beyond `vinish.dev` (DDR4 is already upgraded to Corsair Vengeance RGB Pro). | https://sketchfab.com/3d-models/teamgroup-t-force-delta-ddr5-ddr4-ram-7b5f3d1601b94e4c92a75f9f607d0a34 | `/public/models/components/ram_ddr5.glb` |
+| **Optional (Low)** | **NVME SSD 2280** | `tristandavind` | CC BY 4.0 | 20,031 | Bare-chip M.2 2280 alternative (already upgraded `nvme_m2_2280.glb` with Samsung 990 Pro 1TB PBR textures). | https://sketchfab.com/3d-models/nvme-ssd-2280-c9c8c5e3a4664a3e94910e58c5695b3d | Optional bare NVMe variant |
+| **Optional (Low — Heavy)** | **Custom Gaming PC** (`i7-10700K / Z590 / RTX 2060`) | `Yolala3d` | CC BY 4.0 | 1,033,893 | Full Intel Z590 showcase PC; >1M faces requires substantial browser-safe decimation (`meshoptimizer`). | https://sketchfab.com/3d-models/custom-gaming-pc-752748b43412474fb6e6514358a5813f | Optional alternate Intel desktop showcase |
+| **Optional (Low — Heavy)** | **MotherBoard + Components** (`ASUS Z370-E / i7-9700K`) | `DanielCardonaArt` | CC BY 4.0 | 82,199 | Alternate Intel LGA1151 board + cooler bundle (already upgraded ATX board to ASUS ROG Strix B550-F Gaming). | https://sketchfab.com/3d-models/motherboard-components-300e1780f6854837959712c9d7e0cf1b | Optional Intel ATX board variant |
+| **Not Recommended (WebGL Budget)** | **Gaming computer** (`Z690 / RTX 3090 / O11 Dynamic`) | `carnars` | CC BY 4.0 | 3,641,690 | 3.64M faces with packed Blender textures; far exceeds interactive WebGL frame budget without heavy offline retopology. | https://sketchfab.com/3d-models/gaming-computer-64f47e6c959b49588995df4c7e42343b | Not recommended for real-time WebGL |
+| **Not Recommended (WebGL Budget)** | **PCB NVIDIA RTX 4090 Graphic Card** | `damongraphics` | CC BY 4.0 | 5,863,347 | 5.86M faces; macro PCB reference only after aggressive multi-stage decimation. | https://sketchfab.com/3d-models/pcb-nvidia-rtx-4090-graphic-card-a43191d1c8754a97969f8f191670096a | Not recommended without offline decimation |
+| **Not Recommended (Low-Quality Scan)** | **FrameWork Laptop mainboard and internals** | `Photo_Max` | CC BY 4.0 | 731,123 | Creator explicitly describes it as *"A quick and low-quality scan of the insides of an intel i5-1135g7 equipped FrameWork laptop"*. Existing official Framework CAD + DXF-derived mainboard is far cleaner and interactive. | https://sketchfab.com/3d-models/framework-laptop-mainboard-and-internals-b328640b24764c979873d01941276765 | Not recommended for interactive teardown |
 
-1. **Modern ATX Mid-Tower Mesh Case** — Search Sketchfab (`CC BY` / `CC0`, glTF/GLB, `< 150k` tris) for *"mesh ATX mid tower PC case"* -> drop into `/public/models/chassis/desktop_mid_tower.glb`.
-2. **Detailed ATX Motherboard (VRM Heatsinks, PCIe Steel Slots, Rear I/O Shroud)** — Search Sketchfab (`CC BY`, glTF/GLB) for *"ATX gaming motherboard PBR"* -> drop into `/public/models/boards/motherboard_atx.glb`.
-3. **Triple-Fan Axial GPU with Exposed Fin Stack & Heatpipes** — Search Sketchfab (`CC BY`, glTF/GLB) for *"RTX triple fan graphics card"* -> drop into `/public/models/components/gpu_triple_fan.glb`.
-4. **High-Detail DDR5 DIMM / SO-DIMM & M.2 2280 NVMe SSD** — Search Sketchfab (`CC BY`, glTF/GLB) for *"DDR5 RAM module"* and *"M.2 NVMe SSD"* -> drop into `/public/models/components/ram_ddr5.glb` / `nvme_m2_2280.glb`.
-5. **Note**: No Blender is needed for glTF/GLB drops—only run `npx --yes tsx scripts/updateManifestV4.ts` and `npx --yes tsx scripts/validateGlbAssets.ts` after replacing a GLB to refresh SHA-256 hashes and verify Khronos compliance.
+---
+
+## 4. Remaining Honest Visual Limitations
+
+- **AM4 PGA Desktop CPU (`cpu_desktop_pga.glb`)**: Retained as an `educational-approximation` inside the ASUS ROG Strix B550-F Gaming desktop scene to maintain strict AM4 socket compatibility (rather than mounting the incompatible Intel LGA `cpu_desktop.glb`). In assembled view it sits beneath the CPU cooler; in exploded view it cleanly shows the AM4 PGA pin grid and IHS.
+- **CPU Coolers & PSU**: Retained `vinish.dev` CC BY 4.0 models (`cooler_dual_tower.glb`, `cooler_aio_240.glb`, `psu_modular.glb`) because both CustomPc candidates (`cooler.glb`, `psu.glb`) failed visual quality inspection.
+- **Motherboard `motherboard_atx.glb` Payload**: Retains 27 embedded WebP PBR maps and `366,415` triangles (`7.13 MB`) to preserve full ASUS ROG Strix B550-F Gaming silkscreen and component authenticity; loads lazily and caches in memory on first visit.
+- **Micro-ATX / Mini-ITX & Gaming/Ultrabook Laptop Internals**: Remain `educational-approximation` / `mixed-educational-assembly` as documented in `ASSETS_LICENSES.md`.

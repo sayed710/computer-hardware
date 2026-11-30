@@ -46,7 +46,7 @@ export const LibraryView: React.FC = () => {
   // Interactive 3D teardown, variant & real reference photo state
   const [teardownFactor, setTeardownFactor] = useState(0);
   const [cpuVariant, setCpuVariant] = useState<CpuPackageVariant>('lga');
-  const [ramVariant, setRamVariant] = useState<'ddr5' | 'bare' | 'ddr4'>('ddr5');
+  const [ramVariant, setRamVariant] = useState<'ddr4' | 'ddr5' | 'bare'>('ddr4');
   const [wifiVariant, setWifiVariant] = useState<'pcie' | 'm2'>('pcie');
   const [nvmeVariant, setNvmeVariant] = useState<'m2' | 'fw16_bay'>('m2');
   const [displayVariant, setDisplayVariant] = useState<'display' | 'fw13_webcam' | 'fw13_laptop'>('display');
@@ -372,9 +372,9 @@ export const LibraryView: React.FC = () => {
             <div className="flex items-center gap-0.5 text-[10px]">
               {(
                 [
+                  { id: 'ddr4', label: 'DDR4' },
                   { id: 'ddr5', label: 'DDR5' },
                   { id: 'bare', label: language === 'ar' ? 'PCB مكشوف' : 'Bare PCB' },
-                  { id: 'ddr4', label: 'DDR4' },
                 ] as const
               ).map((v) => (
                 <button

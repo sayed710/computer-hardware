@@ -172,11 +172,14 @@ export async function buildDesktopPcSceneAsync(
     jobs.push(loadHardwareGlb(assetId, mats, loadOptions).then((g) => [key, g]));
   };
 
+  // Coherent AM4 + DDR4 Desktop PC Platform:
+  // Fractal Design Meshify C + ASUS ROG Strix B550-F Gaming (AM4/DDR4) + AM4 PGA CPU +
+  // Corsair Vengeance RGB Pro DDR4 + Samsung 990 Pro 1TB NVMe + NVIDIA GeForce RTX 3080 FE
   queue('chassis', 'desktop_mid_tower');
   if (allow('motherboard')) queue('motherboard', 'motherboard_atx');
-  if (allow('cpu')) queue('cpu', 'cpu_desktop');
+  if (allow('cpu')) queue('cpu', 'cpu_desktop_pga');
   if (allow('cpu_cooler')) queue('cooler', coolerType === 'liquid' ? 'cooler_aio_240' : 'cooler_dual_tower');
-  if (allow('ram')) queue('ram', 'ram_ddr5');
+  if (allow('ram')) queue('ram', 'ram_ddr4');
   if (allow('nvme_ssd')) queue('nvme', 'nvme_m2_2280');
   if (allow('gpu')) queue('gpu', 'gpu_triple_fan');
   if (allow('psu')) queue('psu', 'psu_modular');
@@ -185,7 +188,7 @@ export async function buildDesktopPcSceneAsync(
 
   const resolved = new Map<string, THREE.Group>(await Promise.all(jobs));
 
-  // 1. Mid-Tower Airflow Chassis + Tempered Glass Side Panel + Factory-Mounted Case Fans
+  // 1. Fractal Design Meshify C Mid-Tower Chassis + Tempered Glass Side Panel + 3× 120mm Fans
   const chassisRoot = resolved.get('chassis');
   if (chassisRoot) {
     const shell = chassisRoot.getObjectByName('hw_pc_case_shell') || chassisRoot;
@@ -198,10 +201,10 @@ export async function buildDesktopPcSceneAsync(
       root.add(chassisRoot);
     }
     collectMeshes(shell, chassisMeshes);
-    tagNodeHierarchy(shell, 'pc_case', 'Mid-Tower Airflow Chassis', 'صندوق الحاسوب (Mid-Tower)');
+    tagNodeHierarchy(shell, 'pc_case', 'Fractal Design Meshify C Mid-Tower Chassis', 'صندوق الحاسوب Meshify C');
     parts.push({
       componentId: 'pc_case',
-      labelEn: 'PC Case',
+      labelEn: 'PC Case (Meshify C)',
       labelAr: 'صندوق الحاسوب',
       group: shell,
       basePosition: shell.position.clone(),
@@ -225,53 +228,58 @@ export async function buildDesktopPcSceneAsync(
 
     if (builtInFans && allow('case_fans')) {
       root.add(builtInFans);
-      tagNodeHierarchy(builtInFans, 'case_fans', '120mm PWM Case Fans (3× Intake + 1× Exhaust)', 'مراوح الصندوق PWM');
+      tagNodeHierarchy(builtInFans, 'case_fans', '120mm Axial Case Fans (2× Front Intake + 1× Rear Exhaust)', 'مراوح الصندوق 120mm');
       parts.push({
         componentId: 'case_fans',
         labelEn: 'Case Fans',
         labelAr: 'مراوح التبريد',
         group: builtInFans,
         basePosition: builtInFans.position.clone(),
-        explodeOffset: new THREE.Vector3(1.05, 0.2, 0.35),
+        explodeOffset: new THREE.Vector3(0.95, 0.2, 0.35),
       });
     }
   }
 
-  // 2. Full ATX Motherboard (mounted on brass standoffs at Z=-0.78, Rear I/O flush at X=-2.20)
+  // 2. ASUS ROG Strix B550-F Gaming ATX Motherboard (AM4 / DDR4) mounted on standoffs at Z=-0.68
   const mb = resolved.get('motherboard');
   if (mb) {
-    tagNodeHierarchy(mb, 'motherboard', 'Motherboard (ATX)', 'اللوحة الأم (ATX)');
+    // Reveal primary M.2_1 bay cleanly when Samsung 990 Pro NVMe is installed so there is zero heatsink clipping
+    if (allow('nvme_ssd')) {
+      const m2Shield = mb.getObjectByName('hw_mb_m2_shield');
+      if (m2Shield) m2Shield.visible = false;
+    }
+    tagNodeHierarchy(mb, 'motherboard', 'ASUS ROG Strix B550-F Gaming (ATX AM4)', 'اللوحة الأم ASUS B550-F (ATX AM4)');
     mb.rotation.x = Math.PI / 2;
-    mb.position.set(-0.84, 2.94, -0.78);
+    mb.position.set(-0.56, 2.82, -0.68);
     root.add(mb);
     parts.push({
       componentId: 'motherboard',
-      labelEn: 'Motherboard (ATX)',
-      labelAr: 'اللوحة الأم (ATX)',
+      labelEn: 'Motherboard (ATX AM4)',
+      labelAr: 'اللوحة الأم (ATX AM4)',
       group: mb,
       basePosition: mb.position.clone(),
       explodeOffset: new THREE.Vector3(0, 0, 0.35),
     });
   }
 
-  // 3. Desktop LGA CPU seated directly over the ATX socket landmark
+  // 3. Compatible AM4 PGA Desktop CPU seated directly in ASUS B550-F AM4 Socket
   const cpu = resolved.get('cpu');
   if (cpu) {
-    tagNodeHierarchy(cpu, 'cpu', 'Desktop CPU (LGA)', 'المعالج (CPU)');
+    tagNodeHierarchy(cpu, 'cpu', 'Desktop CPU (AM4 PGA)', 'المعالج (AM4 PGA)');
     cpu.rotation.x = Math.PI / 2;
-    cpu.position.set(-0.88, 3.635, -0.66);
+    cpu.position.set(-0.415, 3.466, -0.58);
     root.add(cpu);
     parts.push({
       componentId: 'cpu',
-      labelEn: 'CPU',
-      labelAr: 'المعالج (CPU)',
+      labelEn: 'CPU (AM4 PGA)',
+      labelAr: 'المعالج (AM4 PGA)',
       group: cpu,
       basePosition: cpu.position.clone(),
       explodeOffset: new THREE.Vector3(0, 0.24, 1.15),
     });
   }
 
-  // 4. Tower CPU Air Cooler or 240mm AIO Liquid Cooler
+  // 4. Tower CPU Air Cooler or 240mm AIO Liquid Cooler centered on AM4 Socket
   const cooler = resolved.get('cooler');
   if (cooler) {
     tagNodeHierarchy(
@@ -281,16 +289,14 @@ export async function buildDesktopPcSceneAsync(
       coolerType === 'liquid' ? 'مبرد مائي 240mm (AIO)' : 'مبرد المعالج الهوائي البرجي'
     );
     if (coolerType === 'liquid') {
-      // Mount 240mm AIO radiator flush along top interior roof with tubing curving neatly onto CPU socket above GPU
       cooler.rotation.set(Math.PI / 2, 0, 0);
-      cooler.scale.setScalar(0.58);
-      cooler.position.set(-0.94, 4.30, -0.54);
+      cooler.scale.setScalar(0.54);
+      cooler.position.set(-0.45, 4.26, -0.48);
     } else {
-      // XYZ Euler (PI/2, PI/2, 0) maps local +Y (copper heatpipe tips) -> +Z (toward glass) & local +Z (fan) -> +X (front intake)
       cooler.rotation.order = 'XYZ';
       cooler.rotation.set(Math.PI / 2, Math.PI / 2, 0);
-      cooler.scale.setScalar(0.92);
-      cooler.position.set(-0.88, 3.635, -0.62);
+      cooler.scale.setScalar(0.84);
+      cooler.position.set(-0.415, 3.466, -0.52);
     }
     root.add(cooler);
     parts.push({
@@ -303,33 +309,33 @@ export async function buildDesktopPcSceneAsync(
     });
   }
 
-  // 5. Dual-Channel DDR5 RAM Kit (2 matched sticks seated in DIMM A2 & B2)
+  // 5. Corsair Vengeance RGB Pro DDR4 Dual-Channel Kit seated in ASUS B550-F DIMM A2 & B2
   const ram = resolved.get('ram');
   if (ram) {
-    tagNodeHierarchy(ram, 'ram', 'DDR5 RAM (Dual Channel)', 'الذاكرة العشوائية DDR5');
+    tagNodeHierarchy(ram, 'ram', 'Corsair Vengeance RGB Pro (DDR4 Dual Channel)', 'ذاكرة Corsair Vengeance DDR4');
     ram.rotation.x = Math.PI / 2;
-    ram.position.set(-0.1, 3.64, -0.62);
+    ram.position.set(0.34, 3.485, -0.56);
     root.add(ram);
     parts.push({
       componentId: 'ram',
-      labelEn: 'RAM (DDR5)',
-      labelAr: 'ذاكرة RAM',
+      labelEn: 'RAM (DDR4)',
+      labelAr: 'ذاكرة RAM (DDR4)',
       group: ram,
       basePosition: ram.position.clone(),
       explodeOffset: new THREE.Vector3(0.45, 0.32, 1.5),
     });
   }
 
-  // 6. M.2 2280 NVMe SSD (seated in primary M.2_1 slot directly above PCIe x16)
+  // 6. Samsung 990 Pro 1TB M.2 2280 NVMe SSD seated in primary B550-F M.2_1 slot
   const nvme = resolved.get('nvme');
   if (nvme) {
-    tagNodeHierarchy(nvme, 'nvme_ssd', 'M.2 2280 NVMe SSD', 'قرص M.2 NVMe SSD');
+    tagNodeHierarchy(nvme, 'nvme_ssd', 'Samsung 990 Pro 1TB M.2 2280 NVMe SSD', 'قرص Samsung 990 Pro NVMe SSD');
     nvme.rotation.x = Math.PI / 2;
-    nvme.position.set(-1.14, 2.9, -0.63);
+    nvme.position.set(-0.88, 2.72, -0.59);
     root.add(nvme);
     parts.push({
       componentId: 'nvme_ssd',
-      labelEn: 'M.2 NVMe SSD',
+      labelEn: 'M.2 NVMe SSD (990 Pro)',
       labelAr: 'قرص M.2 NVMe',
       group: nvme,
       basePosition: nvme.position.clone(),
@@ -337,15 +343,15 @@ export async function buildDesktopPcSceneAsync(
     });
   }
 
-  // 7. Dedicated Triple-Fan GPU (PCIe fingers at Z=-0.67, rear bracket flush at X=-2.15)
+  // 7. NVIDIA GeForce RTX 3080 Founders Edition (PCIe fingers seated in B550-F PCIe x16 slot, rear I/O flush at Meshify C rear wall)
   const gpu = resolved.get('gpu');
   if (gpu) {
-    tagNodeHierarchy(gpu, 'gpu', 'Dedicated Triple-Fan GPU', 'بطاقة الرسوميات (GPU)');
-    gpu.position.set(-0.56, 2.38, -0.05);
+    tagNodeHierarchy(gpu, 'gpu', 'NVIDIA GeForce RTX 3080 Founders Edition', 'بطاقة الرسوميات RTX 3080 FE');
+    gpu.position.set(-0.40, 2.365, 0.08);
     root.add(gpu);
     parts.push({
       componentId: 'gpu',
-      labelEn: 'Dedicated GPU',
+      labelEn: 'GPU (RTX 3080 FE)',
       labelAr: 'بطاقة الرسوميات (GPU)',
       group: gpu,
       basePosition: gpu.position.clone(),
@@ -353,13 +359,13 @@ export async function buildDesktopPcSceneAsync(
     });
   }
 
-  // 8. Modular ATX PSU (rotated inside lower PSU shroud, cables tucking toward +X)
+  // 8. Modular ATX PSU seated inside Meshify C lower PSU shroud
   const psu = resolved.get('psu');
   if (psu) {
     tagNodeHierarchy(psu, 'psu', '850W 80+ Gold Modular PSU', 'مزود الطاقة (PSU)');
     psu.rotation.y = Math.PI / 2;
-    psu.scale.setScalar(0.88);
-    psu.position.set(-1.32, 0.14, -0.04);
+    psu.scale.setScalar(0.86);
+    psu.position.set(-1.08, 0.16, -0.04);
     root.add(psu);
     parts.push({
       componentId: 'psu',
@@ -371,12 +377,12 @@ export async function buildDesktopPcSceneAsync(
     });
   }
 
-  // 9. 2.5" SATA SSD mounted on right motherboard-tray bulkhead
+  // 9. 2.5" SATA SSD mounted on Meshify C right tray bulkhead
   const sata = resolved.get('sata');
   if (sata) {
     tagNodeHierarchy(sata, 'sata_ssd', '2.5" SATA III SSD', 'قرص 2.5" SATA SSD');
     sata.rotation.x = Math.PI / 2;
-    sata.position.set(1.06, 2.28, -0.78);
+    sata.position.set(1.06, 2.25, -0.68);
     root.add(sata);
     parts.push({
       componentId: 'sata_ssd',
@@ -388,13 +394,13 @@ export async function buildDesktopPcSceneAsync(
     });
   }
 
-  // 10. 3.5" Mechanical HDD in lower front drive cage
+  // 10. 3.5" Mechanical HDD in Meshify C lower front drive cage
   const hdd = resolved.get('hdd');
   if (hdd) {
     tagNodeHierarchy(hdd, 'hdd', '3.5" Mechanical HDD', 'قرص ميكانيكي (HDD)');
     hdd.rotation.y = Math.PI / 2;
-    hdd.scale.setScalar(0.92);
-    hdd.position.set(1.16, 0.22, 0.02);
+    hdd.scale.setScalar(0.88);
+    hdd.position.set(0.92, 0.24, 0.02);
     root.add(hdd);
     parts.push({
       componentId: 'hdd',
@@ -406,96 +412,96 @@ export async function buildDesktopPcSceneAsync(
     });
   }
 
-  // 11. Combed Braided Sleeved Cables with Molded Keyed Connector Housings (24-pin ATX, 8-pin EPS, 12V-2x6 GPU, SATA Data)
+  // 11. Combed Braided Sleeved Cables routed through Meshify C rubber grommets to exact ASUS B550-F & RTX 3080 FE headers
   if (allow('atx_24pin')) {
     const cablesGrp = new THREE.Group();
     cablesGrp.name = 'hw_desktop_cables_root';
 
-    // 24-pin ATX Power Cable: PSU shroud grommet -> ATX board right-edge 24-pin receptacle (X=+0.34)
+    // 24-pin ATX Power Cable: PSU shroud -> Meshify C rubber grommet (X=+0.74) -> B550-F 24-pin header (+0.62, 3.32, -0.54)
     const atx24Grp = new THREE.Group();
     atx24Grp.name = 'hw_cable_atx24';
     addCombedCable(
       atx24Grp,
       [
-        new THREE.Vector3(-0.32, 0.72, -0.34),
-        new THREE.Vector3(0.46, 1.04, -0.76),
-        new THREE.Vector3(0.60, 2.72, -0.74),
-        new THREE.Vector3(0.52, 3.24, -0.64),
-        new THREE.Vector3(0.32, 3.24, -0.64),
+        new THREE.Vector3(-0.24, 0.72, -0.34),
+        new THREE.Vector3(0.68, 1.08, -0.76),
+        new THREE.Vector3(0.78, 2.86, -0.72),
+        new THREE.Vector3(0.74, 3.32, -0.58),
+        new THREE.Vector3(0.62, 3.32, -0.54),
       ],
       6,
-      0.014,
+      0.013,
       'z',
       mats.cableBraid,
       mats.mattePolymer,
       ['psu', 'motherboard'],
       true,
       cableMeshes,
-      [0.10, 0.12, 0.36]
+      [0.09, 0.11, 0.34]
     );
     tagNodeHierarchy(atx24Grp, 'atx_24pin', '24-Pin ATX Mainboard Power Cable', 'كابل الطاقة الرئيسي 24-Pin ATX');
     cablesGrp.add(atx24Grp);
 
-    // 8-pin EPS CPU Power Cable: PSU -> rear tray channel -> top-left CPU EPS header
+    // 8-pin EPS CPU Power Cable: PSU -> rear tray channel -> B550-F top-left EPS12V header (-1.22, 4.26, -0.54)
     const eps8Grp = new THREE.Group();
     eps8Grp.name = 'hw_cable_eps8';
     addCombedCable(
       eps8Grp,
       [
-        new THREE.Vector3(-0.48, 0.74, -0.52),
-        new THREE.Vector3(-1.46, 2.25, -0.86),
-        new THREE.Vector3(-1.68, 4.18, -0.78),
-        new THREE.Vector3(-1.54, 4.30, -0.66),
+        new THREE.Vector3(-0.38, 0.74, -0.52),
+        new THREE.Vector3(-1.26, 2.25, -0.82),
+        new THREE.Vector3(-1.34, 4.18, -0.74),
+        new THREE.Vector3(-1.22, 4.26, -0.54),
       ],
       4,
-      0.013,
+      0.012,
       'x',
       mats.cableBraid,
       mats.mattePolymer,
       ['psu', 'cpu'],
       true,
       cableMeshes,
-      [0.14, 0.09, 0.11]
+      [0.13, 0.08, 0.10]
     );
     tagNodeHierarchy(eps8Grp, 'atx_24pin', '8-Pin EPS12V CPU Power Cable', 'كابل طاقة المعالج 8-Pin EPS');
     cablesGrp.add(eps8Grp);
 
-    // 12V-2x6 PCIe GPU Power Cable: PSU shroud cutout -> clean front-edge sweep -> GPU power header
+    // NVIDIA 12-Pin Micro-Fit PCIe GPU Power Cable: emerges cleanly from beneath PSU shroud cutout -> RTX 3080 FE 12-pin header (-0.21, 2.40, 0.52)
     const gpuPwrGrp = new THREE.Group();
     gpuPwrGrp.name = 'hw_cable_pcie_gpu';
     addCombedCable(
       gpuPwrGrp,
       [
-        new THREE.Vector3(-0.14, 1.12, 0.42),
-        new THREE.Vector3(0.14, 1.62, 0.78),
-        new THREE.Vector3(0.14, 2.24, 0.78),
-        new THREE.Vector3(0.06, 2.44, 0.62),
+        new THREE.Vector3(-0.20, 0.88, 0.08),
+        new THREE.Vector3(-0.20, 1.24, 0.42),
+        new THREE.Vector3(-0.21, 1.98, 0.70),
+        new THREE.Vector3(-0.21, 2.40, 0.52),
       ],
       4,
-      0.013,
+      0.012,
       'x',
       mats.cableBraid,
       mats.mattePolymer,
       ['psu', 'gpu'],
       true,
       cableMeshes,
-      [0.14, 0.08, 0.12]
+      [0.11, 0.075, 0.10]
     );
-    tagNodeHierarchy(gpuPwrGrp, 'atx_24pin', '12V-2x6 GPU Power Cable', 'كابل طاقة بطاقة الرسوميات 12V-2x6');
+    tagNodeHierarchy(gpuPwrGrp, 'atx_24pin', '12-Pin PCIe GPU Power Cable', 'كابل طاقة بطاقة الرسوميات 12-Pin');
     cablesGrp.add(gpuPwrGrp);
 
-    // Flat Keyed SATA III Data Cable with molded L-key plugs at both ends
+    // Flat Keyed SATA III Data Cable: B550-F SATA ports (+0.60, 2.06, -0.54) -> right tray SATA SSD (+1.02, 2.02, -0.64)
     const sataGrp = new THREE.Group();
     sataGrp.name = 'hw_cable_sata';
     const sataPts = [
-      new THREE.Vector3(0.36, 2.02, -0.66),
-      new THREE.Vector3(0.74, 2.04, -0.74),
-      new THREE.Vector3(0.98, 1.98, -0.74),
+      new THREE.Vector3(0.60, 2.06, -0.54),
+      new THREE.Vector3(0.82, 2.05, -0.64),
+      new THREE.Vector3(1.02, 2.02, -0.64),
     ];
-    const sataCurve = createFlowPipe(sataPts, 0.018, mats.cableDataAccent);
-    const sataPlugA = createConnectorPlugHousing(0.09, 0.045, 0.11, mats.mattePolymer, mats.cableDataAccent);
+    const sataCurve = createFlowPipe(sataPts, 0.016, mats.cableDataAccent);
+    const sataPlugA = createConnectorPlugHousing(0.08, 0.042, 0.10, mats.mattePolymer, mats.cableDataAccent);
     sataPlugA.position.copy(sataPts[0]);
-    const sataPlugB = createConnectorPlugHousing(0.09, 0.045, 0.11, mats.mattePolymer, mats.cableDataAccent);
+    const sataPlugB = createConnectorPlugHousing(0.08, 0.042, 0.10, mats.mattePolymer, mats.cableDataAccent);
     sataPlugB.position.copy(sataPts[sataPts.length - 1]);
     sataGrp.add(sataCurve, sataPlugA, sataPlugB);
     cableMeshes.push({ mesh: sataCurve, endpoints: ['motherboard', 'sata_ssd'], isPower: false });
@@ -1019,10 +1025,10 @@ export async function buildMotherboardExplorerSceneAsync(
   };
   registerDirectSubgroups(board);
 
-  // For the externally authored ATX motherboard (single multi-material mesh), attach
-  // calibrated semantic interactive zones at the verified physical ATX landmarks.
+  // For the externally authored ASUS ROG Strix B550-F Gaming ATX motherboard, attach
+  // calibrated semantic interactive zones at the verified physical AM4/DDR4 ATX landmarks.
   if (parts.length === 0) {
-    tagNodeHierarchy(board, 'motherboard', 'ATX Motherboard PCB', 'اللوحة الأم (ATX)');
+    tagNodeHierarchy(board, 'motherboard', 'ASUS ROG Strix B550-F Gaming (ATX AM4)', 'اللوحة الأم ASUS B550-F (ATX)');
     const atxZones: Array<{
       name: string;
       cid: string;
@@ -1031,16 +1037,16 @@ export async function buildMotherboardExplorerSceneAsync(
       size: [number, number, number];
       pos: [number, number, number];
     }> = [
-      { name: 'hw_mb_cpu', cid: 'cpu', en: 'CPU Socket (LGA)', ar: 'مقبس المعالج (CPU Socket)', size: [0.58, 0.22, 0.62], pos: [-0.04, 0.2, -0.69] },
-      { name: 'hw_mb_vrm', cid: 'vrm', en: 'VRM Power Delivery & Heatsinks', ar: 'دائرة تنظيم الجهد (VRM)', size: [0.42, 0.38, 1.05], pos: [-0.62, 0.28, -0.78] },
-      { name: 'hw_mb_ram', cid: 'ram', en: '4× DDR5 DIMM Slots', ar: 'فتحات الذاكرة DIMM', size: [0.64, 0.42, 1.44], pos: [0.74, 0.28, -0.7] },
-      { name: 'hw_mb_pcie', cid: 'gpu', en: 'PCIe x16 Primary Slot', ar: 'فتحة PCIe x16 الرئيسية', size: [1.18, 0.2, 0.26], pos: [-0.46, 0.19, 0.28] },
-      { name: 'hw_mb_nvme', cid: 'nvme_ssd', en: 'M.2 NVMe Slot & Shield', ar: 'فتحة M.2 NVMe', size: [0.95, 0.16, 0.28], pos: [-0.42, 0.18, 0.68] },
-      { name: 'hw_mb_chipset', cid: 'chipset', en: 'Chipset (PCH) Heatsink', ar: 'شريحة اللوحة الأم (Chipset)', size: [0.72, 0.22, 0.68], pos: [0.58, 0.2, 0.96] },
-      { name: 'hw_mb_cmos', cid: 'cmos_battery', en: 'CR2032 CMOS Battery', ar: 'بطارية CMOS (CR2032)', size: [0.28, 0.16, 0.28], pos: [-0.85, 0.17, -0.06] },
-      { name: 'hw_mb_io', cid: 'front_panel', en: 'Rear I/O Shield & Ports', ar: 'منافذ الإدخال والإخراج الخلفية', size: [0.36, 0.48, 1.46], pos: [-1.18, 0.3, -0.68] },
-      { name: 'hw_mb_atx24', cid: 'atx_24pin', en: '24-Pin ATX Power Header', ar: 'مقبس طاقة 24-Pin ATX', size: [0.24, 0.26, 0.62], pos: [1.12, 0.22, -0.58] },
-      { name: 'hw_mb_sata', cid: 'sata_ssd', en: 'SATA III Data Ports', ar: 'منافذ SATA III', size: [0.26, 0.22, 0.48], pos: [1.12, 0.2, 0.84] },
+      { name: 'hw_mb_cpu', cid: 'cpu', en: 'AM4 CPU Socket (PGA 1331)', ar: 'مقبس المعالج AM4', size: [0.54, 0.22, 0.56], pos: [0.145, 0.2, -0.646] },
+      { name: 'hw_mb_vrm', cid: 'vrm', en: '12+2 Stage VRM & Heatsinks', ar: 'دائرة تنظيم الجهد (VRM)', size: [0.48, 0.44, 1.16], pos: [-0.66, 0.30, -0.82] },
+      { name: 'hw_mb_ram', cid: 'ram', en: '4× DDR4 DIMM Slots', ar: 'فتحات الذاكرة DDR4 DIMM', size: [0.54, 0.36, 1.44], pos: [0.85, 0.26, -0.665] },
+      { name: 'hw_mb_pcie', cid: 'gpu', en: 'PCIe 4.0 x16 SafeSlot', ar: 'فتحة PCIe 4.0 x16 الرئيسية', size: [1.22, 0.22, 0.24], pos: [-0.34, 0.2, 0.30] },
+      { name: 'hw_mb_nvme', cid: 'nvme_ssd', en: 'M.2_1 NVMe Slot & Heatsink', ar: 'فتحة M.2 NVMe ومشتت الحرارة', size: [0.98, 0.18, 0.28], pos: [-0.32, 0.18, 0.10] },
+      { name: 'hw_mb_chipset', cid: 'chipset', en: 'AMD B550 Chipset Heatsink', ar: 'شريحة AMD B550', size: [0.74, 0.24, 0.72], pos: [0.60, 0.22, 0.63] },
+      { name: 'hw_mb_cmos', cid: 'cmos_battery', en: 'CR2032 CMOS Battery', ar: 'بطارية CMOS (CR2032)', size: [0.28, 0.16, 0.28], pos: [0.10, 0.17, 0.71] },
+      { name: 'hw_mb_io', cid: 'front_panel', en: 'Pre-Mounted Rear I/O Shroud & Ports', ar: 'منافذ الإدخال والإخراج الخلفية', size: [0.36, 0.56, 1.48], pos: [-1.22, 0.34, -0.80] },
+      { name: 'hw_mb_atx24', cid: 'atx_24pin', en: '24-Pin ATX Power Header', ar: 'مقبس طاقة 24-Pin ATX', size: [0.24, 0.26, 0.60], pos: [1.16, 0.22, -0.50] },
+      { name: 'hw_mb_sata', cid: 'sata_ssd', en: '6× SATA III 6Gb/s Ports', ar: 'منافذ SATA III', size: [0.26, 0.22, 0.56], pos: [1.14, 0.2, 0.76] },
     ];
 
     for (const z of atxZones) {
@@ -1058,7 +1064,7 @@ export async function buildMotherboardExplorerSceneAsync(
 
     parts.push({
       componentId: 'motherboard',
-      labelEn: 'Motherboard (ATX)',
+      labelEn: 'ASUS ROG Strix B550-F (ATX)',
       labelAr: 'اللوحة الأم (ATX)',
       group: board,
       basePosition: board.position.clone(),
@@ -1070,29 +1076,29 @@ export async function buildMotherboardExplorerSceneAsync(
   const dataFlowGroup = new THREE.Group();
   const isAtx = formFactor === 'ATX';
   const cpuPos = isAtx
-    ? new THREE.Vector3(-0.04, 0.38, -0.69)
+    ? new THREE.Vector3(0.145, 0.42, -0.646)
     : new THREE.Vector3(formFactor === 'Mini-ITX' ? -0.1 : -0.2, 0.36, formFactor === 'Mini-ITX' ? -0.2 : -0.7);
   const ramPos = isAtx
-    ? new THREE.Vector3(0.74, 0.38, -0.7)
+    ? new THREE.Vector3(0.85, 0.42, -0.665)
     : new THREE.Vector3(cpuPos.x + 0.72, 0.36, cpuPos.z + 0.1);
   const pciePos = isAtx
-    ? new THREE.Vector3(-0.46, 0.38, 0.28)
+    ? new THREE.Vector3(-0.34, 0.42, 0.30)
     : new THREE.Vector3(-0.38, 0.36, formFactor === 'Mini-ITX' ? 0.64 : 0.48);
   const nvmePos = isAtx
-    ? new THREE.Vector3(-0.42, 0.38, 0.68)
+    ? new THREE.Vector3(-0.32, 0.42, 0.10)
     : new THREE.Vector3(-0.32, 0.36, (formFactor === 'Mini-ITX' ? 0.64 : 0.48) - 0.24);
   const chipPos = isAtx
-    ? new THREE.Vector3(0.58, 0.38, 0.96)
+    ? new THREE.Vector3(0.60, 0.42, 0.63)
     : new THREE.Vector3(formFactor === 'Mini-ITX' ? 0.42 : 0.76, 0.36, formFactor === 'Mini-ITX' ? 0.4 : 0.96);
   const sataPos = isAtx
-    ? new THREE.Vector3(1.12, 0.38, 0.84)
+    ? new THREE.Vector3(1.14, 0.42, 0.76)
     : new THREE.Vector3(formFactor === 'Mini-ITX' ? 0.8 : 1.15, 0.36, 0.45);
 
-  dataFlowGroup.add(createFlowPipe([cpuPos, new THREE.Vector3((cpuPos.x + ramPos.x) / 2, 0.52, cpuPos.z), ramPos], 0.032, mats.dataFlowCpuRam));
-  dataFlowGroup.add(createFlowPipe([cpuPos, new THREE.Vector3(cpuPos.x - 0.1, 0.56, (cpuPos.z + pciePos.z) / 2), pciePos], 0.036, mats.dataFlowCpuGpu));
-  dataFlowGroup.add(createFlowPipe([cpuPos, new THREE.Vector3(cpuPos.x, 0.48, nvmePos.z), nvmePos], 0.025, mats.dataFlowCpuGpu));
-  dataFlowGroup.add(createFlowPipe([cpuPos, new THREE.Vector3(0.28, 0.58, 0.15), chipPos], 0.03, mats.dataFlowChipset));
-  dataFlowGroup.add(createFlowPipe([chipPos, new THREE.Vector3((chipPos.x + sataPos.x) / 2, 0.46, (chipPos.z + sataPos.z) / 2), sataPos], 0.022, mats.dataFlowChipset));
+  dataFlowGroup.add(createFlowPipe([cpuPos, new THREE.Vector3((cpuPos.x + ramPos.x) / 2, 0.56, cpuPos.z), ramPos], 0.032, mats.dataFlowCpuRam));
+  dataFlowGroup.add(createFlowPipe([cpuPos, new THREE.Vector3((cpuPos.x + pciePos.x) / 2, 0.58, (cpuPos.z + pciePos.z) / 2), pciePos], 0.036, mats.dataFlowCpuGpu));
+  dataFlowGroup.add(createFlowPipe([cpuPos, new THREE.Vector3(cpuPos.x - 0.14, 0.52, nvmePos.z), nvmePos], 0.025, mats.dataFlowCpuGpu));
+  dataFlowGroup.add(createFlowPipe([cpuPos, new THREE.Vector3(0.38, 0.60, 0.02), chipPos], 0.03, mats.dataFlowChipset));
+  dataFlowGroup.add(createFlowPipe([chipPos, new THREE.Vector3((chipPos.x + sataPos.x) / 2, 0.50, (chipPos.z + sataPos.z) / 2), sataPos], 0.022, mats.dataFlowChipset));
 
   dataFlowGroup.visible = false;
   root.add(dataFlowGroup);
@@ -1113,11 +1119,11 @@ const ISOLATED_MESH_MAP: Record<string, { assetId: string; targetExtent: number;
   ram_ddr5: { assetId: 'ram_ddr5', targetExtent: 2.35, rotY: Math.PI / 2 },
   ram_ddr5_bare: { assetId: 'ram_ddr5_bare', targetExtent: 2.35, rotY: Math.PI / 2 },
   sodimm: { assetId: 'ram_sodimm', targetExtent: 2.15, rotY: 0 },
-  gpu: { assetId: 'gpu_triple_fan', targetExtent: 2.85, rotY: -0.25, rotX: -2.15 },
+  gpu: { assetId: 'gpu_triple_fan', targetExtent: 2.85, rotY: -0.32, rotX: 0.22 },
   cpu_cooler: { assetId: 'cooler_dual_tower', targetExtent: 2.35, rotY: -0.35 },
   aio_cooler: { assetId: 'cooler_aio_240', targetExtent: 2.75, rotY: 0 },
   psu: { assetId: 'psu_modular', targetExtent: 2.5, rotY: 0.35 },
-  nvme_ssd: { assetId: 'nvme_m2_2280', targetExtent: 2.25, rotY: 0 },
+  nvme_ssd: { assetId: 'nvme_m2_2280', targetExtent: 2.25, rotY: 0, rotX: 0.22 },
   sata_ssd: { assetId: 'sata_ssd_25', targetExtent: 2.1, rotY: 0 },
   hdd: { assetId: 'hdd_35', targetExtent: 2.35, rotY: 0 },
   case_fans: { assetId: 'case_fan_120', targetExtent: 2.2, rotY: 0 },
@@ -1142,25 +1148,26 @@ const ISOLATED_MESH_MAP: Record<string, { assetId: string; targetExtent: number;
 };
 
 const TEARDOWN_OFFSETS: Record<string, THREE.Vector3> = {
-  // GPU axial fan separation (external vinish.dev GPU) + internal CAD layers
-  Fan_1: new THREE.Vector3(0, 0, 0.055),
-  Fan_2: new THREE.Vector3(0, 0, 0.065),
+  // RTX 3080 FE modular flow-through fans + backplate/PCB/heatsink/shroud layers
+  Fan_1: new THREE.Vector3(0, 0.46, 0),
+  Fan_2: new THREE.Vector3(0, -0.46, 0),
   Fan_3: new THREE.Vector3(0, 0, 0.055),
-  td_gpu_backplate: new THREE.Vector3(0, 0.36, 0),
-  td_gpu_pcb: new THREE.Vector3(0, 0.11, 0),
+  td_gpu_backplate: new THREE.Vector3(0, 0.34, 0),
+  td_gpu_pcb: new THREE.Vector3(0, 0.12, 0),
   td_gpu_heatsink: new THREE.Vector3(0, -0.14, 0),
-  td_gpu_shroud: new THREE.Vector3(0, -0.4, 0),
+  td_gpu_shroud: new THREE.Vector3(0, -0.34, 0),
   // CPU Educational IHS delid cutaway (internal PGA/BGA models)
   td_cpu_ihs: new THREE.Vector3(0, 0.16, 0),
   td_cpu_die: new THREE.Vector3(0, 0.04, 0),
-  // RAM Dual-Stick separation (external vinish.dev kit) + internal heatspreader layers
-  Ram_Stick_1: new THREE.Vector3(-0.025, 0, 0),
-  Ram_Stick_2: new THREE.Vector3(0.025, 0, 0),
-  td_ram_spreader_l: new THREE.Vector3(-0.2, 0, 0),
-  td_ram_spreader_r: new THREE.Vector3(0.2, 0, 0),
-  td_ram_spine: new THREE.Vector3(0, 0.15, 0),
-  // NVMe Ribbed Aluminum Heatsink lift (external vinish.dev NVMe)
-  td_nvme_shield: new THREE.Vector3(0, 0.028, 0),
+  // RAM Dual-Stick separation (Corsair DDR4 & DDR5 kits) + heatspreader/diffuser/PCB layers
+  Ram_Stick_1: new THREE.Vector3(-0.08, 0, 0),
+  Ram_Stick_2: new THREE.Vector3(0.08, 0, 0),
+  td_ram_spreader_l: new THREE.Vector3(-0.14, 0.04, 0),
+  td_ram_spreader_r: new THREE.Vector3(0.14, 0.04, 0),
+  td_ram_spine: new THREE.Vector3(0, 0.14, 0),
+  td_ram_pcb: new THREE.Vector3(0, -0.04, 0),
+  // Samsung 990 Pro M.2 2280 NVMe front thermal label lift off PCB
+  td_nvme_shield: new THREE.Vector3(0, 0.08, 0),
   // HDD Internal Platter / Actuator Educational Cutaway (external vinish.dev HDD)
   td_hdd_cover: new THREE.Vector3(0, 0.052, 0),
   td_hdd_platters: new THREE.Vector3(0, 0.015, 0),
