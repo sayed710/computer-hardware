@@ -48,6 +48,9 @@ export const LibraryView: React.FC = () => {
   const [cpuVariant, setCpuVariant] = useState<CpuPackageVariant>('lga');
   const [ramVariant, setRamVariant] = useState<'ddr5' | 'bare' | 'ddr4'>('ddr5');
   const [wifiVariant, setWifiVariant] = useState<'pcie' | 'm2'>('pcie');
+  const [nvmeVariant, setNvmeVariant] = useState<'m2' | 'fw16_bay'>('m2');
+  const [displayVariant, setDisplayVariant] = useState<'display' | 'fw13_webcam' | 'fw13_laptop'>('display');
+  const [frontPanelVariant, setFrontPanelVariant] = useState<'io' | 'fw13_card'>('io');
   const [previewMode, setPreviewMode] = useState<'3d' | 'photo'>('3d');
 
   const filteredComponents = useMemo(() => {
@@ -101,8 +104,19 @@ export const LibraryView: React.FC = () => {
     if (activeComp.id === 'wifi_card') {
       return wifiVariant === 'm2' ? 'wifi_m2' : 'wifi_card';
     }
+    if (activeComp.id === 'nvme_ssd') {
+      return nvmeVariant === 'fw16_bay' ? 'expansion_bay' : 'nvme_ssd';
+    }
+    if (activeComp.id === 'laptop_display') {
+      if (displayVariant === 'fw13_webcam') return 'framework13_webcam';
+      if (displayVariant === 'fw13_laptop') return 'framework13_laptop';
+      return 'laptop_display';
+    }
+    if (activeComp.id === 'front_panel') {
+      return frontPanelVariant === 'fw13_card' ? 'framework13_expansion_card' : 'front_panel';
+    }
     return activeComp.meshId;
-  }, [activeComp, cpuVariant, ramVariant, wifiVariant]);
+  }, [activeComp, cpuVariant, ramVariant, wifiVariant, nvmeVariant, displayVariant, frontPanelVariant]);
 
   const hasTeardown = Boolean(activeComp && TEARDOWN_IDS.has(activeComp.id));
   const dimSpec = activeComp ? PHYSICAL_DIMENSION_SPECS[activeComp.id] : undefined;
@@ -395,6 +409,82 @@ export const LibraryView: React.FC = () => {
                   onClick={() => setWifiVariant(v.id)}
                   className={`px-2 py-0.5 rounded border ${
                     wifiVariant === v.id
+                      ? 'bg-sky-600 text-white border-sky-500'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {previewMode === '3d' && activeComp?.id === 'nvme_ssd' && (
+            <div className="flex items-center gap-0.5 text-[10px]">
+              {(
+                [
+                  { id: 'm2', label: 'M.2 2280' },
+                  { id: 'fw16_bay', label: 'FW16 Dual M.2 (OEM)' },
+                ] as const
+              ).map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  data-testid={`nvme-variant-${v.id}`}
+                  onClick={() => setNvmeVariant(v.id)}
+                  className={`px-2 py-0.5 rounded border ${
+                    nvmeVariant === v.id
+                      ? 'bg-sky-600 text-white border-sky-500'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {previewMode === '3d' && activeComp?.id === 'laptop_display' && (
+            <div className="flex items-center gap-0.5 text-[10px]">
+              {(
+                [
+                  { id: 'display', label: language === 'ar' ? 'الشاشة' : 'Panel' },
+                  { id: 'fw13_webcam', label: 'FW13 Webcam (OEM)' },
+                  { id: 'fw13_laptop', label: 'FW13 CAD' },
+                ] as const
+              ).map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  data-testid={`display-variant-${v.id}`}
+                  onClick={() => setDisplayVariant(v.id)}
+                  className={`px-1.5 py-0.5 rounded border ${
+                    displayVariant === v.id
+                      ? 'bg-sky-600 text-white border-sky-500'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {previewMode === '3d' && activeComp?.id === 'front_panel' && (
+            <div className="flex items-center gap-0.5 text-[10px]">
+              {(
+                [
+                  { id: 'io', label: 'Case I/O' },
+                  { id: 'fw13_card', label: 'FW13 Exp Card (OEM)' },
+                ] as const
+              ).map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  data-testid={`frontpanel-variant-${v.id}`}
+                  onClick={() => setFrontPanelVariant(v.id)}
+                  className={`px-2 py-0.5 rounded border ${
+                    frontPanelVariant === v.id
                       ? 'bg-sky-600 text-white border-sky-500'
                       : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
                   }`}

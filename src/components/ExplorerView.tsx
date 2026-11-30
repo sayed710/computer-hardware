@@ -29,6 +29,7 @@ import { HardwareViewport3D, ViewportMode } from '../three/HardwareViewport3D';
 import {
   CameraPreset,
   CpuPackageVariant,
+  DeviceAssemblyClassification,
   GraphicsQuality,
   LaptopProfile,
   LightingPreset,
@@ -80,13 +81,22 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
   const [focusTrigger, setFocusTrigger] = useState(0);
   const [cpuVariant, setCpuVariant] = useState<CpuPackageVariant>('lga');
   const [ramVariant, setRamVariant] = useState<RamModuleVariant>('heatspreader');
-  const [viewportTel, setViewportTel] = useState({
+  const [viewportTel, setViewportTel] = useState<{
+    hdriLoaded: boolean;
+    fallbackCount: number;
+    loadedGlbCount: number;
+    externalGlbCount: number;
+    verifiedOemGlbCount: number;
+    qualityClassification: string;
+    assemblyClassification: DeviceAssemblyClassification;
+  }>({
     hdriLoaded: false,
     fallbackCount: 0,
     loadedGlbCount: 0,
     externalGlbCount: 0,
     verifiedOemGlbCount: 0,
     qualityClassification: 'high-quality-external',
+    assemblyClassification: 'mixed-educational-assembly',
   });
   const stageRef = useRef<HTMLDivElement | null>(null);
 
@@ -225,25 +235,30 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
               }`}
               title={
                 language === 'ar'
-                  ? 'نماذج CAD رسمية معتمدة من Framework (CC BY 4.0) ونماذج PBR GLB خارجية (vinish.dev) مع إضاءة استوديو HDRI'
-                  : 'Official Framework Computer CAD (CC BY 4.0) & External PBR GLB models (vinish.dev) with CC0 Studio HDRI'
+                  ? 'تصنيف صريح لمصدر المشهد: تجميع Framework 13 CAD الرسمي (CC BY 4.0) مع لوحة داخلية مرجعية، أو نماذج PBR GLB خارجية (vinish.dev) مع مكونات تعليمية.'
+                  : 'Honest scene provenance: Framework 13 official CC BY 4.0 CAD chassis/battery + reference internals, or External PBR GLB + educational CAD parts.'
               }
             >
               {viewportTel.fallbackCount > 0
                 ? language === 'ar'
                   ? `وضع احتياطي (${viewportTel.fallbackCount})`
                   : `Fallback (${viewportTel.fallbackCount})`
-                : mode === 'laptop' && viewportTel.verifiedOemGlbCount > 0
-                  ? viewportTel.hdriLoaded
-                    ? 'Framework OEM CAD + PBR GLB · CC0 HDRI'
-                    : 'Framework OEM CAD + PBR GLB · Studio IBL'
-                  : viewportTel.externalGlbCount > 0
-                    ? viewportTel.hdriLoaded
-                      ? 'External PBR GLB (CC BY 4.0) · CC0 HDRI'
-                      : 'External PBR GLB (CC BY 4.0) · Studio IBL'
-                    : viewportTel.hdriLoaded
-                      ? 'CAD GLB · CC0 HDRI'
-                      : 'CAD GLB · Studio IBL'}
+                : (() => {
+                    const envTag = viewportTel.hdriLoaded ? 'CC0 HDRI' : 'Studio IBL';
+                    switch (viewportTel.assemblyClassification) {
+                      case 'verified-manufacturer-device':
+                        return `Framework OEM CAD (CC BY 4.0) · ${envTag}`;
+                      case 'mixed-oem-reference-assembly':
+                        return `Framework 13 OEM CAD + Ref Internals · ${envTag}`;
+                      case 'external-pbr-assembly':
+                        return `External PBR GLB (CC BY 4.0) · ${envTag}`;
+                      case 'mixed-educational-assembly':
+                        return `Mixed Educational Assembly · ${envTag}`;
+                      case 'educational-approximation':
+                      default:
+                        return `Educational CAD GLB · ${envTag}`;
+                    }
+                  })()}
             </span>
           </div>
 
@@ -304,6 +319,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                 <button
                   key={prof}
                   type="button"
+                  data-testid={`laptop-profile-${prof}`}
                   onClick={() => setLaptopProfile(prof)}
                   className={`px-2.5 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
                     scene.laptopProfile === prof
@@ -312,9 +328,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                   }`}
                 >
                   {prof === 'business'
-                    ? language === 'ar'
-                      ? 'أعمال'
-                      : 'Business'
+                    ? 'Framework 13'
                     : prof === 'gaming'
                       ? language === 'ar'
                         ? 'ألعاب'
@@ -333,6 +347,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                 <button
                   key={ff}
                   type="button"
+                  data-testid={`mobo-ff-${ff}`}
                   onClick={() => setMotherboardFormFactor(ff)}
                   className={`px-2.5 py-1 rounded-md font-mono font-medium transition-colors whitespace-nowrap ${
                     scene.motherboardFormFactor === ff
@@ -611,6 +626,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                   <span className="text-slate-600 dark:text-slate-400 font-medium">{bi(language, UI_STRINGS.controls.explode)}</span>
                   <input
                     type="range"
+                    data-testid="explode-slider"
                     min={0}
                     max={100}
                     value={Math.round(scene.explodeFactor * 100)}
@@ -625,6 +641,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                   <span className="text-sky-600 dark:text-sky-400 font-semibold">{bi(language, UI_STRINGS.controls.teardown)}</span>
                   <input
                     type="range"
+                    data-testid="teardown-slider"
                     min={0}
                     max={100}
                     value={Math.round(scene.componentExplodeFactor * 100)}
@@ -644,6 +661,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                   <span className="text-slate-600 dark:text-slate-400 font-medium">{bi(language, UI_STRINGS.controls.lidAngle)}</span>
                   <input
                     type="range"
+                    data-testid="lid-angle-slider"
                     min={0}
                     max={130}
                     value={scene.laptopLidAngle}
@@ -660,6 +678,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                 {mode !== 'motherboard' && !scene.isolatedComponentId && (
                   <button
                     type="button"
+                    data-testid="toggle-xray-btn"
                     onClick={() => updateScene({ xrayMode: !scene.xrayMode })}
                     className={`px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
                       scene.xrayMode
@@ -675,6 +694,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                   <>
                     <button
                       type="button"
+                      data-testid="toggle-side-panel-btn"
                       onClick={() => updateScene({ sidePanelRemoved: !scene.sidePanelRemoved })}
                       className={`px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
                         scene.sidePanelRemoved
@@ -686,6 +706,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                     </button>
                     <button
                       type="button"
+                      data-testid="toggle-cables-btn"
                       onClick={() =>
                         updateScene({
                           tracedComponentId:
@@ -707,6 +728,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                 {mode === 'laptop' && !scene.isolatedComponentId && (
                   <button
                     type="button"
+                    data-testid="toggle-bottom-cover-btn"
                     onClick={() => updateScene({ bottomCoverRemoved: !scene.bottomCoverRemoved })}
                     className={`px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
                       scene.bottomCoverRemoved
@@ -770,6 +792,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                   <button
                     key={preset}
                     type="button"
+                    data-testid={`camera-preset-${preset}`}
                     onClick={() => {
                       if (
                         mode === 'laptop' &&

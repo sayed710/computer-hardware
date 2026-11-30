@@ -190,43 +190,75 @@ test('evaluateSimulatedPost reports accurate POST stage failures and full pass',
   assert.equal(fullPass.bootStage, 'bios');
 });
 
-test('evaluateTroubleshootingAttempt grades systematic, lucky-guess, irrelevant-tool spamming, and unsafe actions accurately', () => {
+test('evaluateTroubleshootingAttempt grades systematic, lucky-guess, irrelevant-tool spamming, verification, and unsafe actions accurately', () => {
   const scenario = TROUBLESHOOTING_SCENARIOS[0];
   const correctAction = scenario.actions.find((a) => a.isCorrect && a.isSafe)!;
+  const correctVerif = scenario.verificationOptions.find((v) => v.isCorrect)!;
+  const wrongVerif = scenario.verificationOptions.find((v) => !v.isCorrect)!;
   const unsafeAction = TROUBLESHOOTING_SCENARIOS.flatMap((s) => s.actions).find((a) => !a.isSafe);
   const relevantTools = scenario.relevantTools!;
   const allTools = Object.keys(scenario.diagnostics) as Array<keyof typeof scenario.diagnostics>;
   const irrelevantTools = allTools.filter((t) => !relevantTools.includes(t));
 
-  const lucky = evaluateTroubleshootingAttempt(scenario, [], correctAction.id);
+  // Skipping Step 3 verification must NOT mark the ticket solved
+  const skippedVerif = evaluateTroubleshootingAttempt(scenario, relevantTools, correctAction.id, {}, null);
+  assert.equal(skippedVerif.solved, false);
+  assert.equal(skippedVerif.actionCorrect, true);
+  assert.equal(skippedVerif.verified, false);
+  assert.equal(skippedVerif.awaitingVerification, true);
+  assert.ok(skippedVerif.score <= 75);
+
+  // Choosing an ineffective verification check must NOT mark the ticket solved
+  const wrongVerifRes = evaluateTroubleshootingAttempt(scenario, relevantTools, correctAction.id, {}, wrongVerif.id);
+  assert.equal(wrongVerifRes.solved, false);
+  assert.equal(wrongVerifRes.actionCorrect, true);
+  assert.equal(wrongVerifRes.verified, false);
+  assert.equal(wrongVerifRes.awaitingVerification, true);
+  assert.equal(wrongVerifRes.methodologyGrade, 'needs-review');
+
+  // Lucky guess with valid verification
+  const lucky = evaluateTroubleshootingAttempt(scenario, [], correctAction.id, {}, correctVerif.id);
   assert.equal(lucky.solved, true);
+  assert.equal(lucky.verified, true);
   assert.equal(lucky.methodologyGrade, 'lucky-guess');
   assert.equal(lucky.score, 65);
 
-  const systematic = evaluateTroubleshootingAttempt(scenario, relevantTools, correctAction.id);
+  // Full systematic diagnosis + safe correct action + valid post-repair verification -> 100/100
+  const systematic = evaluateTroubleshootingAttempt(scenario, relevantTools, correctAction.id, {}, correctVerif.id);
   assert.equal(systematic.solved, true);
+  assert.equal(systematic.verified, true);
   assert.equal(systematic.methodologyGrade, 'systematic');
   assert.equal(systematic.score, 100);
   assert.equal(systematic.breakdown?.irrelevantUsed.length, 0);
+  assert.equal(systematic.breakdown?.verificationPassed, true);
 
   // Clicking ALL buttons including irrelevant distractors must score strictly lower than targeted relevant diagnostics
   assert.ok(irrelevantTools.length >= 2, 'Scenario must include distractor diagnostic tools');
-  const spammedAll = evaluateTroubleshootingAttempt(scenario, allTools, correctAction.id);
+  const spammedAll = evaluateTroubleshootingAttempt(scenario, allTools, correctAction.id, {}, correctVerif.id);
   assert.equal(spammedAll.solved, true);
   assert.ok(spammedAll.score < systematic.score, 'Spamming irrelevant tools must incur a precision penalty');
   assert.equal(spammedAll.methodologyGrade, 'needs-review');
   assert.equal(spammedAll.breakdown?.irrelevantUsed.length, irrelevantTools.length);
 
   // Clicking ONLY irrelevant tools must score lower than lucky-guess and never earn systematic
-  const onlyIrrelevant = evaluateTroubleshootingAttempt(scenario, irrelevantTools, correctAction.id);
+  const onlyIrrelevant = evaluateTroubleshootingAttempt(scenario, irrelevantTools, correctAction.id, {}, correctVerif.id);
   assert.equal(onlyIrrelevant.solved, true);
   assert.ok(onlyIrrelevant.score < 65);
   assert.equal(onlyIrrelevant.methodologyGrade, 'needs-review');
 
+  // Every scenario must define at least 1 correct and 1 distractor post-repair verification option
+  for (const sc of TROUBLESHOOTING_SCENARIOS) {
+    assert.ok(sc.verificationOptions.length >= 2, `${sc.id} must define verificationOptions`);
+    assert.ok(sc.verificationOptions.some((v) => v.isCorrect), `${sc.id} must have a correct verification option`);
+    assert.ok(sc.verificationOptions.some((v) => !v.isCorrect), `${sc.id} must have distractor verification options`);
+  }
+
   if (unsafeAction) {
     const owner = TROUBLESHOOTING_SCENARIOS.find((s) => s.actions.some((a) => a.id === unsafeAction.id))!;
-    const unsafeRes = evaluateTroubleshootingAttempt(owner, [], unsafeAction.id);
+    const ownerVerif = owner.verificationOptions.find((v) => v.isCorrect)!;
+    const unsafeRes = evaluateTroubleshootingAttempt(owner, [], unsafeAction.id, {}, ownerVerif.id);
     assert.equal(unsafeRes.safe, false);
+    assert.equal(unsafeRes.solved, false);
     assert.equal(unsafeRes.methodologyGrade, 'unsafe');
     assert.equal(unsafeRes.score, 0);
   }
@@ -348,14 +380,23 @@ test('evaluateSimulatedPost supports iGPU VGA pass, SATA boot storage, and no-st
 test('Troubleshooting engine deduplicates repeated diagnostic inspections and penalizes brute-force retries', () => {
   const scenario = TROUBLESHOOTING_SCENARIOS[0];
   const correctAction = scenario.actions.find((a) => a.isCorrect && a.isSafe)!;
+  const correctVerif = scenario.verificationOptions.find((v) => v.isCorrect)!;
   const relevantTools = scenario.relevantTools!;
 
   // Inspecting the same single relevant tool 4 times must score identically to inspecting it once (< 100)
-  const singleToolAttempt = evaluateTroubleshootingAttempt(scenario, [relevantTools[0]], correctAction.id);
+  const singleToolAttempt = evaluateTroubleshootingAttempt(
+    scenario,
+    [relevantTools[0]],
+    correctAction.id,
+    {},
+    correctVerif.id
+  );
   const duplicateToolAttempt = evaluateTroubleshootingAttempt(
     scenario,
     [relevantTools[0], relevantTools[0], relevantTools[0], relevantTools[0]],
-    correctAction.id
+    correctAction.id,
+    {},
+    correctVerif.id
   );
   assert.equal(duplicateToolAttempt.score, singleToolAttempt.score);
   assert.ok(duplicateToolAttempt.score < 100);
@@ -365,7 +406,8 @@ test('Troubleshooting engine deduplicates repeated diagnostic inspections and pe
     scenario,
     relevantTools,
     correctAction.id,
-    { incorrectCount: 2, unsafeCount: 0 }
+    { incorrectCount: 2, unsafeCount: 0 },
+    correctVerif.id
   );
   assert.equal(bruteForced.solved, true);
   assert.equal(bruteForced.methodologyGrade, 'needs-review');

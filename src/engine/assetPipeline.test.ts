@@ -5,6 +5,7 @@ import path from 'node:path';
 import { validateBytes } from 'gltf-validator';
 import { REAL_REFERENCE_PHOTOS, PHYSICAL_DIMENSION_SPECS } from '../data/referenceGallery';
 import { validatePcTargetPlacement } from './assemblyEngine';
+import { classifySceneAssembly } from '../three/assets/glbAssetLoader';
 
 const ROOT_DIR = process.cwd();
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
@@ -23,6 +24,7 @@ interface ManifestAsset {
   teardownLayers?: string[];
   triangles?: number;
   bytes?: number;
+  sha256?: string;
 }
 
 const VALID_CLASSIFICATIONS = new Set([
@@ -33,13 +35,13 @@ const VALID_CLASSIFICATIONS = new Set([
   'temporary-fallback',
 ]);
 
-test('Manifest v4.0.0 dynamically validates all 33 GLB binaries, Khronos gltf-validator compliance, and honest 5-tier provenance', async () => {
+test('Manifest v4.1.0 dynamically validates all 36 GLB binaries, Khronos gltf-validator compliance, SHA-256 hashes, and honest 5-tier provenance', async () => {
   const manifestPath = path.join(PUBLIC_DIR, 'models', 'manifest.json');
   assert.equal(fs.existsSync(manifestPath), true, 'public/models/manifest.json must exist');
 
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
-  assert.equal(manifest.schemaVersion, '4.0.0');
-  assert.ok(Array.isArray(manifest.assets) && manifest.assets.length >= 33, 'Manifest v4.0.0 must declare at least 33 assets');
+  assert.equal(manifest.schemaVersion, '4.1.0');
+  assert.ok(Array.isArray(manifest.assets) && manifest.assets.length >= 36, 'Manifest v4.1.0 must declare at least 36 assets');
   assert.equal(manifest.summary?.assetCount, manifest.assets.length, 'summary.assetCount must match assets.length');
   assert.equal(manifest.environmentHdri?.path, '/env/studio_small_09_1k.hdr');
   assert.ok(manifest.workbenchTextures?.diffuse, 'Manifest must document Poly Haven workbench diffuse texture');
@@ -85,6 +87,11 @@ test('Manifest v4.0.0 dynamically validates all 33 GLB binaries, Khronos gltf-va
       asset.meshToComponentMap && Object.keys(asset.meshToComponentMap).length > 0,
       `Empty meshToComponentMap in ${asset.id}`
     );
+    assert.match(
+      asset.sha256 || '',
+      /^[a-f0-9]{64}$/,
+      `Manifest asset ${asset.id} must record a valid 64-char SHA-256 hash`
+    );
 
     if (asset.qualityClassification === 'verified-manufacturer-reference') {
       verifiedOemCount += 1;
@@ -117,12 +124,18 @@ test('Manifest v4.0.0 dynamically validates all 33 GLB binaries, Khronos gltf-va
   assert.equal(manifest.summary?.externalAssetCount, externalCount);
   assert.equal(manifest.summary?.referenceBasedAssetCount, referenceBasedCount);
   assert.equal(manifest.summary?.internalAssetCount, internalCount);
-  assert.ok(verifiedOemCount >= 2, 'Must include at least 2 verified official Framework CAD assets');
+  assert.ok(verifiedOemCount >= 5, 'Must include at least 5 verified official Framework CAD assets');
   assert.ok(referenceBasedCount >= 3, 'Must include all 3 profile-specific irregular OEM-reference laptop boards');
 
   // Verify core multi-provider assets
   const byId = new Map((manifest.assets as ManifestAsset[]).map((a) => [a.id, a]));
-  for (const oemId of ['framework13_battery', 'framework16_expansion_bay']) {
+  for (const oemId of [
+    'framework13_laptop',
+    'framework13_battery',
+    'framework13_webcam',
+    'framework13_expansion_card',
+    'framework16_expansion_bay',
+  ]) {
     const entry = byId.get(oemId);
     assert.ok(entry, `Missing official Framework OEM asset: ${oemId}`);
     assert.equal(entry!.qualityClassification, 'verified-manufacturer-reference');
@@ -230,3 +243,42 @@ test('validatePcTargetPlacement rejects wrong target slots and misaligned orient
   const okRam = validatePcTargetPlacement('step-ram', afterCpu, 'motherboard', 0);
   assert.equal(okRam.valid, true);
 });
+
+test('classifySceneAssembly separates device-level vs component-level provenance honestly without leaking across profiles', () => {
+  // Coherent Framework 13 Reference Laptop (official FW13 chassis + official FW13 battery + reference-based board + external parts)
+  const fw13 = classifySceneAssembly([
+    'framework13_laptop',
+    'laptop_board_business',
+    'framework13_battery',
+    'ram_sodimm',
+    'nvme_m2_2280',
+    'wifi_m2_2230',
+    'laptop_cooling_module',
+  ]);
+  assert.equal(fw13.assemblyClassification, 'mixed-oem-reference-assembly');
+  assert.equal(fw13.verifiedOemGlbCount, 2);
+
+  // Generic Gaming Laptop (zero Framework parts grafted!)
+  const gaming = classifySceneAssembly([
+    'laptop_gaming',
+    'laptop_board_gaming',
+    'laptop_battery',
+    'ram_sodimm',
+    'nvme_m2_2280',
+    'wifi_m2_2230',
+    'laptop_cooling_module',
+  ]);
+  assert.equal(gaming.assemblyClassification, 'mixed-educational-assembly');
+  assert.equal(gaming.verifiedOemGlbCount, 0);
+
+  // Isolated verified official Framework component
+  const isoOem = classifySceneAssembly(['framework16_expansion_bay']);
+  assert.equal(isoOem.assemblyClassification, 'verified-manufacturer-device');
+  assert.equal(isoOem.verifiedOemGlbCount, 1);
+
+  // Isolated pure educational CAD component
+  const isoEdu = classifySceneAssembly(['hdd_35']);
+  assert.equal(isoEdu.assemblyClassification, 'educational-approximation');
+  assert.equal(isoEdu.verifiedOemGlbCount, 0);
+});
+

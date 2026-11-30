@@ -7,6 +7,7 @@ import {
   CameraPreset,
   CameraProjection,
   DesktopCoolerType,
+  DeviceAssemblyClassification,
   GraphicsQuality,
   Language,
   LaptopProfile,
@@ -15,7 +16,7 @@ import {
   ThemeMode,
   ViewingMode,
 } from '../types/hardware';
-import { getAssetLoadTelemetry } from './assets/glbAssetLoader';
+import { classifySceneAssembly, getAssetLoadTelemetry } from './assets/glbAssetLoader';
 import { createProceduralTextures, ProceduralTextures } from './textures';
 import { createMaterialLibrary, HardwareMaterialLibrary } from './materials';
 import {
@@ -70,6 +71,7 @@ export interface HardwareViewport3DProps {
     externalGlbCount: number;
     verifiedOemGlbCount: number;
     qualityClassification: string;
+    assemblyClassification: DeviceAssemblyClassification;
   }) => void;
   testId?: string;
 }
@@ -273,6 +275,8 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
   const [loadedAssetCount, setLoadedAssetCount] = useState(0);
   const [hdriLoaded, setHdriLoaded] = useState(false);
   const [fallbackCount, setFallbackCount] = useState(0);
+  const [assemblyClassification, setAssemblyClassification] =
+    useState<DeviceAssemblyClassification>('mixed-educational-assembly');
 
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -365,13 +369,16 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
           isHdriActive = true;
           setHdriLoaded(true);
           const tel = getAssetLoadTelemetry();
+          const sceneTel = classifySceneAssembly(builtScene ? builtScene.loadedAssetIds : []);
+          setAssemblyClassification(sceneTel.assemblyClassification);
           propsRef.current.onTelemetryUpdate?.({
             hdriLoaded: true,
             fallbackCount: tel.fallbackAssetIds.length,
-            loadedGlbCount: tel.loadedGlbIds.length,
-            externalGlbCount: tel.externalGlbIds.length,
-            verifiedOemGlbCount: tel.verifiedOemGlbIds.length,
+            loadedGlbCount: sceneTel.loadedGlbCount,
+            externalGlbCount: sceneTel.externalGlbCount,
+            verifiedOemGlbCount: sceneTel.verifiedOemGlbCount,
             qualityClassification: tel.qualityClassification,
+            assemblyClassification: sceneTel.assemblyClassification,
           });
           requestRender();
         } catch {
@@ -742,7 +749,8 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         const hiddenSet = new Set(p.hiddenComponentIds ?? []);
         const showLaptopInternals =
           p.mode === 'laptop' && (curBottomSlide > 0.04 || curExplode > 0.04 || Boolean(p.xrayMode));
-        const deckLiftY = p.mode === 'laptop' ? curBottomSlide * 0.16 : 0;
+        const useDeckLift = p.mode === 'laptop' && !builtScene.lidPivot?.userData.noDeckLift;
+        const deckLiftY = useDeckLift ? curBottomSlide * 0.16 : 0;
 
         for (const part of builtScene.parts) {
           if (part.isRemovablePanel) {
@@ -751,7 +759,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
               part.group.position.copy(part.basePosition);
               part.group.position.z += curPanelSlide * 2.0;
             } else if (p.mode === 'laptop') {
-              part.group.visible = showLaptopInternals && curBottomSlide < 0.96;
+              part.group.visible = (part.isInternalLaptopBay ? showLaptopInternals : true) && curBottomSlide < 0.96;
               part.group.position.copy(part.basePosition);
               part.group.position.y -= curBottomSlide * 1.65;
             }
@@ -849,8 +857,12 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     function publishMetrics(renderMs: number) {
       const p = propsRef.current;
       const tel = getAssetLoadTelemetry();
+      const sceneAssetIds = builtScene ? builtScene.loadedAssetIds : [];
+      const sceneTel = classifySceneAssembly(sceneAssetIds);
       (window as unknown as Record<string, unknown>).__HARDWARELAB_METRICS__ = {
         mode: p.isolatedMeshKey ? 'isolated' : p.mode,
+        laptopProfile: p.laptopProfile ?? 'business',
+        motherboardFormFactor: p.motherboardFormFactor ?? 'ATX',
         isolatedMeshKey: p.isolatedMeshKey ?? null,
         quality: activeQuality,
         viewingMode: p.viewingMode ?? 'study',
@@ -858,9 +870,14 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         hdriActive: isHdriActive,
         hdriPath: isHdriActive ? STUDIO_HDRI_PATH : 'procedural-fallback',
         manifestVersion: tel.manifestVersion,
-        loadedGlbCount: tel.loadedGlbIds.length,
-        externalGlbCount: tel.externalGlbIds.length,
-        internalGlbCount: tel.internalGlbIds.length,
+        sceneLoadedAssetIds: sceneAssetIds,
+        loadedGlbCount: sceneTel.loadedGlbCount,
+        externalGlbCount: sceneTel.externalGlbCount,
+        verifiedOemGlbCount: sceneTel.verifiedOemGlbCount,
+        referenceBasedGlbCount: sceneTel.referenceBasedGlbCount,
+        internalGlbCount: sceneTel.internalGlbCount,
+        assemblyClassification: sceneTel.assemblyClassification,
+        globalLoadedGlbCount: tel.loadedGlbIds.length,
         qualityClassification: tel.qualityClassification,
         fallbackAssetIds: tel.fallbackAssetIds,
         triangles: renderer.info.render.triangles,
@@ -1089,15 +1106,18 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         builtScene = nextScene;
         contentHolder.add(builtScene.root);
         const tel = getAssetLoadTelemetry();
+        const sceneTel = classifySceneAssembly(builtScene.loadedAssetIds);
         setLoadedAssetCount(builtScene.loadedAssetIds.length);
         setFallbackCount(tel.fallbackAssetIds.length);
+        setAssemblyClassification(sceneTel.assemblyClassification);
         propsRef.current.onTelemetryUpdate?.({
           hdriLoaded: isHdriActive,
           fallbackCount: tel.fallbackAssetIds.length,
-          loadedGlbCount: tel.loadedGlbIds.length,
-          externalGlbCount: tel.externalGlbIds.length,
-          verifiedOemGlbCount: tel.verifiedOemGlbIds.length,
+          loadedGlbCount: sceneTel.loadedGlbCount,
+          externalGlbCount: sceneTel.externalGlbCount,
+          verifiedOemGlbCount: sceneTel.verifiedOemGlbCount,
           qualityClassification: tel.qualityClassification,
+          assemblyClassification: sceneTel.assemblyClassification,
         });
         setLoadingModels(false);
 
@@ -1416,6 +1436,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       data-camera-projection={cameraProjection}
       data-viewing-mode={viewingMode}
       data-workbench-mode={workbenchMode ? 'true' : 'false'}
+      data-assembly-classification={assemblyClassification}
       className="relative w-full h-full overflow-hidden select-none"
     >
       {/* Dedicated isolated container for Three.js WebGL canvas */}

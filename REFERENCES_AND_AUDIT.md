@@ -1,73 +1,70 @@
-# Technical Audit, Verification Report & Owner-Intervention Guide (v4.0.0)
+# Technical Audit, Verification Report & Readiness Assessment (v4.1.0)
 
-This audit records the **verified results** of the **Advanced Cloud Toolchain, Photorealism & Hardware Accuracy** upgrade (`Manifest v4.0.0`), including cloud-only STEP-to-GLB CAD integration, Khronos `gltf-validator` compliance across all 33 GLBs, laptop internals reconstruction, virtual workbench PBR integration, troubleshooting methodology precision scoring, live headless Chromium visual verification, and a consolidated Owner-Intervention Report for optional external platforms.
-
----
-
-## 1. Cloud-Only 3D Asset & Validation Toolchain (Zero Blender Required)
-
-Installed as `devDependencies` (synced in `package-lock.json` for `npm ci`) and executed 100% inside Node.js / WASM:
-
-- **`occt-import-js`** (OpenCASCADE WASM): Direct STEP AP214 (`.stp`) B-Rep CAD tessellation to indexed triangle meshes without Blender or FreeCAD.
-- **`@gltf-transform/core`**, **`@gltf-transform/extensions`**, **`@gltf-transform/functions`**, **`@gltf-transform/cli`**, **`meshoptimizer`** (`MeshoptSimplifier`): Vertex welding, clean topology simplification, deduplication, pruning, and linear PBR material calibration.
-- **`gltf-validator`** (Official Khronos glTF 2.0 Validator): Automated zero-error schema/binary compliance verification (`scripts/validateGlbAssets.ts`), wired into both `src/engine/assetPipeline.test.ts` and `.github/workflows/ci.yml`.
-- **`sharp`**: High-efficiency JPEG optimization for Poly Haven CC0 American Walnut workbench PBR maps (`walnut_diff_1k.jpg` 79 KB, `walnut_nor_1k.jpg` 20 KB, `walnut_rough_1k.jpg` 140 KB).
-- **`three/addons/libs/meshopt_decoder.module.js`**: Registered on `GLTFLoader` in `src/three/assets/glbAssetLoader.ts` for future `EXT_meshopt_compression` assets.
+This audit records the verified engineering results of the **v4.1.0 Final Engineering Remediation & Coherent Hardware Realism** release: fixing the CI `browser-smoke` failure, upgrading to a coherent official **Framework Laptop 13** mechanical CAD reference laptop, eliminating mixed-device Framework cross-grafting, upgrading desktop cable connector housings, implementing mandatory Troubleshooting Step 3 post-repair verification, and executing a strict headless Chromium visual verification gate.
 
 ---
 
-## 2. Multi-Provider Expansion & Laptop Internals Reconstruction
+## 1. P0 Remediation — CI `browser-smoke` Fix & Comprehensive Browser Regression Suite
 
-1. **Official Framework Computer Inc. CAD Integration (`verified-manufacturer-reference`, CC BY 4.0)**:
-   - `framework13_battery.glb` (`FWKNAQ9_G01_20210911.stp`, `27,854` tris, `1,137 KB`, `240 × 8 × 101 mm`, `9` draw calls) — Exposes all 4 contoured Li-Po pouch cells, green BMS PCB, molded frame, captive M2 stainless screws, NTC thermistor, Kapton strip, and 10-pin harness. Mounted inside all 3 Laptop Explorer profiles AND showcased in Component Library 360° macro inspection.
-   - `framework16_expansion_bay.glb` (`FW_SSD_PCB_REF_DESIGN_0.stp`, `22,666` tris, `910 KB`, `119 × 6 × 73 mm`, `7` draw calls) — Official notched Dual M.2 2280 NVMe Expansion Bay PCB with dual mounted SSDs, precision M-Key sockets, brass standoffs, inductors, and gold interposer blocks. Mounted in the Gaming Laptop rear Expansion Bay.
-   - *Honest WASM Boundary*: `Framework_Laptop_16_Mainboard_3D.stp` (94 MB, 203 open ECAD sub-assemblies) exceeds the 2 GB OpenCASCADE WASM tessellation heap (`tris = 0`) and was honestly excluded rather than faked.
-2. **Three Distinct Irregular-Contour OEM-Reference Laptop Mainboards (`high-fidelity-reference-based`)**:
-   - Replaced the single uniform rectangular laptop internal board with 3 architecturally distinct `ExtrudeGeometry` PCB layouts (`laptop_board_gaming.glb`, `laptop_board_business.glb`, `laptop_board_ultrabook.glb`) featuring twin/single centrifugal blower cutouts, discrete mobile GPU + 6× GDDR6 VRAM (gaming), 4 modular USB-C ports (business), L-shaped HDI board + soldered LPDDR5X (ultrabook), VRM phases, gold standoff bosses, FFC ZIF ribbons, coax Wi-Fi leads, and stereo acoustic speakers.
-3. **Optional Virtual Workbench Mode**:
-   - Toggleable oiled American Walnut PBR tabletop (Poly Haven CC0) + 1024×768 procedural anti-static ESD repair mat with screw-organizer cells and brass grounding snap (`toggle-workbench-btn`). Automatically hides whenever the camera orbits below `y < -0.12` so underside laptop teardown views remain 100% unobstructed.
+- **Root Cause of CI Failure (Run `46382683573`)**: `scripts/browserSmokeCheck.mjs` imported `'playwright'` while `playwright` was absent from `package.json` and `package-lock.json` (`ERR_MODULE_NOT_FOUND`), and `.github/workflows/ci.yml` used unpinned `npx --yes playwright`.
+- **Verified Fix**:
+  - Pinned `playwright` in `package.json` `devDependencies` and synced `package-lock.json` via `npm install --package-lock-only`.
+  - Updated `.github/workflows/ci.yml` to run workspace-pinned `npx playwright install --with-deps chromium`, validate all 36 GLBs, run all 20 unit/asset tests, execute the upgraded browser regression suite, and upload `.playwright-artifacts/` on failure via `actions/upload-artifact@v4`.
+  - Upgraded `scripts/browserSmokeCheck.mjs` to verify non-blank WebGL canvas pixels, live `window.__HARDWARELAB_METRICS__`, Desktop controls & Workbench, all 3 Laptop profiles (proving `verifiedOemGlbCount === 2` on Framework 13 and `verifiedOemGlbCount === 0` on Gaming/Ultrabook), Motherboard ATX/mATX/ITX, Component Library OEM CAD macro variants (`framework16_expansion_bay`, `framework13_webcam`, `framework13_expansion_card`) & GPU teardown, PC Builder, Laptop Disassembly, Troubleshooting Step 3 verification gate, and AR/EN `localStorage` reload persistence with **`0` console errors, `0` uncaught page errors, and `0` failed HTTP requests**.
 
 ---
 
-## 3. Khronos `gltf-validator` Audit & Automated Regression Checks
+## 2. Coherent Authentic Reference Laptop & Mixed-Device Remediation
 
-- **Caught & Fixed Real glTF 2.0 Errors**: Running `scripts/validateGlbAssets.ts` caught 3 `EMPTY_ENTITY` errors left behind in `cpu_desktop.glb` (2) and `ram_ddr5.glb` (1) after v3.0.0 display-stand stripping; remediated cleanly with `@gltf-transform/functions` `prune()` + `dedup()`.
-- **Current Validation Score (`Manifest v4.0.0`)**: **33 / 33 GLBs PASS — `370,411` triangles, `17.49 MB`, `0` errors, `0` warnings**.
-- **Troubleshooting Methodology Upgrade (Section 24)**: All 9 help-desk scenarios in `src/data/troubleshooting.ts` now pair relevant diagnostic tools with realistic irrelevant/distractor tools. `evaluateTroubleshootingAttempt()` applies a precision penalty (`-10` per irrelevant tool, up to `-25`) and downgrades tool-spamming attempts to `'needs-review'`, displaying a transparent post-submission precision breakdown.
-- **Unit & Asset Pipeline Tests**: `npx --yes tsx --test src/engine/labEngines.test.ts src/engine/assetPipeline.test.ts` → **19 / 19 passing (`0` failures)** (including live Khronos `gltf-validator` checks on all 33 GLBs).
-- **CI Regression Pipeline (`.github/workflows/ci.yml`)**: `verify` job runs `npm ci`, `npm run lint`, `scripts/validateGlbAssets.ts`, all 19 tests, and `npm run build`; dedicated `browser-smoke` job runs `scripts/browserSmokeCheck.mjs` in headless Playwright Chromium.
-
----
-
-## 4. Visual Verification Rounds (Headless Chromium 1440×900, `playwright-cli`)
-
-- **Round 1 Findings**:
-  1. Official `framework13_battery.glb` appeared overly bright flat-grey because its outer `E01`/`E03` shrink-wrap sheets covered the 4 Li-Po cells and used non-linearized bright albedo factors.
-  2. Virtual Walnut Workbench tabletop looked washed-out pale beige under bright studio HDRI (`envMapIntensity: 0.85`).
-  3. Minor rim overlap on `framework16_expansion_bay` (`z = -0.96`) and `wifi_card` (`x = -1.32`) inside the laptop cavity.
-- **Round 2 Verification (`v4_r2_*.png`)**:
-  - Confirmed all 3 fixes visually: 4 distinct contoured dark-graphite Li-Po cells + molded retention frame + captive steel screws cleanly visible in both Gaming Laptop interior and isolated 360° macro; warm oiled dark American Walnut tabletop with crisp ESD repair mat; clean millimeter seating of Expansion Bay Dual-SSD and Wi-Fi card; **`0` console errors, `0` console warnings**, HTTP **`200 OK`** on all GLBs, HDRI, and workbench PBR textures.
+1. **Coherent Framework Laptop 13 Reference (`business` profile -> labeled `Framework 13`)**:
+   - Converted official Framework Computer Inc. `FRAMEWORK_LAPTOP_13_3D_CAD.stp` (`20.8 MB`, CC BY 4.0) via cloud/Node-only `occt-import-js` into `public/models/chassis/framework13_laptop.glb` (`84,912` tris, `2,667 KB`, `16` draw calls, `297 × 18 × 229 mm`, `0` Khronos errors/warnings), articulated into:
+     - `hw_laptop_deck` (CNC aluminum C-cover, 78 ANSI keycaps, matte glass touchpad, fingerprint power button, 4 modular Expansion Cards)
+     - `hw_laptop_lid_pivot -> hw_laptop_lid` (CNC aluminum A-cover, chrome Framework gear logo, 13.5" 3:2 matte LCD, bezel, red hardware webcam/mic privacy switches, hinges)
+     - `hw_laptop_bottom` (removable CNC aluminum D-cover + expansion-card release latches)
+   - Paired cleanly with the 1:1 official `framework13_battery.glb` (`27,854` tris) and cavity-matched `laptop_board_business.glb` (`1,216` tris, with dark anodized keyboard EMI midframe shield).
+   - Reported honestly as `mixed-oem-reference-assembly` (`Framework 13 OEM CAD + Ref Internals · CC0 HDRI`).
+2. **Eliminated Mixed-Device Cross-Grafting**:
+   - Removed `framework16_expansion_bay.glb` from generic `laptop_gaming` (now runs native dual M.2 2280 + gaming board + 90Wh educational battery, `verifiedOemGlbCount === 0`, `mixed-educational-assembly`).
+   - Removed `framework13_battery.glb` from generic `laptop_gaming` and `laptop_ultrabook` (`verifiedOemGlbCount === 0`, `mixed-educational-assembly`).
+   - Made all 5 official Framework OEM CAD models (`framework13_laptop`, `framework13_battery`, `framework13_webcam`, `framework13_expansion_card`, `framework16_expansion_bay`) directly inspectable in Component Library 360° macro mode (`verified-manufacturer-device`).
+3. **Desktop Cable & Connector Realism**:
+   - Added keyed molded connector plug housings + locking latches at **both ends** of Desktop PC `24-pin ATX`, `8-pin EPS`, `12V-2x6 GPU`, and `SATA Data` cables (`hw_cable_atx24`, `hw_cable_eps8`, `hw_cable_pcie_gpu`, `hw_cable_sata`).
 
 ---
 
-## 5. Consolidated Owner-Intervention Report (Optional Manual Upgrades)
+## 3. Troubleshooting Step 3: Mandatory Post-Repair Verification Stage
 
-No paid APIs, subscriptions, or authenticated third-party downloads were activated automatically. If you later choose to expand the library with manually downloaded third-party models, here are the verified platform requirements:
+- Added bilingual `verificationOptions` (1 effective post-repair check + 2 realistic weak/irrelevant checks) across all 9 scenarios in `src/data/troubleshooting.ts`.
+- Enforced Step 3 in `src/engine/troubleshootingEngine.ts` and `src/components/TroubleshootingLabView.tsx`: skipping verification or picking an ineffective check prevents `solved: true` (`verified: false`) and provides targeted educational feedback.
+- Verified in both `src/engine/labEngines.test.ts` (unit tests) and `scripts/browserSmokeCheck.mjs` (live browser flow).
 
-### A. Sketchfab Data API v3 (Authenticated Download Requirements)
-- **Why not automated**: `GET https://api.sketchfab.com/v3/models/{uid}/download` strictly requires an end-user **OAuth 2.0 Bearer token** (`Authorization: Bearer <token>`). Keyless or server-to-server downloads are blocked by Sketchfab.
-- **How to enable if desired**: Register a free Sketchfab account and create an OAuth app at `https://sketchfab.com/developers/oauth`. The download endpoint returns short-lived (300s) signed S3 archive URLs (`.zip` containing glTF + textures).
-- **Curated Candidate URLs for Optional Manual Download & Decimation** (always verify CC BY / CC0 license & reduce below ~150K tris with `@gltf-transform/cli simplify` before placing in `/public/models/`):
-  - Desktop PC (high-poly showcase, requires decimation): `https://sketchfab.com/3d-models/custom-gaming-pc-1a24273417534f69afa0f7c62b643ffc` (1.04M faces)
-  - Desktop PC (ultra-high-poly, requires heavy decimation): `https://sketchfab.com/3d-models/gaming-computer-7cf383ddfe9047f89435b4fc2a6e1053` (3.64M faces)
-  - *Not recommended*: `493991ea5fe64a67b084bc0b1710cb08` (single unseparated 731K-face photogrammetry scan; inferior to our current multi-part Framework CAD + OEM-reference laptop internals).
+---
 
-### B. Commercial AI 3D Generation APIs (Evaluated & Not Activated)
-- **Meshy AI**: API access requires a paid **Pro / Studio** subscription (free tier is web-UI only and outputs CC BY 4.0). Not suitable for precision hardware PCB/port tolerances.
-- **Tripo3D**: Pay-as-you-go credit billing (~$0.01/credit). Not activated per zero-paid-API constraint; organic AI meshes lack accurate mechanical tolerances for pinouts, M.2 keying, and DIMM latches.
+## 4. Measured Verification Metrics & Visual Inspection Gate
 
-### C. Zero-Code Drop-In Workflow for Future Models
-To swap in any manually downloaded `.glb`:
-1. Optimize and validate locally/in-cloud: `npx gltf-transform optimize input.glb public/models/.../target.glb` and `npx --yes tsx scripts/validateGlbAssets.ts`.
-2. Update the asset entry (`path`, `author`, `license`, `sourceUrl`, `qualityClassification`, `meshToComponentMap`) in `public/models/manifest.json`.
-3. Re-run `npx --yes tsx --test src/engine/assetPipeline.test.ts` to verify compliance.
+| Gate | Command | Measured Result |
+|---|---|---|
+| **TypeScript Lint** | `npm run lint` (`tsc --noEmit`) | **PASS** (`0` errors) |
+| **Khronos glTF 2.0 Validation** | `npx --yes tsx scripts/validateGlbAssets.ts` | **36 / 36 GLBs PASS** (`464,946` tris, `20.44 MB`, `0` errors, `0` warnings) |
+| **Unit & Asset Pipeline Tests** | `npx --yes tsx --test src/engine/labEngines.test.ts src/engine/assetPipeline.test.ts` | **20 / 20 PASS** (`0` failures) |
+| **Production Build** | `npm run build` | **PASS** |
+| **Browser Regression Suite** | `node scripts/browserSmokeCheck.mjs` | **7 / 7 Suites PASS** (`0` console errors, `0` page errors, `0` HTTP ≥ 400; Desktop `149,498` tris / `186` draws; Framework 13 `85,056` tris / `2` OEM GLBs; Gaming & Ultrabook `0` OEM GLBs) |
+
+### Visual Inspection Critique & Fixes Applied (Headless Chromium 1440×900)
+- **Round 1 Defects Caught**:
+  1. `framework13_battery` BMS top edge (`y = 0.096`) protruded slightly upward through the recessed glass touchpad pocket when internals were visible.
+  2. Underside Framework 13 teardown exposed raw grey keycap undersides between the mainboard and battery.
+- **Round 2 Defect Caught & Fixed**:
+  3. Substring `name.includes('D_COVER')` accidentally matched `GFW00_3H_NB_ID_COVER` (the top A-cover shell) and `GFW00_3H_NB_ID_COVER_LOGO`, placing the A-cover into `hw_laptop_bottom` when closed. Fixed to match `ID_D_COVER` strictly for bottom D-cover and `ID_COVER` / `ID_COVER_LOGO` for `hw_laptop_lid`.
+- **Final Visual Verification**: Confirmed clean CNC aluminum Framework 13 exterior (78-key ANSI keyboard, crisp opaque touchpad with zero clipping, red hardware privacy switches, rear CNC A-cover with chrome Framework gear logo), museum-grade underside teardown with dark anodized EMI midframe shield + 1:1 Framework 13 battery, clean native Gaming laptop teardown, Desktop molded cable plugs, Component Library Framework 16 Dual M.2 macro, and Troubleshooting Step 3 RTL UI.
+
+---
+
+## 5. Remaining Approximations & Readiness Assessment
+
+- **Honest Remaining Approximations**:
+  - `laptop_board_business.glb` is a cavity-matched reference mainboard (`high-fidelity-reference-based`), not an official ECAD mainboard STEP export (because official ECAD STEP mainboards exceed OpenCASCADE WASM's 2 GB browser/Node heap).
+  - Gaming (`laptop_gaming`) and Ultrabook (`laptop_ultrabook`) profiles remain `mixed-educational-assembly` composites of external `vinish.dev` shells and reference-based/educational internals.
+  - Micro-ATX (`motherboard_matx`) and Mini-ITX (`motherboard_itx`) remain `educational-approximation` CAD GLBs.
+- **Reproducible Pipeline**: Run `npx --yes tsx scripts/convertFrameworkCad.ts --download --cleanup` to re-fetch and rebuild all 5 official Framework STEP CAD assets + 3 reference boards from scratch with SHA-256 checksums and Khronos validation (zero Blender required).
+- **Readiness**: All P0/P1/P2 engineering deliverables, Khronos validation (36/36), unit tests (20/20), browser regression suite (7/7), and visual checks are verified and passing cleanly.

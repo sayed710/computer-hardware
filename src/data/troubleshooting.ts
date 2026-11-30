@@ -61,6 +61,44 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
         feedback: { ar: 'صحيح! فحص أبسط الاحتمالات (سلك الطاقة والمفتاح الخلفي) حل المشكلة خلال ثوانٍ دون تكلفة.', en: 'Correct! Verifying basic physical power delivery resolved the issue immediately with zero parts swapped.' },
       },
     ],
+    verificationOptions: [
+      {
+        id: 'ver-power-post-boot',
+        label: {
+          ar: 'التحقق من إضاءة Standby LED والضغط على زر التشغيل وتأكيد اجتياز POST وإقلاع النظام بثبات',
+          en: 'Confirm motherboard standby LED lights up, press power button, and verify clean POST & OS boot',
+        },
+        isCorrect: true,
+        feedback: {
+          ar: 'تحقق صحيح! إضاءة +5VSB واجتياز POST يثبتان عودة التغذية الكهربائية بشكل كامل.',
+          en: 'Valid verification! Standby +5VSB LED and a clean POST confirm full power restoration.',
+        },
+      },
+      {
+        id: 'ver-power-defrag',
+        label: {
+          ar: 'تشغيل إلغاء تجزئة القرص C: فور توصيل السلك',
+          en: 'Run disk defragmentation on drive C: without checking POST',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'إلغاء تجزئة القرص لا يختبر استقرار الطاقة أو اجتياز POST ولا يُنصح به لأقراص SSD.',
+          en: 'Disk defragmentation does not verify power delivery or POST recovery and is unnecessary on SSDs.',
+        },
+      },
+      {
+        id: 'ver-power-wallpaper',
+        label: {
+          ar: 'الاكتفاء بسماع صوت توصيل سلك الكهرباء وإغلاق التذكرة دون تشغيل الحاسوب',
+          en: 'Close the ticket immediately after flipping the PSU switch without powering on the PC',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'إغلاق التذكرة قبل تشغيل الجهاز فعلياً قد يترك عطلاً ثانوياً مخفياً (مثل كابل F_PANEL المفصول).',
+          en: 'Closing without powering on misses secondary faults such as a loose F_PANEL lead or bad PSU.',
+        },
+      },
+    ],
     rootCause: { ar: 'أثناء نقل الصندوق تحرك مفتاح مزود الطاقة الخلفي لوضع الإيقاف وارتخى سلك الطاقة.', en: 'During desk relocation, the rear PSU rocker switch was bumped OFF and the AC cord loosened.' },
     verificationResult: { ar: '[محاكاة] أضاء مؤشر اللوحة الأم، أقلع النظام بنجاح واجتاز POST.', en: '[Simulated] Motherboard standby LED lit, fans spun up, and system passed POST into OS.' },
     relatedComponentId: 'psu',
@@ -123,6 +161,44 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
         isCorrect: false,
         isSafe: false,
         feedback: { ar: 'خطير! ذاكرة RAM غير قابلة للتبديل الساخن (Not Hot-Swappable) ولمسها والكهرباء متصلة يتلف اللوحة والشريحة.', en: 'UNSAFE! RAM is NOT hot-swappable—seating it live can short-circuit the DIMM and motherboard.' },
+      },
+    ],
+    verificationOptions: [
+      {
+        id: 'ver-ram-post-capacity',
+        label: {
+          ar: 'تأكيد انطفاء DRAM Debug LED، ظهور شاشة UEFI، واكتشاف كامل سعة 32GB Dual Channel في BIOS والنظام',
+          en: 'Verify DRAM Debug LED clears, display outputs UEFI, and full 32GB Dual Channel capacity is detected',
+        },
+        isCorrect: true,
+        feedback: {
+          ar: 'تحقق دقيق! التأكد من سعة الذاكرة كاملة يمنع بقاء إحدى الشريحتين غير مقروءة بعد الإقلاع.',
+          en: 'Thorough verification! Checking total detected capacity ensures both DIMMs trained in dual channel.',
+        },
+      },
+      {
+        id: 'ver-ram-swap-cable',
+        label: {
+          ar: 'تبديل كابل DisplayPort بكابل HDMI فقط دون التحقق من سعة الذاكرة المكتشفة',
+          en: 'Swap DisplayPort for HDMI without verifying POST LEDs or total detected RAM',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'تغيير كابل الشاشة لا يتحقق من تثبيت شريحتي RAM أو زوال خطأ DRAM في POST.',
+          en: 'Swapping display cables does not verify that both RAM sticks trained cleanly.',
+        },
+      },
+      {
+        id: 'ver-ram-fan-spin',
+        label: {
+          ar: 'التأكد فقط من دوران مراوح الصندوق وإغلاق التذكرة',
+          en: 'Confirm case fans spin and close the ticket without checking display output',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'المراوح كانت تدور بالفعل قبل الإصلاح! يجب التحقق من إخراج الصورة وقراءة الذاكرة.',
+          en: 'Case fans were already spinning before the repair—you must verify display output and memory training.',
+        },
       },
     ],
     rootCause: { ar: 'عدم تثبيت شريحة RAM الجديدة بالكامل في الفتحة B2 منع إتمام تهيئة الذاكرة أثناء POST.', en: 'Incomplete seating of the newly installed DIMM in slot B2 halted POST during memory training.' },
@@ -189,6 +265,44 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
         feedback: { ar: 'غير آمن! تعطيل الحماية الحرارية يؤدي لتلف دائم في المعالج.', en: 'UNSAFE! Bypassing thermal protection risks permanent silicon damage.' },
       },
     ],
+    verificationOptions: [
+      {
+        id: 'ver-aio-rpm-load',
+        label: {
+          ar: 'فحص قراءة AIO_PUMP (~2600 RPM) في BIOS ثم مراقبة ثبات حرارة المعالج (<75°C) تحت اختبار ضغط',
+          en: 'Verify AIO_PUMP telemetry (~2600 RPM) in UEFI and confirm CPU temps hold <75°C under a load test',
+        },
+        isCorrect: true,
+        feedback: {
+          ar: 'تحقق احترافي! تأكيد دوران المضخة مع اختبار ضغط حراري يضمن عدم عودة الإغلاق المفاجئ.',
+          en: 'Professional verification! Confirming pump RPM plus sustained thermal headroom proves the cooling loop works.',
+        },
+      },
+      {
+        id: 'ver-aio-boot-only',
+        label: {
+          ar: 'التأكد من ظهور سطح المكتب لمدة 10 ثوانٍ فقط دون مراقبة الحرارة أو سرعة المضخة',
+          en: 'Verify Windows reaches the desktop for 10 seconds without checking pump RPM or load temps',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'المعالج قد يظهر سطح المكتب قبل أن يرتفع حرارياً خلال دقائق؛ لا بد من فحص RPM واختبار حمل حراري.',
+          en: 'The PC could already boot for a few minutes before overheating—you must check pump RPM and sustained thermals.',
+        },
+      },
+      {
+        id: 'ver-aio-smart',
+        label: {
+          ar: 'فحص حالة SMART للقرص الصلب',
+          en: 'Run a storage SMART health check',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'قراءة SMART للأقراص لا تتحقق من عمل مضخة التبريد المائي أو حرارة المعالج.',
+          en: 'Storage SMART telemetry does not verify AIO pump flow or CPU cooling stability.',
+        },
+      },
+    ],
     rootCause: { ar: 'عدم توصيل كابل مضخة التبريد المائي منع دوران سائل التبريد نحو المشعاع.', en: 'Disconnected AIO pump header prevented liquid coolant from circulating to the radiator.' },
     verificationResult: { ar: '[محاكاة] AIO_PUMP: 2650 RPM | استقرت حرارة المعالج عند 36°C بالخمول و 68°C تحت الضغط.', en: '[Simulated] AIO_PUMP: 2650 RPM | CPU temps stabilized at 36°C idle / 68°C under load.' },
     relatedComponentId: 'cpu_cooler',
@@ -243,6 +357,44 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
         isCorrect: false,
         isSafe: true,
         feedback: { ar: 'القرص مقروء في BIOS و Disk Management؛ إرجاعه غير ضروري لأنه جديد وغير مهيأ.', en: 'The drive is clearly detected in BIOS and Disk Management; brand-new drives always ship unformatted.' },
+      },
+    ],
+    verificationOptions: [
+      {
+        id: 'ver-ssd-explorer-rw',
+        label: {
+          ar: 'التأكد من ظهور القرص D: بنظام NTFS في File Explorer وإجراء اختبار كتابة/قراءة ملف وإعادة التشغيل',
+          en: 'Confirm Drive D: (NTFS) appears in File Explorer, write/read a test file, and verify persistence after reboot',
+        },
+        isCorrect: true,
+        feedback: {
+          ar: 'تحقق ممتاز! اختبار الكتابة والقراءة مع إعادة التشغيل يؤكد سلامة القسم وجدول GPT بالكامل.',
+          en: 'Solid verification! Confirming read/write access and reboot persistence proves the new volume is ready.',
+        },
+      },
+      {
+        id: 'ver-ssd-bios-only',
+        label: {
+          ar: 'الاكتفاء برؤية القرص داخل BIOS دون فتح File Explorer في Windows',
+          en: 'Confirm the drive still shows in UEFI BIOS without checking Windows File Explorer',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'القرص كان ظاهراً في BIOS قبل الإصلاح أصلاً! التحقق الصحيح هو ظهوره كقرص مهيأ وقابل للكتابة في Windows.',
+          en: 'The SSD was already visible in BIOS before initialization—you must verify the formatted drive letter in Windows.',
+        },
+      },
+      {
+        id: 'ver-ssd-memtest',
+        label: {
+          ar: 'تشغيل اختبار الذاكرة MemTest لمدة ساعة',
+          en: 'Run MemTest86 for one hour',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'اختبار RAM لا يتحقق من تهيئة قرص NVMe أو تخصيص حرف القرص.',
+          en: 'Memory diagnostics do not verify storage partitioning or drive letter assignment.',
+        },
       },
     ],
     rootCause: { ar: 'أقراص التخزين الجديدة تأتي بدون جدول تقسيم (GPT) أو نظام ملفات (NTFS) فلا تظهر في مستكشف الملفات حتى تتم تهيئتها.', en: 'New drives ship raw without a GPT partition table or NTFS filesystem until initialized.' },
@@ -309,6 +461,44 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
         feedback: { ar: 'خطأ جسيم! فصل كابل eDP والبطارية متصلة يحرق فيوز الإضاءة الخلفية على اللوحة الأم فوراً.', en: 'UNSAFE! Unplugging an eDP cable with battery attached frequently blows the motherboard backlight fuse.' },
       },
     ],
+    verificationOptions: [
+      {
+        id: 'ver-edp-internal-brightness',
+        label: {
+          ar: 'إعادة توصيل البطارية وتشغيل الجهاز والتحقق من إضاءة الشاشة المدمجة وتدرج السطوع واختبار تحريك المفصلة',
+          en: 'Reconnect battery, boot laptop, verify internal panel backlight + brightness control, and flex hinge gently',
+        },
+        isCorrect: true,
+        feedback: {
+          ar: 'تحقق مثالي! اختبار تدرج السطوع وحركة المفصلة يضمن ثبات كابل eDP وسلامة دائرة الإضاءة الخلفية.',
+          en: 'Complete verification! Testing brightness levels and hinge movement confirms eDP cable integrity and backlight health.',
+        },
+      },
+      {
+        id: 'ver-edp-hdmi-only',
+        label: {
+          ar: 'فحص ظهور الصورة على شاشة HDMI الخارجية فقط',
+          en: 'Check video output on an external HDMI monitor only',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'شاشة HDMI الخارجية كانت تعمل قبل الإصلاح! يجب التحقق من الشاشة المدمجة وإضاءتها الخلفية.',
+          en: 'External HDMI already worked before the repair—you must verify the built-in laptop panel and backlight.',
+        },
+      },
+      {
+        id: 'ver-edp-capslock',
+        label: {
+          ar: 'التأكد من استجابة مصباح Caps Lock فقط',
+          en: 'Confirm the Caps Lock LED toggles on the keyboard',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'مصباح Caps Lock يثبت فقط أن النظام يعمل، ولا يثبت عودة الإضاءة الخلفية للشاشة المدمجة.',
+          en: 'Caps Lock only proves the OS is alive, not that the internal backlight circuit is working.',
+        },
+      },
+    ],
     rootCause: { ar: 'انقطاع تغذية الإضاءة الخلفية للوحة العرض (تلف لوحة العرض/كابل eDP) بينما اللوحة الأم والمعالج الرسومي سليمان.', en: 'Internal display backlight/eDP failure while motherboard and GPU remain completely functional.' },
     verificationResult: { ar: '[محاكاة] بعد فصل البطارية وإعادة تثبيت/استبدال مجموعة العرض، عادت الإضاءة الخلفية والصورة بوضوح كامل.', en: '[Simulated] After battery disconnect and display/eDP servicing, internal backlight and display returned cleanly.' },
     relatedComponentId: 'laptop_display',
@@ -364,6 +554,44 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
         isCorrect: false,
         isSafe: true,
         feedback: { ar: 'تقرير البطارية يظهر صحة 91%؛ المشكلة في شاحن 20W غير الكافي.', en: 'Battery report shows 91% health; the root cause is the underpowered 20W phone charger.' },
+      },
+    ],
+    verificationOptions: [
+      {
+        id: 'ver-pd-charge-rise',
+        label: {
+          ar: 'التأكد من إضاءة مؤشر الشحن، اختفاء تحذير الشاحن الضعيف، وارتفاع نسبة البطارية فعلياً تحت التشغيل بشاحن 65W',
+          en: 'Verify charge LED illuminates, low-wattage warning clears, and battery % climbs steadily on the 65W PD adapter',
+        },
+        isCorrect: true,
+        feedback: {
+          ar: 'تحقق صحيح! مراقبة ارتفاع نسبة الشحن الفعلي تثبت تفاوض USB-PD بجهد 20V بنجاح.',
+          en: 'Accurate verification! Observing actual charge percentage rise confirms 20V USB-PD negotiation succeeded.',
+        },
+      },
+      {
+        id: 'ver-pd-icon-only',
+        label: {
+          ar: 'الاكتفاء برؤية كابل USB-C موصولاً فيزيائياً وإغلاق التذكرة فوراً',
+          en: 'Confirm the USB-C plug fits mechanically and close the ticket immediately',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'كابل الهاتف كان يركب فيزيائياً أيضاً! يجب التحقق من ارتفاع نسبة الشحن وغياب تحذير القدرة.',
+          en: 'The 20W phone cable also fit mechanically—you must verify active charge rate and OS power status.',
+        },
+      },
+      {
+        id: 'ver-pd-memtest',
+        label: {
+          ar: 'تشغيل اختبار الذاكرة للتأكد من استقرار البطارية',
+          en: 'Run Windows Memory Diagnostic to test battery charging',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'اختبار الذاكرة لا يقيس تيار الشحن أو استقرار USB-C PD.',
+          en: 'Memory diagnostics cannot verify USB-C Power Delivery charging.',
+        },
       },
     ],
     rootCause: { ar: 'استخدام شاحن هاتف بقدرة 20W لا يدعم ملف جهد 20V المطلوب لشحن الحاسوب المحمول.', en: '20W phone charger cannot negotiate the 20V USB-PD power profile required by the laptop.' },
@@ -422,6 +650,44 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
         feedback: { ar: 'الأجهزة الأخرى تعمل طبيعياً على نفس الراوتر والمشكلة ظهرت فور فتح المحمول.', en: 'Other devices work fine and the issue began right after opening the laptop.' },
       },
     ],
+    verificationOptions: [
+      {
+        id: 'ver-wifi-rssi-distance',
+        label: {
+          ar: 'إعادة توصيل البطارية وفحص تحسن إشارة RSSI إلى (-40..-55 dBm) على بُعد عدة أمتار مع اختبار اتصال مستقر',
+          en: 'Reconnect battery, verify RSSI improves to -40..-55 dBm across the room, and confirm zero packet drops',
+        },
+        isCorrect: true,
+        feedback: {
+          ar: 'تحقق سليم! قياس الإشارة على مسافة من الراوتر يثبت توصيل هوائيي Main/Aux بنجاح.',
+          en: 'Correct verification! Testing signal strength at distance proves both Main and Aux antennas are properly coupled.',
+        },
+      },
+      {
+        id: 'ver-wifi-devmgr-only',
+        label: {
+          ar: 'التأكد فقط من ظهور بطاقة Intel AX210 في Device Manager دون اختبار قوة الإشارة',
+          en: 'Confirm Intel AX210 appears in Device Manager without testing signal strength or range',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'البطاقة كانت تظهر في Device Manager حتى مع انفصال أسلاك الهوائي! يجب اختبار الإشارة على مسافة.',
+          en: 'The card already showed cleanly in Device Manager while antennas were disconnected—test real RSSI range.',
+        },
+      },
+      {
+        id: 'ver-wifi-disk',
+        label: {
+          ar: 'فحص Disk Management للتحقق من القرص المرقّى',
+          en: 'Inspect Disk Management to verify the upgraded SSD',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'إدارة الأقراص لا تتحقق من عودة قوة إشارة الشبكة اللاسلكية.',
+          en: 'Disk Management does not validate wireless RF reception.',
+        },
+      },
+    ],
     rootCause: { ar: 'انفصال سلكي الهوائي الداخليين (MHF4) عن بطاقة Wi-Fi أثناء تركيب القرص.', en: 'Internal MHF4 coax antenna leads popped off the WLAN module during previous servicing.' },
     verificationResult: { ar: '[محاكاة] ارتفعت الإشارة إلى -42 dBm (ممتازة) واستقر الاتصال في كل أنحاء الغرفة.', en: '[Simulated] Signal jumped to -42 dBm (Full bars) with stable throughput across the room.' },
     relatedComponentId: 'wifi_card',
@@ -476,6 +742,44 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
         isCorrect: false,
         isSafe: false,
         feedback: { ar: 'خطر فقدان البيانات! تشغيل Defrag على قرص ميكانيكي يحتضر يسرّع تلف الرؤوس ويدمر البيانات قبل نسخها.', en: 'DATA LOSS RISK! Heavy read/write stress like defragging on a clicking HDD often kills it before data is rescued.' },
+      },
+    ],
+    verificationOptions: [
+      {
+        id: 'ver-hdd-backup-ssd-smart',
+        label: {
+          ar: 'التحقق من فتح ملفات المحاسبة المنسوخة احتياطياً، وفحص SMART للقرص الجديد (100%)، وتأكيد الإقلاع السريع بلا تجمد أو أخطاء Event Viewer',
+          en: 'Verify rescued accounting files open intact, confirm new SSD SMART health (100%), and check fast boot with zero bad-block events',
+        },
+        isCorrect: true,
+        feedback: {
+          ar: 'تحقق متكامل! فحص سلامة النسخة الاحتياطية مع سجل Event Viewer يضمن حماية بيانات العميل واستقرار النظام.',
+          en: 'Thorough verification! Confirming backup file integrity plus clean Event Viewer logs protects business data.',
+        },
+      },
+      {
+        id: 'ver-hdd-format-old',
+        label: {
+          ar: 'إعادة تهيئة القرص الميكانيكي القديم واستخدامه كقرص نسخ احتياطي',
+          en: 'Quick-format the clicking HDD and reuse it as a backup drive',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'القرص القديم يعاني من 1,428 قطاعاً معاد التخصيص وتلف ميكانيكي؛ إعادة استخدامه خطر جسيم على البيانات.',
+          en: 'A clicking HDD with 1,428 reallocated sectors is mechanically failing and must be retired, never reused.',
+        },
+      },
+      {
+        id: 'ver-hdd-cmos',
+        label: {
+          ar: 'فحص جهد بطارية CMOS في BIOS فقط',
+          en: 'Check CMOS battery voltage in UEFI BIOS only',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'بطارية CMOS لا علاقة لها بالتحقق من سلامة النسخ الاحتياطي أو قرص SSD البديل.',
+          en: 'CMOS battery voltage does not verify backup integrity or replacement SSD stability.',
+        },
       },
     ],
     rootCause: { ar: 'تآكل ميكانيكي وتراكم قطاعات تالفة في القرص الصلب HDD مما سبب إعادة محاولات قراءة لا نهائية.', en: 'Mechanical degradation and severe bad sector accumulation on the aging HDD.' },
@@ -534,6 +838,44 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
         feedback: { ar: 'خطر تدمير العتاد! الكابلات المعيارية ليست موحدة الدبابيس بين المزودات وخلطها يحرق اللوحة والأقراص.', en: 'HARDWARE DESTRUCTION RISK! Modular cable pinouts are not standardized—reusing old cables can fry components.' },
       },
     ],
+    verificationOptions: [
+      {
+        id: 'ver-psu-load-12v',
+        label: {
+          ar: 'تشغيل اختبار ضغط 3D GPU مع مراقبة ثبات خط +12V ضمن حد ATX (11.4V–12.6V) والتأكد من غياب Kernel-Power 41',
+          en: 'Run a sustained 3D GPU load test confirming +12V stays within ATX ±5% (11.4V–12.6V) with zero Kernel-Power 41 reboots',
+        },
+        isCorrect: true,
+        feedback: {
+          ar: 'تحقق هندسي دقيق! اختبار الحمل الرسومي الفعلي ومراقبة جهد +12V هما الاختبار الوحيد الذي يعيد محاكاة ظروف العطل.',
+          en: 'Rigorous verification! Reproducing the 3D load while monitoring the +12V rail confirms transient stability.',
+        },
+      },
+      {
+        id: 'ver-psu-idle-only',
+        label: {
+          ar: 'ترك الجهاز على سطح المكتب في وضع الخمول لمدة 5 دقائق فقط وإغلاق التذكرة',
+          en: 'Leave the PC idling on the desktop for 5 minutes and close the ticket',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'الجهاز كان يعمل أصلاً في وضع الخمول والتصفح! يجب التحقق تحت حمل ثلاثي الأبعاد حقيقي.',
+          en: 'The PC already worked fine at idle—you must verify stability under full 3D GPU load.',
+        },
+      },
+      {
+        id: 'ver-psu-smart',
+        label: {
+          ar: 'فحص حالة SMART للقرص SSD فقط',
+          en: 'Check NVMe SSD SMART health only',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'قراءات SMART لا تختبر قدرة مزود الطاقة الجديد على تحمل حمل بطاقة 350W.',
+          en: 'SMART drive telemetry does not test PSU +12V rail stability under 350W GPU load.',
+        },
+      },
+    ],
     rootCause: { ar: 'مزود الطاقة 500W غير كافٍ لتحمل الحمل المستمر وقفزات الطاقة اللحظية لبطاقة 350W، مما هبط بخط +12V وفعّل حماية OPP.', en: 'Aging 500W PSU could not sustain 350W GPU load and transient spikes, triggering voltage droop and OPP shutdown.' },
     verificationResult: { ar: '[محاكاة] ثبت خط +12V عند 12.04V واجتاز الجهاز اختبار ضغط ثلاثي الأبعاد لساعة دون أي إعادة تشغيل.', en: '[Simulated] +12V rail held steady at 12.04V through a 1-hour 3D stress test with zero reboots.' },
     relatedComponentId: 'psu',
@@ -588,6 +930,44 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
         isCorrect: false,
         isSafe: true,
         feedback: { ar: 'المعالج ليس مسؤولاً عن حفظ الوقت عند انقطاع الكهرباء.', en: 'The CPU does not retain RTC clock state when AC power is removed.' },
+      },
+    ],
+    verificationOptions: [
+      {
+        id: 'ver-cmos-cold-unplug',
+        label: {
+          ar: 'التحقق من قراءة VBAT (~3.0V) في UEFI ثم فصل سلك الكهرباء كلياً وإعادة التشغيل البارد لتأكيد حفظ التاريخ وترتيب الإقلاع',
+          en: 'Confirm VBAT reads ~3.0V in UEFI, completely unplug AC power, and cold-boot to verify date/time and UEFI settings persist',
+        },
+        isCorrect: true,
+        feedback: {
+          ar: 'تحقق مثالي! فصل الكهرباء كلياً (Cold Boot) هو الاختبار الحقيقي الذي يثبت قدرة البطارية الجديدة على حفظ CMOS NVRAM.',
+          en: 'Spot-on verification! Removing AC power for a true cold boot proves the new CR2032 cell sustains RTC and UEFI NVRAM.',
+        },
+      },
+      {
+        id: 'ver-cmos-warm-reboot',
+        label: {
+          ar: 'إجراء إعادة تشغيل دافئة (Restart) داخل Windows دون فصل الكهرباء',
+          en: 'Perform a warm Windows Restart without unplugging AC power',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'أثناء إعادة التشغيل الدافئة يمد +5VSB اللوحة بالطاقة؛ لا يختبر ذلك بطارية CR2032 فعلياً إلا بفصل الكهرباء.',
+          en: 'During a warm restart, standby AC power keeps the RTC alive—only unplugging AC tests the CR2032 cell.',
+        },
+      },
+      {
+        id: 'ver-cmos-gpu-bench',
+        label: {
+          ar: 'تشغيل اختبار أداء للبطاقة الرسومية',
+          en: 'Run a 3D GPU benchmark',
+        },
+        isCorrect: false,
+        feedback: {
+          ar: 'اختبار الرسوميات لا علاقة له بحفظ ساعة RTC وإعدادات UEFI.',
+          en: 'GPU benchmarks do not test CMOS battery voltage or NVRAM retention.',
+        },
       },
     ],
     rootCause: { ar: 'انتهاء العمر الافتراضي لبطارية الليثيوم CR2032 (انخفض جهدها إلى 1.82V).', en: 'End-of-life CR2032 lithium cell dropped to 1.82V.' },

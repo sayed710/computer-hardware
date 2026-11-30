@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { AssetQualityClassification } from '../../types/hardware';
+import { AssetQualityClassification, DeviceAssemblyClassification } from '../../types/hardware';
 import { HardwareMaterialLibrary, hydrateGltfMaterials } from '../materials';
 import {
   buildRealisticAioCooler,
@@ -23,7 +23,18 @@ import {
   buildRealisticWifiCard,
 } from '../builders/cadHardwareModels';
 
-export type { AssetQualityClassification };
+export type { AssetQualityClassification, DeviceAssemblyClassification };
+
+export interface SceneAssemblyTelemetry {
+  loadedAssetIds: string[];
+  verifiedOemAssetIds: string[];
+  externalAssetIds: string[];
+  referenceBasedAssetIds: string[];
+  internalAssetIds: string[];
+  fallbackAssetIds: string[];
+  assemblyClassification: DeviceAssemblyClassification;
+  manifestVersion: string;
+}
 
 export interface ManifestAssetRecord {
   id: string;
@@ -91,13 +102,45 @@ THREE.Cache.enabled = true;
 const gltfLoader = new GLTFLoader();
 gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 let manifestPromise: Promise<HardwareAssetManifest | null> | null = null;
+let cachedManifest: HardwareAssetManifest | null = null;
 const rawGlbCache = new Map<string, Promise<THREE.Group>>();
 const loadedGlbSet = new Set<string>();
 const verifiedOemGlbSet = new Set<string>();
 const externalGlbSet = new Set<string>();
 const internalGlbSet = new Set<string>();
 const fallbackAssetSet = new Set<string>();
-let latestManifestVersion = 'unknown';
+let latestManifestVersion = '4.1.0';
+
+const KNOWN_VERIFIED_OEM_IDS = new Set([
+  'framework13_laptop',
+  'framework13_battery',
+  'framework13_webcam',
+  'framework13_expansion_card',
+  'framework16_expansion_bay',
+]);
+const KNOWN_REFERENCE_BASED_IDS = new Set([
+  'laptop_board_business',
+  'laptop_board_gaming',
+  'laptop_board_ultrabook',
+]);
+const KNOWN_EXTERNAL_PBR_IDS = new Set([
+  'desktop_mid_tower',
+  'laptop_business',
+  'laptop_gaming',
+  'laptop_ultrabook',
+  'motherboard_atx',
+  'gpu_triple_fan',
+  'cpu_desktop',
+  'ram_ddr5',
+  'ram_ddr5_bare',
+  'nvme_m2_2280',
+  'sata_ssd_25',
+  'psu_modular',
+  'cooler_dual_tower',
+  'cooler_aio_240',
+  'case_fan_120',
+  'wifi_pcie',
+]);
 
 export function getAssetLoadTelemetry(): AssetLoadTelemetry {
   const qualityClassification: AssetQualityClassification =
@@ -121,6 +164,88 @@ export function getAssetLoadTelemetry(): AssetLoadTelemetry {
 }
 
 /**
+ * Computes honest per-scene device-level vs. component-level provenance classification
+ * based ONLY on the exact asset IDs mounted in the active viewport scene.
+ */
+export function classifySceneAssembly(
+  assetIds: string[],
+  manifestOverride?: HardwareAssetManifest | null
+): SceneAssemblyTelemetry & {
+  loadedGlbCount: number;
+  verifiedOemGlbCount: number;
+  externalGlbCount: number;
+  referenceBasedGlbCount: number;
+  internalGlbCount: number;
+} {
+  const manifest = manifestOverride ?? cachedManifest;
+  const uniqueIds = Array.from(new Set(assetIds));
+  const verifiedOemAssetIds: string[] = [];
+  const externalAssetIds: string[] = [];
+  const referenceBasedAssetIds: string[] = [];
+  const internalAssetIds: string[] = [];
+  const sceneFallbacks: string[] = [];
+
+  for (const id of uniqueIds) {
+    if (fallbackAssetSet.has(id)) {
+      sceneFallbacks.push(id);
+      continue;
+    }
+    const rec = manifest?.assets.find((a) => a.id === id);
+    const cls =
+      rec?.qualityClassification ??
+      (KNOWN_VERIFIED_OEM_IDS.has(id)
+        ? 'verified-manufacturer-reference'
+        : KNOWN_EXTERNAL_PBR_IDS.has(id)
+          ? 'high-quality-external'
+          : KNOWN_REFERENCE_BASED_IDS.has(id)
+            ? 'high-fidelity-reference-based'
+            : 'educational-approximation');
+    if (cls === 'verified-manufacturer-reference') {
+      verifiedOemAssetIds.push(id);
+      externalAssetIds.push(id);
+    } else if (cls === 'high-quality-external') {
+      externalAssetIds.push(id);
+    } else if (cls === 'high-fidelity-reference-based') {
+      referenceBasedAssetIds.push(id);
+      internalAssetIds.push(id);
+    } else {
+      internalAssetIds.push(id);
+    }
+  }
+
+  let assemblyClassification: DeviceAssemblyClassification;
+  if (sceneFallbacks.length > 0) {
+    assemblyClassification = 'temporary-fallback';
+  } else if (uniqueIds.length > 0 && verifiedOemAssetIds.length === uniqueIds.length) {
+    assemblyClassification = 'verified-manufacturer-device';
+  } else if (verifiedOemAssetIds.length > 0) {
+    assemblyClassification = 'mixed-oem-reference-assembly';
+  } else if (uniqueIds.length > 0 && externalAssetIds.length === uniqueIds.length) {
+    assemblyClassification = 'external-pbr-assembly';
+  } else if (externalAssetIds.length > 0 || referenceBasedAssetIds.length > 0) {
+    assemblyClassification = 'mixed-educational-assembly';
+  } else {
+    assemblyClassification = 'educational-approximation';
+  }
+
+  return {
+    loadedAssetIds: uniqueIds,
+    verifiedOemAssetIds,
+    externalAssetIds,
+    referenceBasedAssetIds,
+    internalAssetIds,
+    fallbackAssetIds: sceneFallbacks,
+    loadedGlbCount: uniqueIds.length,
+    verifiedOemGlbCount: verifiedOemAssetIds.length,
+    externalGlbCount: externalAssetIds.length,
+    referenceBasedGlbCount: referenceBasedAssetIds.length,
+    internalGlbCount: internalAssetIds.length,
+    assemblyClassification,
+    manifestVersion: manifest?.schemaVersion ?? latestManifestVersion,
+  };
+}
+
+/**
  * Loads and caches /models/manifest.json documenting all GLB models, mesh-to-component
  * ID mappings, honest quality classification, and open licenses.
  */
@@ -129,7 +254,10 @@ export function loadHardwareManifest(): Promise<HardwareAssetManifest | null> {
     manifestPromise = fetch('/models/manifest.json')
       .then((res) => (res.ok ? (res.json() as Promise<HardwareAssetManifest>) : null))
       .then((m) => {
-        if (m?.schemaVersion) latestManifestVersion = m.schemaVersion;
+        if (m) {
+          cachedManifest = m;
+          if (m.schemaVersion) latestManifestVersion = m.schemaVersion;
+        }
         return m;
       })
       .catch(() => null);
@@ -169,7 +297,10 @@ const DEFAULT_ASSET_PATHS: Record<string, string> = {
   laptop_board_gaming: '/models/boards/laptop_board_gaming.glb',
   laptop_board_business: '/models/boards/laptop_board_business.glb',
   laptop_board_ultrabook: '/models/boards/laptop_board_ultrabook.glb',
+  framework13_laptop: '/models/chassis/framework13_laptop.glb',
   framework13_battery: '/models/components/framework13_battery.glb',
+  framework13_webcam: '/models/components/framework13_webcam.glb',
+  framework13_expansion_card: '/models/components/framework13_expansion_card.glb',
   framework16_expansion_bay: '/models/components/framework16_expansion_bay.glb',
 };
 
@@ -241,10 +372,11 @@ function buildFallbackAsset(assetId: string, mats: HardwareMaterialLibrary): THR
       g.add(p.internalMotherboardGroup, p.bottomCoverGroup);
       return g;
     }
+    case 'framework13_laptop':
     case 'laptop_business':
     case 'laptop_gaming':
     case 'laptop_ultrabook': {
-      const prof = assetId.replace('laptop_', '') as 'business' | 'gaming' | 'ultrabook';
+      const prof = (assetId === 'framework13_laptop' ? 'business' : assetId.replace('laptop_', '')) as 'business' | 'gaming' | 'ultrabook';
       const p = buildRealisticLaptopChassisParts(mats, prof);
       p.deckGroup.name = 'hw_laptop_deck';
       p.lidPivot.name = 'hw_laptop_lid_pivot';

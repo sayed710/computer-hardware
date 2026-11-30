@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { validateBytes } from 'gltf-validator';
@@ -6,15 +7,26 @@ const ROOT_DIR = process.cwd();
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const MANIFEST_PATH = path.join(PUBLIC_DIR, 'models', 'manifest.json');
 
+const MANAGED_IDS = new Set([
+  'framework13_laptop',
+  'framework13_battery',
+  'framework13_webcam',
+  'framework13_expansion_card',
+  'framework16_expansion_bay',
+  'laptop_board_gaming',
+  'laptop_board_business',
+  'laptop_board_ultrabook',
+]);
+
 async function main() {
   const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf-8'));
 
-  manifest.schemaVersion = '4.0.0';
+  manifest.schemaVersion = '4.1.0';
   manifest.generator =
     'scripts/convertFrameworkCad.ts + scripts/integrateExternalGlbs.ts (occt-import-js + @gltf-transform/core/functions + meshoptimizer + Khronos gltf-validator)';
   manifest.generatedAt = new Date().toISOString();
   manifest.notes =
-    'Multi-provider hybrid hardware library (v4.0.0): 2 verified official manufacturer CAD assemblies from Framework Computer Inc. (STEP -> GLB via occt-import-js, CC BY 4.0), 16 externally authored PBR GLBs from vinish.dev (CC BY 4.0), 3 distinct irregular-contour OEM-reference laptop mainboards (gaming, business, ultrabook), and 12 project-authored educational variant GLBs, plus Poly Haven CC0 studio HDRI and American Walnut workbench PBR maps. Validated with zero errors via Khronos gltf-validator. No Blender required.';
+    'Multi-provider hybrid hardware library (v4.1.0): 5 verified official manufacturer CAD assemblies from Framework Computer Inc. (STEP -> GLB via occt-import-js, CC BY 4.0: Framework Laptop 13 full articulated chassis/lid/keyboard/expansion-cards/D-cover, Framework 13 Li-Po battery pack, Framework 13 webcam module, Framework Expansion Card, and Framework 16 Dual-M.2 Expansion Bay), 16 externally authored PBR GLBs from vinish.dev (CC BY 4.0), 3 profile-specific irregular laptop mainboards, and 12 project-authored educational variant GLBs, plus Poly Haven CC0 studio HDRI and American Walnut workbench PBR maps. Validated with zero errors via Khronos gltf-validator. No Blender required.';
 
   manifest.workbenchTextures = {
     diffuse: '/textures/workbench/walnut_diff_1k.jpg',
@@ -25,18 +37,8 @@ async function main() {
     license: 'CC0-1.0',
   };
 
-  // Remap existing v3.0.0 classifications to the honest 5-tier v4.0.0 taxonomy
   const existingAssets = (manifest.assets as Array<Record<string, unknown>>)
-    .filter(
-      (a) =>
-        ![
-          'framework13_battery',
-          'framework16_expansion_bay',
-          'laptop_board_gaming',
-          'laptop_board_business',
-          'laptop_board_ultrabook',
-        ].includes(String(a.id))
-    )
+    .filter((a) => !MANAGED_IDS.has(String(a.id)))
     .map((a) => {
       const prev = String(a.qualityClassification || '');
       if (prev === 'high-fidelity-external' || prev === 'high-quality-external') {
@@ -47,14 +49,54 @@ async function main() {
       return a;
     });
 
-  const newAssets: Array<Record<string, unknown>> = [
+  const managedAssets: Array<Record<string, unknown>> = [
+    {
+      id: 'framework13_laptop',
+      path: '/models/chassis/framework13_laptop.glb',
+      category: 'chassis',
+      componentId: 'front_panel',
+      description:
+        'Official Framework Laptop 13 full mechanical CAD assembly (297 x 18 x 229 mm) converted directly from Framework Computer Inc. STEP CAD (Framework Laptop 13 CAD.stp, CC BY 4.0) via OpenCASCADE WASM (occt-import-js) + MeshoptSimplifier. Articulated into hw_laptop_deck (CNC C-cover, 78 ANSI keycaps, glass touchpad, fingerprint button, 4 modular Expansion Cards), hw_laptop_lid_pivot -> hw_laptop_lid (CNC A-cover, gear logo, 13.5" 3:2 LCD panel, bezel, red hardware privacy switches), and hw_laptop_bottom (removable CNC D-cover with expansion card latches).',
+      author: 'Framework Computer Inc.',
+      sourceUrl:
+        'https://github.com/FrameworkComputer/Framework-Laptop-13/blob/main/Framework%20Laptop%2013%20CAD.stp',
+      catalogUrl: 'https://github.com/FrameworkComputer/Framework-Laptop-13',
+      license: 'CC BY 4.0',
+      redistributionPermissions:
+        'Commercial use, modification, and redistribution permitted with attribution to Framework Computer Inc. (Creative Commons Attribution 4.0 International).',
+      originalFormat: 'STEP AP214 (.stp) -> GLB (glTF 2.0)',
+      physicalReference: 'Framework Laptop 13 Official Mechanical Chassis (297 x 18 x 229 mm)',
+      verifiedManufacturerModel: 'Framework Laptop 13 (GFW00_3H Mechanical Assembly)',
+      qualityClassification: 'verified-manufacturer-reference',
+      dimensionsMm: { w: 297, h: 18, d: 229 },
+      coordinateSystem:
+        'Right-handed Y-up, 1 scene unit = 100mm (0.1m), centered X/Z with D-cover floor at Y=0 and rear hinge pivot at Z=-1.08, Y=0.145',
+      materialChannels: ['PBR MetallicRoughness'],
+      triangles: 84904,
+      bytes: 2726632,
+      preserveEmbeddedMaterials: true,
+      meshToComponentMap: {
+        hw_framework13_laptop: 'front_panel',
+        hw_laptop_deck: 'front_panel',
+        hw_laptop_lid_pivot: 'laptop_display',
+        hw_laptop_lid: 'laptop_display',
+        hw_laptop_bottom: 'pc_case',
+      },
+      teardownLayers: [],
+      installationAnchors: ['expansion_card_rails_4x', 'd_cover_captive_fasteners', 'battery_bay_front'],
+      animationPivots: ['hw_laptop_lid_pivot'],
+      knownLimitations:
+        'Official mechanical exterior/enclosure STEP CAD; internal mainboard, cooling, RAM, and SSD are paired separately inside the chassis cavity (assembly is transparently classified as mixed-oem-reference-assembly).',
+      source:
+        'Official Framework Computer Inc. STEP CAD (CC BY 4.0), converted via scripts/convertFrameworkCad.ts',
+    },
     {
       id: 'framework13_battery',
       path: '/models/components/framework13_battery.glb',
       category: 'component',
       componentId: 'laptop_battery',
       description:
-        'Official Framework Laptop 13 multi-cell Li-Po battery pack (55Wh/61Wh mechanical envelope) converted directly from Framework Computer Inc. STEP CAD (FWKNAQ9_G01_20210911.stp) via OpenCASCADE WASM (occt-import-js) + MeshoptSimplifier, preserving molded polymer frame, 4 Li-Po pouch cells, BMS PCB, captive M2 fasteners, NTC thermistor, Kapton strip, and 10-pin harness.',
+        'Official Framework Laptop 13 multi-cell Li-Po battery pack (55Wh/61Wh mechanical envelope) converted directly from Framework Computer Inc. STEP CAD (FWKNAQ9_G01_20210911.stp) via OpenCASCADE WASM (occt-import-js) + MeshoptSimplifier, preserving molded polymer frame, 4 Li-Po pouch cells, BMS PCB, captive M2 fasteners, NTC thermistor, Kapton strip, and 10-pin harness. Mounted exclusively inside the Framework Laptop 13 reference profile.',
       author: 'Framework Computer Inc.',
       sourceUrl:
         'https://github.com/FrameworkComputer/Framework-Laptop-13/blob/main/Battery/FWKNAQ9_G01_20210911.stp',
@@ -70,8 +112,8 @@ async function main() {
       coordinateSystem:
         'Right-handed Y-up, 1 scene unit = 100mm (0.1m), centered X/Z with minY=0 from 1:1 mm OEM STEP',
       materialChannels: ['PBR MetallicRoughness'],
-      triangles: 28440,
-      bytes: 1191848,
+      triangles: 27854,
+      bytes: 1164000,
       preserveEmbeddedMaterials: true,
       meshToComponentMap: {
         hw_framework13_battery: 'laptop_battery',
@@ -87,7 +129,78 @@ async function main() {
       knownLimitations:
         'Converted from official 3D mechanical STEP CAD; silkscreen text graphics are omitted from STEP B-Rep geometry and represented with satin PBR materials.',
       source:
-        'Official Framework Computer Inc. STEP CAD (CC BY 4.0), converted via occt-import-js + @gltf-transform + MeshoptSimplifier',
+        'Official Framework Computer Inc. STEP CAD (CC BY 4.0), converted via scripts/convertFrameworkCad.ts',
+    },
+    {
+      id: 'framework13_webcam',
+      path: '/models/components/framework13_webcam.glb',
+      category: 'component',
+      componentId: 'laptop_display',
+      description:
+        'Official Framework Laptop 13 modular Webcam & Dual-Microphone PCB assembly (85 x 5 x 6 mm) converted directly from Framework Computer Inc. STEP CAD (FW_13_camera_module.stp, CC BY 4.0), featuring camera sensor optic, PCB substrate, EMI shields, and hardware privacy switch actuators.',
+      author: 'Framework Computer Inc.',
+      sourceUrl:
+        'https://github.com/FrameworkComputer/Framework-Laptop-13/blob/main/Webcam/FW_13_camera_module.stp',
+      catalogUrl: 'https://github.com/FrameworkComputer/Framework-Laptop-13',
+      license: 'CC BY 4.0',
+      redistributionPermissions:
+        'Commercial use, modification, and redistribution permitted with attribution to Framework Computer Inc. (Creative Commons Attribution 4.0 International).',
+      originalFormat: 'STEP AP214 (.stp) -> GLB (glTF 2.0)',
+      physicalReference: 'Framework Laptop 13 Modular Webcam Assembly (85 x 5 x 6 mm)',
+      verifiedManufacturerModel: 'Framework Laptop 13 Webcam Module (FW_13_camera_module)',
+      qualityClassification: 'verified-manufacturer-reference',
+      dimensionsMm: { w: 85, h: 5, d: 6 },
+      coordinateSystem: 'Right-handed Y-up, 1 scene unit = 100mm (0.1m), centered X/Z with minY=0',
+      materialChannels: ['PBR MetallicRoughness'],
+      triangles: 6043,
+      bytes: 246784,
+      preserveEmbeddedMaterials: true,
+      meshToComponentMap: {
+        hw_framework13_webcam: 'laptop_display',
+        fw13_cam_pcb: 'laptop_display',
+        fw13_cam_lens_glass: 'laptop_display',
+      },
+      teardownLayers: [],
+      installationAnchors: ['top_lid_bezel_camera_bay'],
+      animationPivots: [],
+      knownLimitations: 'Mechanical CAD geometry for isolated macro study in Component Library.',
+      source:
+        'Official Framework Computer Inc. STEP CAD (CC BY 4.0), converted via scripts/convertFrameworkCad.ts',
+    },
+    {
+      id: 'framework13_expansion_card',
+      path: '/models/components/framework13_expansion_card.glb',
+      category: 'component',
+      componentId: 'front_panel',
+      description:
+        'Official Framework Modular Expansion Card mechanical enclosure CAD (30 x 7 x 32 mm) converted directly from Framework Computer Inc. STEP CAD (ExpansionCard_ThreadedInsert.stp, CC BY 4.0), demonstrating the slide-rail USB-C modular I/O standard used across Framework Laptop 13 and 16.',
+      author: 'Framework Computer Inc.',
+      sourceUrl:
+        'https://github.com/FrameworkComputer/ExpansionCards/blob/main/Mechanical/Printable/3D/ExpansionCard_ThreadedInsert.stp',
+      catalogUrl: 'https://github.com/FrameworkComputer/ExpansionCards',
+      license: 'CC BY 4.0',
+      redistributionPermissions:
+        'Commercial use, modification, and redistribution permitted with attribution to Framework Computer Inc. (Creative Commons Attribution 4.0 International).',
+      originalFormat: 'STEP AP214 (.stp) -> GLB (glTF 2.0)',
+      physicalReference: 'Framework Modular Expansion Card Standard (30 x 7 x 32 mm)',
+      verifiedManufacturerModel: 'Framework Expansion Card Mechanical Reference',
+      qualityClassification: 'verified-manufacturer-reference',
+      dimensionsMm: { w: 30, h: 7, d: 32 },
+      coordinateSystem: 'Right-handed Y-up, 1 scene unit = 100mm (0.1m), centered X/Z with minY=0',
+      materialChannels: ['PBR MetallicRoughness'],
+      triangles: 3596,
+      bytes: 119940,
+      preserveEmbeddedMaterials: true,
+      meshToComponentMap: {
+        hw_framework13_expansion_card: 'front_panel',
+        fw13_card_anodized_alu: 'front_panel',
+      },
+      teardownLayers: [],
+      installationAnchors: ['framework_expansion_rail'],
+      animationPivots: [],
+      knownLimitations: 'Mechanical reference shell for isolated macro inspection in Component Library.',
+      source:
+        'Official Framework Computer Inc. STEP CAD (CC BY 4.0), converted via scripts/convertFrameworkCad.ts',
     },
     {
       id: 'framework16_expansion_bay',
@@ -95,7 +208,7 @@ async function main() {
       category: 'component',
       componentId: 'nvme_ssd',
       description:
-        'Official Framework Laptop 16 Expansion Bay Dual M.2 2280 NVMe SSD reference module converted directly from Framework Computer Inc. STEP CAD (FW_SSD_PCB_REF_DESIGN_0.stp) via OpenCASCADE WASM (occt-import-js), preserving notched OEM PCB, dual mounted M.2 2280 SSDs, precision M-Key sockets, brass standoffs, power inductors, and gold interposer blocks.',
+        'Official Framework Laptop 16 Expansion Bay Dual M.2 2280 NVMe SSD reference module converted directly from Framework Computer Inc. STEP CAD (FW_SSD_PCB_REF_DESIGN_0.stp) via OpenCASCADE WASM (occt-import-js), preserving notched OEM PCB, dual mounted M.2 2280 SSDs, precision M-Key sockets, brass standoffs, power inductors, and gold interposer blocks. Presented in Component Library isolated macro study (never grafted into mismatched generic laptops).',
       author: 'Framework Computer Inc.',
       sourceUrl:
         'https://github.com/FrameworkComputer/ExpansionBay/blob/main/Electrical/Dual_M.2_Adapter/FW_SSD_PCB_REF_DESIGN_0.stp',
@@ -124,9 +237,9 @@ async function main() {
       installationAnchors: ['expansion_bay_interposer', 'm2_2280_dual_slots'],
       animationPivots: [],
       knownLimitations:
-        'Converted from official Framework 16 Expansion Bay reference STEP CAD; mounted inside the Gaming Laptop profile rear expansion bay.',
+        'Converted from official Framework 16 Expansion Bay reference STEP CAD; offered exclusively as an isolated OEM CAD reference study in Component Library.',
       source:
-        'Official Framework Computer Inc. STEP CAD (CC BY 4.0), converted via occt-import-js + @gltf-transform + MeshoptSimplifier',
+        'Official Framework Computer Inc. STEP CAD (CC BY 4.0), converted via scripts/convertFrameworkCad.ts',
     },
     {
       id: 'laptop_board_gaming',
@@ -134,20 +247,20 @@ async function main() {
       category: 'board',
       componentId: 'motherboard',
       description:
-        '16-inch performance gaming laptop irregular-contour system board referencing HP OMEN 16 and Framework Laptop 16 internal topology: deep twin rear centrifugal fan cutouts, discrete mobile GPU silicon die + 6x GDDR6 VRAM packages, 10-phase VRM inductors/MOSFETs, rear Expansion Bay interposer header, right I/O daughterboard, ZIF FFC ribbons, and stereo speaker enclosures.',
-      author: 'HardwareLab 3D Project (OEM Reference Topology)',
+        '16-inch performance gaming laptop irregular-contour system board: deep twin rear centrifugal fan cutouts, discrete mobile GPU silicon die + 6x GDDR6 VRAM packages, 10-phase VRM inductors/MOSFETs, dual M.2 2280 storage sockets, right I/O daughterboard, ZIF FFC ribbons, and stereo speaker enclosures.',
+      author: 'HardwareLab 3D Project (Reference Topology)',
       sourceUrl: 'local://scripts/convertFrameworkCad.ts',
       license: 'MIT (Project-Authored)',
-      redistributionPermissions: 'Bundled project-authored OEM-reference GLB.',
+      redistributionPermissions: 'Bundled project-authored reference GLB.',
       originalFormat: 'GLB (glTF 2.0)',
-      physicalReference: '16-inch Gaming Laptop Irregular Mainboard (HP OMEN 16 / Framework 16 class, 344 x 201 mm)',
+      physicalReference: '16-inch Gaming Laptop Irregular Mainboard (344 x 201 mm)',
       verifiedManufacturerModel: null,
       qualityClassification: 'high-fidelity-reference-based',
-      dimensionsMm: { w: 344, h: 11, d: 201 },
+      dimensionsMm: { w: 344, h: 9, d: 201 },
       coordinateSystem: 'Right-handed Y-up, 1 scene unit = 100mm (0.1m)',
       materialChannels: ['PBR MetallicRoughness'],
-      triangles: 1304,
-      bytes: 58616,
+      triangles: 1292,
+      bytes: 57996,
       preserveEmbeddedMaterials: true,
       meshToComponentMap: {
         hw_laptop_board_gaming: 'motherboard',
@@ -156,16 +269,11 @@ async function main() {
         hw_laptop_dgpu_substrate: 'gpu',
       },
       teardownLayers: [],
-      installationAnchors: [
-        'dual_blower_cutouts',
-        'expansion_bay_interposer',
-        'sodimm_slots',
-        'm2_2280_slot',
-      ],
+      installationAnchors: ['dual_blower_cutouts', 'sodimm_slots', 'm2_2280_dual_slots'],
       animationPivots: [],
       knownLimitations:
         'Reference-based irregular-contour reconstruction matching 16-inch gaming laptop teardown architecture (not an official OEM CAD file).',
-      source: 'scripts/convertFrameworkCad.ts (ExtrudeGeometry OEM-reference topology -> glTF-Transform)',
+      source: 'scripts/convertFrameworkCad.ts (ExtrudeGeometry reference topology -> glTF-Transform)',
     },
     {
       id: 'laptop_board_business',
@@ -173,31 +281,31 @@ async function main() {
       category: 'board',
       componentId: 'motherboard',
       description:
-        '14-inch modular business laptop asymmetric irregular-contour mainboard referencing Framework Laptop 13 internal topology: right-rear single-blower fan cutout, 4 modular USB-C expansion-card receptacles, 7-phase VRM array, dual EMI shield cans, CMOS battery, SO-DIMM retention brackets, ZIF ribbons, coax Wi-Fi leads, and dual speakers.',
-      author: 'HardwareLab 3D Project (OEM Reference Topology)',
+        'Framework Laptop 13 cavity-matched asymmetric irregular mainboard: right-rear single-blower fan cutout, 4 USB-C expansion-card receptacles aligned to the official Framework 13 CAD card rails, 7-phase VRM array, dual EMI shield cans, CMOS battery, 10-pin battery header, SO-DIMM retention brackets, ZIF ribbons, coax Wi-Fi leads, and dual speakers.',
+      author: 'HardwareLab 3D Project (Framework 13 Cavity Reference)',
       sourceUrl: 'local://scripts/convertFrameworkCad.ts',
       license: 'MIT (Project-Authored)',
-      redistributionPermissions: 'Bundled project-authored OEM-reference GLB.',
+      redistributionPermissions: 'Bundled project-authored reference GLB.',
       originalFormat: 'GLB (glTF 2.0)',
-      physicalReference: '14-inch Modular Business Laptop Mainboard (Framework Laptop 13 class, 301 x 192 mm)',
+      physicalReference: 'Framework Laptop 13 Cavity-Matched Mainboard (276 x 204 mm envelope)',
       verifiedManufacturerModel: null,
       qualityClassification: 'high-fidelity-reference-based',
-      dimensionsMm: { w: 301, h: 11, d: 192 },
+      dimensionsMm: { w: 276, h: 8, d: 204 },
       coordinateSystem: 'Right-handed Y-up, 1 scene unit = 100mm (0.1m)',
       materialChannels: ['PBR MetallicRoughness'],
-      triangles: 1208,
-      bytes: 50612,
+      triangles: 1204,
+      bytes: 49592,
       preserveEmbeddedMaterials: true,
       meshToComponentMap: {
         hw_laptop_board_business: 'motherboard',
         hw_laptop_pcb_substrate: 'motherboard',
       },
       teardownLayers: [],
-      installationAnchors: ['single_blower_cutout', 'usb_c_expansion_ports', 'sodimm_slots', 'm2_2280_slot'],
+      installationAnchors: ['single_blower_cutout', 'usb_c_expansion_ports_4x', 'sodimm_slots', 'm2_2280_slot'],
       animationPivots: [],
       knownLimitations:
-        'Reference-based asymmetric reconstruction inspired by Framework Laptop 13 mechanical dimensions (not an official OEM STEP export).',
-      source: 'scripts/convertFrameworkCad.ts (ExtrudeGeometry OEM-reference topology -> glTF-Transform)',
+        'Reference-based irregular mainboard sized to fit the real Framework Laptop 13 CAD cavity (not an official OEM mainboard STEP export).',
+      source: 'scripts/convertFrameworkCad.ts (ExtrudeGeometry reference topology -> glTF-Transform)',
     },
     {
       id: 'laptop_board_ultrabook',
@@ -206,19 +314,19 @@ async function main() {
       componentId: 'motherboard',
       description:
         '13.5-inch ultrabook compact L-shaped high-density logic board leaving maximum chassis area for slim battery cells: right-rear blower pocket, 5-phase compact SoC VRM, low-profile EMI shields, dual Thunderbolt USB-C ports, M.2 2230 bay, and slim acoustic speakers.',
-      author: 'HardwareLab 3D Project (OEM Reference Topology)',
+      author: 'HardwareLab 3D Project (Reference Topology)',
       sourceUrl: 'local://scripts/convertFrameworkCad.ts',
       license: 'MIT (Project-Authored)',
-      redistributionPermissions: 'Bundled project-authored OEM-reference GLB.',
+      redistributionPermissions: 'Bundled project-authored reference GLB.',
       originalFormat: 'GLB (glTF 2.0)',
-      physicalReference: '13.5-inch Ultrabook L-Shaped HDI Logic Board (273 x 186 mm)',
+      physicalReference: '13.5-inch Ultrabook L-Shaped HDI Logic Board (264 x 191 mm)',
       verifiedManufacturerModel: null,
       qualityClassification: 'high-fidelity-reference-based',
-      dimensionsMm: { w: 273, h: 10, d: 186 },
+      dimensionsMm: { w: 264, h: 8, d: 191 },
       coordinateSystem: 'Right-handed Y-up, 1 scene unit = 100mm (0.1m)',
       materialChannels: ['PBR MetallicRoughness'],
-      triangles: 1096,
-      bytes: 43024,
+      triangles: 1084,
+      bytes: 42420,
       preserveEmbeddedMaterials: true,
       meshToComponentMap: {
         hw_laptop_board_ultrabook: 'motherboard',
@@ -229,11 +337,11 @@ async function main() {
       animationPivots: [],
       knownLimitations:
         'Reference-based compact ultrabook L-shaped logic board reconstruction paired with soldered LPDDR5X packages.',
-      source: 'scripts/convertFrameworkCad.ts (ExtrudeGeometry OEM-reference topology -> glTF-Transform)',
+      source: 'scripts/convertFrameworkCad.ts (ExtrudeGeometry reference topology -> glTF-Transform)',
     },
   ];
 
-  const allAssets = [...existingAssets, ...newAssets];
+  const allAssets = [...existingAssets, ...managedAssets];
 
   let totalTriangles = 0;
   let totalBytes = 0;
@@ -251,6 +359,7 @@ async function main() {
     }
     asset.triangles = val.info?.totalTriangleCount ?? asset.triangles;
     asset.bytes = bytes.byteLength;
+    asset.sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
     totalTriangles += Number(asset.triangles);
     totalBytes += bytes.byteLength;
 
@@ -281,7 +390,7 @@ async function main() {
   };
 
   fs.writeFileSync(MANIFEST_PATH, JSON.stringify(manifest, null, 2) + '\n', 'utf-8');
-  console.log('Updated public/models/manifest.json to v4.0.0:', manifest.summary);
+  console.log('Updated public/models/manifest.json to v4.1.0:', manifest.summary);
 }
 
 main().catch((err) => {

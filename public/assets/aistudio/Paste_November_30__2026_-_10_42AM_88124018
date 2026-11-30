@@ -1,0 +1,1116 @@
+# HardwareLab 3D — Professional Realism, Authentic Hardware & Final Engineering Remediation
+
+## 1. Role and responsibility
+
+Act as a senior engineering team consisting of:
+
+- Principal Software Engineer.
+- Computer Hardware Engineer.
+- Professional 3D Technical Artist.
+- CAD and Mechanical Visualization Engineer.
+- Three.js and WebGL Specialist.
+- Industrial Product Visualization Specialist.
+- Senior QA Engineer.
+- Technical Education Specialist.
+
+Take ownership of implementation quality, technical decisions, visual realism, hardware accuracy, and verification.
+
+Do not transfer routine engineering decisions to the project owner.
+
+## 2. Current project state
+
+Repository:
+https://github.com/sayed710/computer-hardware
+
+Last independently reviewed commit:
+`3ba7ebb839a9b3c96af71fe35d928c671ea12009`
+
+Review the latest repository state before implementation.
+
+The latest independent review established:
+
+- The application contains 33 GLB assets.
+- 16 assets are externally authored.
+- 2 assets are derived from official Framework manufacturer CAD files.
+- 3 laptop motherboard assets are internally authored reference-based approximations.
+- 12 assets remain educational approximations.
+- OpenCASCADE WASM, glTF Transform, Khronos glTF Validator, Meshoptimizer, Sharp, and related processing tools have been integrated.
+- Official manufacturer CAD conversion has been demonstrated without Blender.
+- Virtual Workbench Mode has been implemented.
+- Troubleshooting methodology scoring has improved.
+- All 33 GLB assets passed the latest CI asset-validation stage.
+- TypeScript checking, unit tests, and production build passed.
+- The new browser-smoke CI job failed.
+
+Latest CI run:
+https://github.com/sayed710/computer-hardware/actions/runs/46382683573
+
+Do not unnecessarily repeat previous setup work or regenerate assets that already meet their intended quality standard.
+
+## 3. Mandatory constraints
+
+Continue working inside Google AI Studio and authorized cloud-based environments.
+
+The owner has limited local disk space.
+
+Therefore:
+
+- Do not require Blender.
+- Do not require Blender Portable.
+- Do not require FreeCAD or other local CAD software.
+- Do not require Codex or migration to a local development environment.
+- Do not require local software installation.
+- Do not purchase assets.
+- Do not activate paid APIs or subscriptions.
+- Do not introduce unnecessary backend services.
+- Do not consume paid cloud resources without approval.
+
+Reuse the existing cloud-compatible toolchain.
+
+Only introduce another dependency when a demonstrated technical limitation genuinely requires it.
+
+## 4. Primary objective
+
+The application must feel like a professional virtual hardware inspection, assembly, and repair laboratory.
+
+The user wants to feel as though he is:
+
+- Sitting in front of a real laptop.
+- Sitting in front of a real desktop computer.
+- Physically holding individual hardware components.
+- Examining actual connectors, sockets, chips, screws, cables, and cooling assemblies.
+- Opening real devices and inspecting their internal construction.
+- Learning how to identify, install, replace, and diagnose real computer hardware.
+
+The visual target is near-photorealistic industrial product visualization with meaningful interactive functionality.
+
+The project must not resemble Roblox, Minecraft, cartoon hardware, low-poly toys, or generic educational placeholders.
+
+Visual quality and physical accuracy are more important than adding additional application modules.
+
+## 5. Do not repeat previous unsuccessful approaches
+
+Do not consider any of the following sufficient evidence of improved realism:
+
+- More triangles.
+- Larger GLB files.
+- More primitive geometry.
+- More procedural textures.
+- Additional PBR properties.
+- Better lighting alone.
+- A new asset quality label.
+- More application features.
+- Adding real photographs beside inaccurate models.
+- Converting inaccurate procedural geometry into GLB.
+- Importing an external asset without checking its actual visual quality.
+
+The current tools are sufficient for many asset-processing tasks.
+
+The remaining challenge is obtaining, preparing, and integrating genuinely accurate high-quality hardware geometry.
+
+Focus on solving that challenge.
+
+## 6. Fix critical CI failure first
+
+Investigate the actual failure logs for the browser-smoke GitHub Actions job.
+
+Review:
+
+- `.github/workflows/ci.yml`
+- `package.json`
+- `package-lock.json`
+- `scripts/browserSmokeCheck.mjs`
+
+An independent inspection found that:
+
+- `browserSmokeCheck.mjs` imports `playwright`.
+- Playwright is not declared in `package.json`.
+- Installing Chromium using `npx playwright install` does not necessarily make the Playwright package importable by the project script.
+
+Correct the dependency configuration using a compatible pinned or reproducibly locked Playwright dependency.
+
+Keep package.json and package-lock.json synchronized.
+
+Preserve the working npm-based CI strategy.
+
+Investigate any additional browser failures after fixing dependency resolution.
+
+Do not simply disable, skip, weaken, or remove the failing browser test.
+
+The full CI pipeline must pass.
+
+## 7. Strengthen browser regression testing
+
+The existing smoke test does not fully verify every behavior described in its documentation.
+
+Expand the browser tests to verify actual functionality.
+
+Test:
+
+- Desktop Explorer.
+- Gaming Laptop Explorer.
+- Business Laptop Explorer.
+- Ultrabook Explorer.
+- Motherboard Explorer.
+- Component Library.
+- Virtual Workbench Mode.
+- Component selection.
+- Individual mesh selection.
+- Hover highlighting.
+- Isolated component inspection.
+- Camera rotation.
+- Macro camera.
+- Exploded views.
+- X-ray views.
+- Laptop lid animation.
+- Bottom-cover removal.
+- Desktop side-panel removal.
+- Graphics presets.
+- Arabic and English switching.
+- Learning progress persistence.
+- Assembly placement validation.
+- Laptop repair progression.
+- Troubleshooting scoring.
+- Missing assets.
+- Invalid assets.
+- Repeated scene navigation.
+
+Replace arbitrary fixed delays with reliable readiness conditions where practical.
+
+Verify that expected meshes actually load.
+
+Do not treat canvas existence or a non-empty page body as sufficient evidence that the 3D scene works.
+
+Detect blank viewports and invisible geometry.
+
+Capture screenshots and relevant diagnostic artifacts when tests fail.
+
+Ensure browser and preview-server processes are reliably cleaned up.
+
+## 8. Resolve the laptop CAD conversion limitation
+
+The previous implementation reported:
+
+- A 94 MB Framework Laptop 16 mainboard STEP file.
+- Approximately 203 engineering subassemblies.
+- OpenCASCADE WASM memory exhaustion at approximately 2 GB.
+- Failed conversion of the complete mainboard.
+
+Do not repeatedly execute the same full-file conversion with identical settings.
+
+Investigate feasible alternatives using the existing cloud-compatible toolchain.
+
+Evaluate:
+
+- Official smaller STEP assemblies.
+- Separate manufacturer CAD component files.
+- Manufacturer-provided simplified models.
+- Alternative official export formats.
+- Assembly-level extraction.
+- Component-by-component tessellation.
+- Lower tessellation precision during initial conversion.
+- Geometry simplification after tessellation.
+- Sequential conversion with worker isolation.
+- Independent processing of smaller mechanical assemblies.
+- Supported browser-compatible CAD processing alternatives.
+- Free authorized GitHub Actions or other existing cloud execution capabilities, only where technically suitable.
+
+Distinguish genuine STEP assembly extraction from simply splitting the input file into arbitrary byte chunks, which would not produce valid independent CAD geometry.
+
+Do not assume a larger Node.js heap will automatically increase a fixed WebAssembly memory limit.
+
+Verify actual memory constraints.
+
+If the original mainboard cannot be converted through the available tooling, obtain an alternative official simplified model or a smaller coherent reference device.
+
+Document the exact remaining blocker.
+
+## 9. Build one authentic complete laptop first
+
+This is the highest visual priority.
+
+Instead of combining unrelated laptop shells, batteries, motherboards, and expansion modules, establish one coherent reference laptop.
+
+Prefer a device with:
+
+- Officially documented physical dimensions.
+- Available exterior CAD.
+- Available motherboard CAD.
+- Available internal component geometry.
+- Official service documentation.
+- Suitable licensing.
+- Detailed repair references.
+
+Framework Laptop 13 or Framework Laptop 16 may be suitable because of their documented modular architecture.
+
+An HP OMEN 16-class gaming laptop is also valuable if a sufficiently complete and accurate asset set is available.
+
+Select the device with the strongest combination of realism, documentation, and legally usable geometry.
+
+Do not claim exact HP OMEN accuracy without corresponding evidence.
+
+Complete one authentic laptop before expanding the same approach to other laptop profiles.
+
+## 10. Correct mixed-device hardware representations
+
+An independent review identified that:
+
+- A Framework Laptop 13 battery is used across different laptop profiles.
+- A Framework Laptop 16 expansion module is integrated into a generic gaming laptop.
+- External laptop shells do not necessarily correspond to the internal hardware assemblies.
+
+Correct these misleading combinations.
+
+Requirements:
+
+- Use manufacturer-specific hardware only in a matching verified device configuration, or clearly label it as a representative educational example.
+- Do not represent a mixed-device assembly as an authentic manufacturer model.
+- Ensure the selected laptop exterior and internal architecture are physically coherent.
+- Validate battery dimensions and mounting positions.
+- Validate motherboard shape and screw positions.
+- Validate cooling-system placement.
+- Validate connector locations against chassis openings.
+- Validate port placement and motherboard alignment.
+
+Create clearly separated authentic reference configurations and generic educational configurations.
+
+## 11. Laptop exterior quality
+
+Upgrade the laptop exterior to professional product-visualization quality.
+
+The exterior should include realistic:
+
+- Chassis thickness.
+- Display proportions.
+- Screen bezels.
+- Screen glass.
+- Webcam.
+- Microphones.
+- Keyboard layout.
+- Individually detailed keys.
+- Keycap shapes.
+- Keyboard legends.
+- Function keys.
+- Arrow keys.
+- Power button.
+- Touchpad.
+- Palm rest.
+- Speaker grilles.
+- Hinges.
+- USB-A ports.
+- USB-C ports.
+- HDMI.
+- Ethernet where applicable.
+- Audio jack.
+- Charging connector.
+- Intake vents.
+- Exhaust vents.
+- Chassis seams.
+- Bottom cover.
+- Screw recesses.
+- Rubber feet.
+
+Improve recessed port geometry so ports look like real sockets instead of painted rectangles.
+
+Ensure the keyboard looks like a real manufactured keyboard during close-up inspection.
+
+Animate the lid around its actual hinge axis.
+
+Prevent intersections between the lid, keyboard, and chassis.
+
+## 12. Laptop interior quality
+
+The laptop internals must resemble a genuine manufacturer teardown.
+
+Include where appropriate:
+
+- Irregularly shaped motherboard.
+- Realistic PCB thickness.
+- CPU.
+- GPU.
+- VRAM.
+- VRM circuitry.
+- Integrated circuits.
+- Capacitors.
+- Resistors.
+- Memory slots.
+- SO-DIMM retention clips.
+- Soldered memory.
+- NVMe storage.
+- Mounting screws.
+- Wi-Fi module.
+- Antenna connectors.
+- Antenna cables.
+- Battery.
+- Battery connector.
+- Cooling fans.
+- Realistic centrifugal fan blades.
+- Cooling fin stacks.
+- Heatpipes.
+- Vapor chamber where applicable.
+- CPU and GPU cold plates.
+- Thermal pads.
+- Speakers.
+- Display cable.
+- Keyboard ribbon cable.
+- Touchpad ribbon cable.
+- I/O daughterboards.
+- Flexible flat cables.
+- Chassis reinforcement.
+- Internal screw mounts.
+- Connector retention mechanisms.
+
+Use reference-driven placement.
+
+Avoid generic rectangular PCBs, arbitrary component placement, oversized components, decorative wiring, and physically impossible intersections.
+
+For the authentic reference laptop, users must be able to compare the internal model against actual service documentation and teardown photographs.
+
+## 13. Improve all remaining laptop profiles
+
+After completing and validating the authentic pilot, improve:
+
+- Gaming Laptop.
+- Business Laptop.
+- Ultrabook.
+
+Create distinct physical designs rather than variations of one generic internal assembly.
+
+Teach real differences in:
+
+- Cooling architecture.
+- Battery arrangement.
+- Port placement.
+- Replaceable memory.
+- Soldered memory.
+- Storage expansion.
+- Motherboard topology.
+- Upgradeability.
+- Repairability.
+
+Where complete verified geometry is unavailable, identify the profile as an educational approximation.
+
+Do not silently label approximate layouts as authentic.
+
+## 14. Desktop computer quality
+
+The current desktop chassis and several major external models did not change during the latest iteration.
+
+Review them visually rather than assuming they are already satisfactory.
+
+Improve the desktop computer until it resembles a real manufactured and correctly assembled machine.
+
+Include:
+
+- Realistic exterior chassis.
+- Front panel.
+- Front I/O.
+- Rear I/O.
+- Top ventilation.
+- Bottom ventilation.
+- Mesh panels.
+- Tempered glass.
+- Realistic panel thickness.
+- Side-panel mounting.
+- Case feet.
+- Dust filters.
+- Screws.
+- Fasteners.
+- Motherboard tray.
+- Standoffs.
+- Expansion slots.
+- PSU shroud.
+- Storage mounting.
+- Fan mounting.
+- Radiator mounting.
+- Correct component clearances.
+
+Ensure the case looks realistic when fully closed.
+
+Ensure the case remains realistic when opened.
+
+Create coherent component placement and physical connections.
+
+Avoid floating hardware, excessive gaps, impossible mounting positions, and intersecting meshes.
+
+## 15. Realistic desktop cable system
+
+Improve the physical cable representation.
+
+Model recognizable cable connectors and realistic cable bundles.
+
+Include:
+
+- 24-pin ATX motherboard power.
+- 4-pin and 8-pin EPS CPU power.
+- PCIe GPU power.
+- 12V-2x6 where applicable.
+- SATA data.
+- SATA power.
+- Front panel connectors.
+- USB headers.
+- Audio headers.
+- Fan headers.
+
+Allow the user to:
+
+- Select a cable.
+- Inspect both ends.
+- Identify its connector.
+- Trace its physical route.
+- Identify the intended destination.
+- Understand its purpose.
+- Practice connecting it correctly.
+
+Ensure cable routing does not pass through solid hardware.
+
+Do not represent every connection as a generic decorative line.
+
+## 16. Professional motherboard geometry
+
+The current ATX motherboard uses a substantially merged external mesh with interactive click zones.
+
+This is useful for identification but insufficient for genuine component-level interaction.
+
+Investigate higher-quality assets with separable objects or meaningful subassemblies.
+
+Improve:
+
+- CPU socket.
+- Retention mechanism.
+- Locking lever.
+- DIMM slots.
+- DIMM locking clips.
+- PCIe slots.
+- PCIe retention clips.
+- Chipset.
+- VRMs.
+- MOSFETs.
+- Chokes.
+- Capacitors.
+- SMD components.
+- M.2 sockets.
+- SATA ports.
+- CMOS battery.
+- BIOS chip.
+- Diagnostic LEDs.
+- Fan headers.
+- Front panel headers.
+- Rear I/O.
+- Power connectors.
+- Mounting holes.
+- Silkscreen markings.
+- PCB materials.
+
+If the existing motherboard cannot be separated meaningfully, retain it for realistic visual inspection and use clearly labeled separate educational component models for deeper study until a suitable replacement is obtained.
+
+Do not present invisible click zones as physically separable geometry.
+
+Upgrade ATX, Micro-ATX, and Mini-ITX layouts.
+
+## 17. Improve individual hardware models
+
+Review every existing asset at macro inspection distance.
+
+Prioritize:
+
+- Desktop CPU.
+- Laptop CPU.
+- GPU.
+- RAM.
+- NVMe SSD.
+- SATA SSD.
+- HDD.
+- PSU.
+- Motherboard.
+- Cooling fans.
+- Air cooler.
+- AIO cooler.
+- Laptop cooling assembly.
+- Wi-Fi card.
+- Laptop battery.
+- Hardware connectors.
+
+For each asset, verify:
+
+- Correct silhouette.
+- Realistic proportions.
+- Surface details.
+- Connector geometry.
+- Screw locations.
+- Mechanical construction.
+- Material quality.
+- Physical dimensions where available.
+- Front appearance.
+- Rear appearance.
+- Underside appearance.
+- Macro inspection credibility.
+
+Replace unsuitable assets rather than preserving them simply because they are externally sourced.
+
+## 18. Detailed hardware component teardown
+
+Make individual hardware components inspectable beyond their external appearance.
+
+### GPU
+
+Expose:
+
+- Shroud.
+- Fans.
+- Heatsink.
+- Heatpipes.
+- Backplate.
+- PCB.
+- GPU package.
+- VRAM.
+- VRMs.
+- Thermal pads.
+- Power connectors.
+- PCIe connector.
+- Mounting screws.
+
+### CPU
+
+Provide accurate conceptual or documented layers:
+
+- Integrated heat spreader.
+- Thermal interface.
+- Silicon die.
+- Substrate.
+- Contact pads or pins.
+
+Include distinct LGA, PGA, and BGA examples.
+
+### RAM
+
+Show:
+
+- PCB.
+- DRAM packages.
+- Gold contacts.
+- Key notch.
+- SPD components.
+- PMIC where applicable.
+- Heatspreader.
+
+### SSD
+
+Show:
+
+- Controller.
+- NAND flash.
+- DRAM cache where applicable.
+- Power management circuitry.
+- PCB.
+- Connector.
+- Mounting notch.
+
+### HDD
+
+Provide an educational cutaway showing:
+
+- Platters.
+- Spindle motor.
+- Actuator.
+- Read/write heads.
+- Controller PCB.
+
+Clearly distinguish actual serviceable assemblies from conceptual internal illustrations and factory-sealed hardware.
+
+Never encourage opening power supplies or lithium-ion batteries.
+
+## 19. External asset acquisition
+
+Continue searching legitimate external sources where current assets remain insufficient.
+
+Investigate:
+
+- Sketchfab.
+- Vinish.dev.
+- Framework Computer official CAD repositories.
+- Manufacturer CAD resources.
+- Other legitimately licensed hardware asset repositories.
+
+Do not repeat unsuccessful unauthenticated download requests.
+
+Where authenticated manual downloads are genuinely required, provide one consolidated list for the owner.
+
+For each proposed asset include:
+
+- Exact model name.
+- Original URL.
+- Creator.
+- Verified license.
+- Redistribution permissions.
+- Download format.
+- Approximate file size if known.
+- Mesh separation quality.
+- Texture quality.
+- Intended destination.
+- Reason for selection.
+- Required optimization steps.
+
+Select only genuinely useful assets.
+
+Do not provide a long unverified list of candidate URLs.
+
+Do not request paid purchases or desktop software installation.
+
+## 20. High-poly asset handling
+
+Previous candidates were rejected partly because of high polygon counts.
+
+Do not automatically reject every high-poly model solely because of triangle count.
+
+Evaluate whether the existing processing pipeline can produce optimized derivatives using:
+
+- Meshoptimizer.
+- glTF Transform.
+- Selective simplification.
+- Mesh welding.
+- Texture optimization.
+- Separate detail levels.
+- On-demand high-quality isolated inspection models.
+
+Preserve the geometry needed for accurate silhouettes, connectors, mounting points, and macro inspection.
+
+Do not apply one aggressive global simplification threshold to every object.
+
+Use component-aware optimization.
+
+Measure actual rendering performance before deciding whether an asset is unusable.
+
+## 21. Improve realistic materials and lighting
+
+Inspect actual imported materials.
+
+Preserve high-quality embedded PBR textures.
+
+Improve material separation between:
+
+- Brushed aluminum.
+- Anodized aluminum.
+- Painted steel.
+- Matte plastic.
+- Rubber.
+- PCB solder mask.
+- Copper.
+- Nickel.
+- Gold contacts.
+- Silicon.
+- Glass.
+- Braided cables.
+
+Review:
+
+- Base color.
+- Metallic properties.
+- Roughness.
+- Normal maps.
+- Ambient occlusion.
+- Reflections.
+- Contact shadows.
+- Tone mapping.
+- Exposure.
+- Color-space correctness.
+
+Correct flat, washed-out, overly bright, or toy-like materials.
+
+Use realistic studio lighting.
+
+Avoid exaggerated RGB lighting, bloom, neon outlines, unrealistic shine, and unnecessary post-processing effects.
+
+Improve physical appearance before adding decorative rendering effects.
+
+## 22. Virtual Workbench refinement
+
+Improve the existing Workbench Mode rather than rebuilding it.
+
+The user should feel that the device is naturally positioned on a real desk or repair surface.
+
+Ensure:
+
+- Correct device scale relative to the workbench.
+- Realistic contact shadows.
+- Natural viewing angles.
+- Proper perspective.
+- Clear device positioning.
+- Realistic component placement.
+- No floating hardware.
+- No geometry intersecting the table.
+- Unobstructed underside inspection.
+
+Support a natural desk-level inspection camera.
+
+Keep the existing clean studio mode.
+
+The workbench should enhance physical realism, not distract the learner with unnecessary scenery.
+
+## 23. Inspection interface and camera
+
+Improve the inspection experience.
+
+Ensure:
+
+- Large useful 3D viewport.
+- Hardware fills the viewport appropriately.
+- Panels do not unnecessarily cover the device.
+- Automatic selected-component framing.
+- Smooth orbit and pan.
+- Precise zoom.
+- Macro inspection.
+- Front, rear, top, bottom, and side presets.
+- Perspective and orthographic modes.
+- Connector inspection.
+- Independent component rotation.
+- Fullscreen inspection.
+
+Fix camera clipping and geometry penetration issues.
+
+Provide optional verified dimension measurements.
+
+Preserve selection state when switching viewing modes.
+
+Support keyboard accessibility and reduced motion.
+
+## 24. Authentic assembly and disassembly
+
+Make assembly and disassembly physically meaningful.
+
+Users should be able to select and interact with actual removable objects.
+
+Support where appropriate:
+
+- Removing covers.
+- Removing screws.
+- Disconnecting cables.
+- Disconnecting the laptop battery.
+- Removing RAM.
+- Removing SSDs.
+- Removing cooling assemblies.
+- Installing components into their correct sockets.
+- Reconnecting cables.
+- Reassembly.
+- Functional verification.
+
+Validate:
+
+- Correct component.
+- Correct installation target.
+- Correct orientation.
+- Required prerequisites.
+- Physical alignment.
+- Mechanical compatibility.
+- Safety restrictions.
+
+Do not allow alternate buttons to bypass independent assessment requirements.
+
+Preserve guided learning mode separately from independent practice.
+
+Never imply that conceptual component cutaways are safe real-world repair procedures.
+
+## 25. Troubleshooting verification
+
+The current diagnostic scoring has improved through relevant-tool and distractor penalties.
+
+Preserve those improvements.
+
+Add a distinct verification stage after corrective action.
+
+A successful troubleshooting attempt should require:
+
+1. Understanding the reported problem.
+2. Gathering relevant evidence.
+3. Selecting appropriate diagnostic tools.
+4. Interpreting the results.
+5. Identifying the likely cause.
+6. Performing a safe corrective action.
+7. Testing whether the issue has actually been resolved.
+
+Do not automatically mark an issue solved simply because the learner selected the expected corrective action.
+
+Add regression coverage for correct verification, incorrect verification, skipped verification, and unsafe actions.
+
+## 26. Correct asset quality classifications
+
+Review quality classifications displayed throughout the application.
+
+Do not label an entire laptop as verified manufacturer hardware when only its battery or expansion module comes from manufacturer CAD.
+
+Track quality at both component level and device level.
+
+Clearly distinguish:
+
+- Verified manufacturer CAD component.
+- Verified coherent manufacturer device.
+- Externally authored high-quality model.
+- Reference-based approximation.
+- Generic educational model.
+- Temporary fallback.
+- Conceptual internal illustration.
+
+Display mixed-quality configurations honestly.
+
+A manufacturer-derived component does not automatically verify the complete device.
+
+## 27. Make CAD processing reproducible
+
+Review:
+
+- `scripts/convertFrameworkCad.ts`
+- `scripts/integrateExternalGlbs.ts`
+- `scripts/updateManifestV4.ts`
+- `scripts/validateGlbAssets.ts`
+
+The previous CAD conversion workflow uses temporary paths such as `/tmp/fw-cad`.
+
+Make the workflow reproducible.
+
+Provide:
+
+- Configurable input paths.
+- Configurable output paths.
+- Source asset registry.
+- Original source URLs.
+- Source revisions where available.
+- Checksums where practical.
+- License information.
+- Conversion parameters.
+- Optimization parameters.
+- Meaningful error messages.
+- Temporary-file cleanup.
+- Repeatable execution instructions.
+
+Do not require permanent storage of large intermediate CAD files in the main application repository.
+
+Do not overwrite verified assets until replacements pass validation.
+
+## 28. Asset licensing and provenance
+
+Independently verify the provenance and redistribution rights of every newly acquired asset.
+
+Document:
+
+- Original author.
+- Original source.
+- Source revision where relevant.
+- License.
+- Attribution.
+- Redistribution rights.
+- Modifications.
+- Physical reference device.
+- Known approximations.
+- Texture sources.
+- Conversion process.
+
+Do not rely solely on a previous manifest entry as proof of licensing.
+
+Distinguish original manufacturer geometry from internally authored additions.
+
+Do not misrepresent generated details as manufacturer-provided geometry.
+
+## 29. Performance and storage
+
+Retain the existing graphics-quality settings.
+
+Optimize based on actual measurements.
+
+Use where appropriate:
+
+- Lazy loading.
+- Geometry caching.
+- Texture caching.
+- Mesh compression.
+- Texture compression.
+- Component-specific levels of detail.
+- On-demand rendering.
+- Adaptive resolution.
+- Efficient resource disposal.
+
+Avoid loading every high-resolution device simultaneously.
+
+Preserve detailed close-up geometry for important components.
+
+Keep the experience suitable for modern desktop browsers, including computers with dedicated GPUs such as an RTX 4060.
+
+Do not require downloads or installations on the owner's computer beyond ordinary browser access.
+
+Do not invent FPS or memory measurements.
+
+## 30. Preserve existing achievements
+
+Do not unnecessarily rewrite:
+
+- React and TypeScript architecture.
+- Three.js rendering foundation.
+- Zustand state management.
+- Existing UI design.
+- Arabic and English localization.
+- Educational datasets.
+- Learning dashboard.
+- Quizzes.
+- Component Library.
+- Hardware Comparison.
+- Compatibility Lab.
+- Working asset-processing tools.
+- Existing validated hardware logic.
+- Working CI stages.
+
+Make targeted improvements.
+
+Do not add unrelated application modules in this phase.
+
+## 31. Strict visual acceptance gate
+
+Capture baseline and final screenshots from the actual running application.
+
+Use real hardware references to assess:
+
+- Laptop exterior.
+- Laptop interior.
+- Desktop exterior.
+- Desktop interior.
+- Motherboard.
+- CPU top.
+- CPU underside.
+- GPU.
+- GPU internal teardown.
+- RAM.
+- NVMe SSD.
+- PSU.
+- Cooling assemblies.
+- Connector close-ups.
+
+Evaluate each asset using:
+
+- Silhouette accuracy.
+- Physical proportions.
+- Mechanical construction.
+- Manufacturing details.
+- Connector accuracy.
+- PCB detail.
+- Material credibility.
+- Surface texture.
+- Lighting.
+- Macro inspection quality.
+- Educational usefulness.
+
+Do not judge visual quality solely by the presence of textures, triangle counts, file sizes, or the name of the asset source.
+
+A model must be recognizably closer to real hardware.
+
+Do not fabricate visual quality scores.
+
+Use evidence-based comparisons and identify specific remaining inaccuracies.
+
+## 32. Priority and execution order
+
+P0 — Engineering reliability:
+
+- Investigate the actual browser CI failure.
+- Fix reproducible Playwright dependency installation.
+- Resolve confirmed browser errors.
+- Restore a fully passing CI pipeline.
+
+P1 — Authentic laptop:
+
+- Solve or work around the manufacturer CAD conversion limitation.
+- Obtain one coherent complete reference laptop.
+- Correct misleading mixed-device hardware combinations.
+- Deliver matching exterior and interior geometry.
+
+P1 — Professional visual quality:
+
+- Improve desktop realism.
+- Improve motherboard realism.
+- Improve individual component realism.
+- Improve connector and cable accuracy.
+- Improve macro inspection.
+
+P1 — Educational interaction:
+
+- Correct physical assembly and disassembly behavior.
+- Improve separable component geometry.
+- Verify meaningful repair interactions.
+
+P2 — Supporting improvements:
+
+- Workbench refinement.
+- Reproducible CAD workflows.
+- Asset quality classifications.
+- Troubleshooting verification.
+- Browser regression coverage.
+- Performance optimization.
+- Documentation.
+
+Continue through every feasible stage.
+
+Do not spend the entire task adding more development tools while leaving the main visual problems unresolved.
+
+## 33. Repository safety
+
+Use an isolated feature branch where supported.
+
+Do not push directly to main.
+
+Do not force push.
+
+Do not merge pull requests.
+
+Do not deploy or publish without explicit approval.
+
+If Google AI Studio cannot safely synchronize to an isolated branch, preserve the completed changes inside the workspace and report that limitation.
+
+Do not alter repository permissions or sensitive settings.
+
+## 34. Final deliverables
+
+Provide:
+
+- Updated functional source code.
+- Genuinely improved 3D assets.
+- One coherent authentic reference laptop if suitable assets are obtainable.
+- Improved desktop and motherboard visualization.
+- Improved individual hardware models.
+- Corrected assembly and disassembly behavior.
+- Updated asset manifest.
+- Verified asset provenance.
+- License documentation.
+- Reproducible asset-processing instructions.
+- Successful CI evidence.
+- Actual browser test results.
+- Actual performance results where available.
+- Before-and-after screenshots.
+- High-resolution device exterior screenshots.
+- High-resolution device interior screenshots.
+- Macro component screenshots.
+- List of completed improvements.
+- List of remaining approximate assets.
+- Technical blockers.
+- Consolidated manual-download requirements, if genuinely necessary.
+- Clear readiness recommendation.
+
+All implementation screenshots must come from the actual running application.
+
+Do not use generated concept images as proof of completed implementation.
+
+## Final instruction
+
+The project already contains a capable cloud-compatible 3D asset-processing toolchain.
+
+The next iteration must produce meaningful improvements in actual hardware appearance, physical accuracy, internal construction, and interaction quality.
+
+Do not confuse technical progress with visual progress.
+
+Do not claim that a generic laptop becomes an authentic manufacturer device merely because it contains one official CAD-derived component.
+
+Do not lower the realism standard simply to declare the task complete.
+
+The owner wants to feel as though he is inspecting real physical computer hardware.
+
+Achieve that standard as closely as the available legally usable assets and cloud capabilities allow.
+
+If a necessary asset cannot be acquired or processed, report the exact missing requirement and the smallest practical owner intervention.
+
+Begin implementation immediately. Do not stop at another proposal.

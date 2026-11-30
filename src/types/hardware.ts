@@ -12,6 +12,13 @@ export type AssetQualityClassification =
   | 'high-quality-external'
   | 'educational-approximation'
   | 'temporary-fallback';
+export type DeviceAssemblyClassification =
+  | 'verified-manufacturer-device'
+  | 'mixed-oem-reference-assembly'
+  | 'external-pbr-assembly'
+  | 'mixed-educational-assembly'
+  | 'educational-approximation'
+  | 'temporary-fallback';
 export type ComponentSafetyClass =
   | 'user-serviceable'
   | 'technician-caution'
@@ -220,6 +227,13 @@ export interface TroubleshootingAction {
   feedback: BilingualText;
 }
 
+export interface TroubleshootingVerificationOption {
+  id: string;
+  label: BilingualText;
+  isCorrect: boolean;
+  feedback: BilingualText;
+}
+
 export interface TroubleshootingScenario {
   id: string;
   device: 'desktop' | 'laptop';
@@ -231,6 +245,7 @@ export interface TroubleshootingScenario {
   relevantTools?: DiagnosticToolId[];
   diagnostics: Partial<Record<DiagnosticToolId, BilingualText>>;
   actions: TroubleshootingAction[];
+  verificationOptions: TroubleshootingVerificationOption[];
   rootCause: BilingualText;
   verificationResult: BilingualText;
   relatedComponentId: string;

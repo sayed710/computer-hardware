@@ -1,5 +1,15 @@
 import React, { useState } from 'react';
-import { Activity, CheckCircle2, ClipboardCheck, Cpu, Eye, HardDrive, ShieldAlert, Terminal } from 'lucide-react';
+import {
+  Activity,
+  CheckCircle2,
+  ClipboardCheck,
+  Cpu,
+  Eye,
+  HardDrive,
+  ShieldAlert,
+  ShieldCheck,
+  Terminal,
+} from 'lucide-react';
 import { TROUBLESHOOTING_SCENARIOS } from '../data/troubleshooting';
 import { evaluateTroubleshootingAttempt, TroubleshootingEvaluation } from '../engine/troubleshootingEngine';
 import { bi, UI_STRINGS } from '../i18n/translations';
@@ -24,10 +34,16 @@ export const TroubleshootingLabView: React.FC = () => {
   const [selectedId, setSelectedId] = useState<string>(TROUBLESHOOTING_SCENARIOS[0].id);
   const [inspectedTools, setInspectedTools] = useState<DiagnosticToolId[]>([]);
   const [chosenActionId, setChosenActionId] = useState<string | null>(null);
+  const [chosenVerificationId, setChosenVerificationId] = useState<string | null>(null);
   const [evaluation, setEvaluation] = useState<TroubleshootingEvaluation | null>(null);
-  const [failedAttempts, setFailedAttempts] = useState<{ incorrectCount: number; unsafeCount: number }>({
+  const [failedAttempts, setFailedAttempts] = useState<{
+    incorrectCount: number;
+    unsafeCount: number;
+    wrongVerificationCount: number;
+  }>({
     incorrectCount: 0,
     unsafeCount: 0,
+    wrongVerificationCount: 0,
   });
 
   const scenario = TROUBLESHOOTING_SCENARIOS.find((s) => s.id === selectedId) ?? TROUBLESHOOTING_SCENARIOS[0];
@@ -36,8 +52,9 @@ export const TroubleshootingLabView: React.FC = () => {
     setSelectedId(id);
     setInspectedTools([]);
     setChosenActionId(null);
+    setChosenVerificationId(null);
     setEvaluation(null);
-    setFailedAttempts({ incorrectCount: 0, unsafeCount: 0 });
+    setFailedAttempts({ incorrectCount: 0, unsafeCount: 0, wrongVerificationCount: 0 });
   };
 
   const runTool = (toolId: DiagnosticToolId) => {
@@ -48,14 +65,25 @@ export const TroubleshootingLabView: React.FC = () => {
 
   const submitAction = () => {
     if (!chosenActionId) return;
-    const res = evaluateTroubleshootingAttempt(scenario, inspectedTools, chosenActionId, failedAttempts);
+    const res = evaluateTroubleshootingAttempt(
+      scenario,
+      inspectedTools,
+      chosenActionId,
+      failedAttempts,
+      chosenVerificationId
+    );
     setEvaluation(res);
     if (res.solved) {
       markSolved(scenario.id);
     } else if (!res.safe) {
       setFailedAttempts((prev) => ({ ...prev, unsafeCount: prev.unsafeCount + 1 }));
-    } else {
+    } else if (!res.actionCorrect) {
       setFailedAttempts((prev) => ({ ...prev, incorrectCount: prev.incorrectCount + 1 }));
+    } else if (chosenVerificationId && !res.verified) {
+      setFailedAttempts((prev) => ({
+        ...prev,
+        wrongVerificationCount: prev.wrongVerificationCount + 1,
+      }));
     }
   };
 
@@ -84,6 +112,7 @@ export const TroubleshootingLabView: React.FC = () => {
               <button
                 key={sc.id}
                 type="button"
+                data-testid={`ts-scenario-${sc.id}`}
                 onClick={() => handleSelectScenario(sc.id)}
                 className={`w-full text-start p-3.5 transition-colors space-y-1 ${
                   active
@@ -113,7 +142,7 @@ export const TroubleshootingLabView: React.FC = () => {
             {bi(language, UI_STRINGS.info.simulatedNotice)}
           </div>
 
-          {/* Step 1: Ticket & Symptoms */}
+          {/* Ticket & Symptoms */}
           <section className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
@@ -148,7 +177,7 @@ export const TroubleshootingLabView: React.FC = () => {
             </div>
           </section>
 
-          {/* Step 2: Run Simulated Diagnostic Tools */}
+          {/* Step 1: Run Simulated Diagnostic Tools */}
           <section className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -171,6 +200,7 @@ export const TroubleshootingLabView: React.FC = () => {
                   <button
                     key={toolId}
                     type="button"
+                    data-testid={`ts-tool-${toolId}`}
                     onClick={() => runTool(toolId)}
                     className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border transition-colors ${
                       ran
@@ -212,7 +242,7 @@ export const TroubleshootingLabView: React.FC = () => {
             )}
           </section>
 
-          {/* Step 3: Select Safe Corrective Action */}
+          {/* Step 2: Select Safe Corrective Action */}
           <section className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <ClipboardCheck className="w-4 h-4 text-sky-500" />
@@ -223,6 +253,7 @@ export const TroubleshootingLabView: React.FC = () => {
               {scenario.actions.map((act) => (
                 <label
                   key={act.id}
+                  data-testid={`ts-action-${act.id}`}
                   className={`flex items-start gap-3 p-3.5 rounded-lg border cursor-pointer transition-colors ${
                     chosenActionId === act.id
                       ? 'bg-sky-500/10 border-sky-500'
@@ -240,24 +271,73 @@ export const TroubleshootingLabView: React.FC = () => {
                 </label>
               ))}
             </div>
+          </section>
+
+          {/* Step 3: Post-Repair Verification Stage */}
+          <section
+            data-testid="ts-verification-section"
+            className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4"
+          >
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-500" />
+                {language === 'ar'
+                  ? 'الخطوة 3: اختيار اختبار التحقق بعد الإصلاح (Post-Repair Verification)'
+                  : 'Step 3: Select Post-Repair Verification Test'}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                {language === 'ar'
+                  ? 'لا تُغلق أي تذكرة دعم فني قبل تنفيذ فحص عملي يثبت زوال السبب الجذري واستقرار النظام.'
+                  : 'Never close a hardware support ticket before running a targeted check that confirms the root fault is resolved.'}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              {scenario.verificationOptions.map((ver) => (
+                <label
+                  key={ver.id}
+                  data-testid={`ts-verify-${ver.id}`}
+                  className={`flex items-start gap-3 p-3.5 rounded-lg border cursor-pointer transition-colors ${
+                    chosenVerificationId === ver.id
+                      ? 'bg-emerald-500/10 border-emerald-500'
+                      : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 hover:border-slate-400'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="ts-verify"
+                    checked={chosenVerificationId === ver.id}
+                    onChange={() => setChosenVerificationId(ver.id)}
+                    className="mt-1 accent-emerald-600"
+                  />
+                  <span className="text-sm text-slate-800 dark:text-slate-200">{bi(language, ver.label)}</span>
+                </label>
+              ))}
+            </div>
 
             <button
               type="button"
+              data-testid="ts-submit-btn"
               onClick={submitAction}
               disabled={!chosenActionId}
               className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-medium transition-colors"
             >
-              {language === 'ar' ? 'تنفيذ الإجراء والتحقق' : 'Apply Action & Verify'}
+              {language === 'ar' ? 'تنفيذ الإجراء والتحقق النهائي' : 'Apply Repair & Run Verification'}
             </button>
           </section>
 
-          {/* Step 4: Verification & Root Cause Feedback */}
+          {/* Evaluation & Root Cause Feedback */}
           {evaluation && (
             <section
+              data-testid="ts-evaluation-result"
+              data-solved={String(evaluation.solved)}
+              data-verified={String(evaluation.verified)}
               className={`p-5 rounded-xl border space-y-3 ${
                 evaluation.solved
                   ? 'bg-emerald-500/10 border-emerald-500/40'
-                  : 'bg-rose-500/10 border-rose-500/40'
+                  : evaluation.awaitingVerification
+                    ? 'bg-amber-500/10 border-amber-500/40'
+                    : 'bg-rose-500/10 border-rose-500/40'
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -265,7 +345,9 @@ export const TroubleshootingLabView: React.FC = () => {
                   {evaluation.solved ? (
                     <CheckCircle2 className="w-5 h-5 text-emerald-500" />
                   ) : (
-                    <ShieldAlert className="w-5 h-5 text-rose-500" />
+                    <ShieldAlert
+                      className={`w-5 h-5 ${evaluation.awaitingVerification ? 'text-amber-500' : 'text-rose-500'}`}
+                    />
                   )}
                   <span>
                     {evaluation.solved
@@ -276,9 +358,13 @@ export const TroubleshootingLabView: React.FC = () => {
                         ? language === 'ar'
                           ? 'إجراء غير آمن — مرفوض'
                           : 'Unsafe Procedure Rejected'
-                        : language === 'ar'
-                          ? 'تشخيص غير دقيق — أعد فحص الأدلة'
-                          : 'Incorrect Diagnosis — Review Telemetry'}
+                        : evaluation.awaitingVerification
+                          ? language === 'ar'
+                            ? 'الإصلاح صحيح — بانتظار التحقق العملي المناسب (الخطوة 3)'
+                            : 'Repair Correct — Post-Repair Verification Required (Step 3)'
+                          : language === 'ar'
+                            ? 'تشخيص غير دقيق — أعد فحص الأدلة'
+                            : 'Incorrect Diagnosis — Review Telemetry'}
                   </span>
                 </div>
                 <span className="font-mono text-sm font-bold tabular-nums">
@@ -287,6 +373,15 @@ export const TroubleshootingLabView: React.FC = () => {
               </div>
 
               <p className="text-sm text-slate-800 dark:text-slate-200">{bi(language, evaluation.feedback)}</p>
+
+              {evaluation.verificationFeedback && (
+                <div className="px-3 py-2 rounded-lg bg-white/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-200">
+                  <strong className="me-1.5">
+                    {language === 'ar' ? 'تقييم التحقق:' : 'Verification Check:'}
+                  </strong>
+                  {bi(language, evaluation.verificationFeedback)}
+                </div>
+              )}
 
               {evaluation.breakdown && (
                 <div className="flex flex-wrap gap-3 text-[11px] font-mono text-slate-600 dark:text-slate-300 pt-1">
@@ -300,6 +395,12 @@ export const TroubleshootingLabView: React.FC = () => {
                     {language === 'ar' ? 'أدوات غير مرتبطة:' : 'Irrelevant Tools:'}{' '}
                     <strong className={evaluation.breakdown.irrelevantUsed.length > 0 ? 'text-amber-500' : 'text-emerald-500'}>
                       {evaluation.breakdown.irrelevantUsed.length}
+                    </strong>
+                  </span>
+                  <span>
+                    {language === 'ar' ? 'التحقق بعد الإصلاح:' : 'Post-Repair Verification:'}{' '}
+                    <strong className={evaluation.breakdown.verificationPassed ? 'text-emerald-500' : 'text-amber-500'}>
+                      {evaluation.breakdown.verificationPassed ? 'PASS' : 'PENDING'}
                     </strong>
                   </span>
                   <span>
