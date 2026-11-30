@@ -481,6 +481,7 @@ export async function buildLaptopSceneAsync(
   const isUltra = profile === 'ultrabook';
 
   const laptopAssetId = `laptop_${profile}`;
+  const boardAssetId = `laptop_board_${profile}`;
   const coolingAssetId = isGaming ? 'laptop_cooling_dual' : 'laptop_cooling_single';
 
   const jobs: Array<Promise<[string, THREE.Group]>> = [];
@@ -491,6 +492,7 @@ export async function buildLaptopSceneAsync(
 
   queue('chassis', laptopAssetId);
   queue('internalBay', 'laptop_internal_bay');
+  queue('profileBoard', boardAssetId);
   queue('cpu', 'cpu_mobile_bga');
   queue('cooling', coolingAssetId);
   if (!isUltra) {
@@ -499,7 +501,10 @@ export async function buildLaptopSceneAsync(
   }
   queue('nvme', 'nvme_m2_2280');
   queue('wifi', 'wifi_m2_2230');
-  queue('battery', 'laptop_battery');
+  queue('battery', 'framework13_battery');
+  if (isGaming) {
+    queue('expansionBay', 'framework16_expansion_bay');
+  }
 
   const resolved = new Map<string, THREE.Group>(await Promise.all(jobs));
 
@@ -552,44 +557,56 @@ export async function buildLaptopSceneAsync(
     }
   }
 
-  // 2. Serviceable Internal Bay (System Board + Removable Bottom Service Cover)
+  // 2. Serviceable Internal Bay (Profile-Specific Irregular OEM-Reference Mainboard + Removable Bottom Service Cover)
+  const profileBoard = resolved.get('profileBoard');
   const bayRoot = resolved.get('internalBay');
-  if (bayRoot) {
-    const board = bayRoot.getObjectByName('hw_laptop_board');
-    const bottom = bayRoot.getObjectByName('hw_laptop_bottom');
+  const boardObj = profileBoard || bayRoot?.getObjectByName('hw_laptop_board');
+  const bottom = bayRoot?.getObjectByName('hw_laptop_bottom');
 
-    if (board) {
-      board.scale.set(bayScaleX, 1, bayScaleZ);
-      board.position.y += bayYOffset;
-      root.add(board);
-      tagNodeHierarchy(board, 'motherboard', 'Laptop System Board & Ribbons', 'اللوحة الأم للمحمول والكابلات');
-      parts.push({
-        componentId: 'motherboard',
-        labelEn: 'Laptop Motherboard',
-        labelAr: 'لوحة المحمول الأم',
-        group: board,
-        basePosition: board.position.clone(),
-        explodeOffset: new THREE.Vector3(0, -0.36, 0),
-        isInternalLaptopBay: true,
-      });
-    }
+  if (boardObj) {
+    // Profile boards are authored to profile-accurate footprints; gently fit inside the external shell cavity
+    const boardFitX = isGaming ? 1.02 : isUltra ? 0.96 : 0.98;
+    const boardFitZ = isGaming ? 1.04 : isUltra ? 0.96 : 0.98;
+    boardObj.scale.set(boardFitX, 1, boardFitZ);
+    boardObj.position.y += bayYOffset;
+    root.add(boardObj);
+    const boardLabelEn = isGaming
+      ? '16" Gaming Mainboard (Dual-Fan Cutout + dGPU)'
+      : isUltra
+        ? '13.5" Ultrabook L-Shaped HDI Logic Board'
+        : '14" Modular Business Mainboard (Framework-Class)';
+    const boardLabelAr = isGaming
+      ? 'اللوحة الأم للمحمول (ألعاب — تبريد مزدوج + dGPU)'
+      : isUltra
+        ? 'لوحة منطق Ultrabook المدمجة (حرف L)'
+        : 'اللوحة الأم للمحمول (أعمال معيارية)';
+    tagNodeHierarchy(boardObj, 'motherboard', boardLabelEn, boardLabelAr);
+    parts.push({
+      componentId: 'motherboard',
+      labelEn: isGaming ? 'Gaming Mainboard + dGPU' : isUltra ? 'Ultrabook HDI Board' : 'Modular Laptop Mainboard',
+      labelAr: isGaming ? 'لوحة الألعاب + معالج رسومي' : isUltra ? 'لوحة Ultrabook المدمجة' : 'لوحة المحمول المعيارية',
+      group: boardObj,
+      basePosition: boardObj.position.clone(),
+      explodeOffset: new THREE.Vector3(0, -0.36, 0),
+      isInternalLaptopBay: true,
+    });
+  }
 
-    if (bottom) {
-      bottom.scale.set(bayScaleX, 1, bayScaleZ);
-      bottom.position.y += bayYOffset - 0.008;
-      root.add(bottom);
-      tagNodeHierarchy(bottom, 'pc_case', 'Removable Bottom Cover', 'الغطاء السفلي القابل للفك');
-      parts.push({
-        componentId: 'laptop_bottom_cover',
-        labelEn: 'Bottom Cover',
-        labelAr: 'الغطاء السفلي',
-        group: bottom,
-        basePosition: bottom.position.clone(),
-        explodeOffset: new THREE.Vector3(0, -1.78, 0),
-        isRemovablePanel: true,
-        isInternalLaptopBay: true,
-      });
-    }
+  if (bottom) {
+    bottom.scale.set(bayScaleX, 1, bayScaleZ);
+    bottom.position.y += bayYOffset - 0.008;
+    root.add(bottom);
+    tagNodeHierarchy(bottom, 'pc_case', 'Removable Bottom Cover', 'الغطاء السفلي القابل للفك');
+    parts.push({
+      componentId: 'laptop_bottom_cover',
+      labelEn: 'Bottom Cover',
+      labelAr: 'الغطاء السفلي',
+      group: bottom,
+      basePosition: bottom.position.clone(),
+      explodeOffset: new THREE.Vector3(0, -1.78, 0),
+      isRemovablePanel: true,
+      isInternalLaptopBay: true,
+    });
   }
 
   // 3. Soldered Mobile BGA CPU
@@ -698,8 +715,8 @@ export async function buildLaptopSceneAsync(
   if (wifi) {
     tagNodeHierarchy(wifi, 'wifi_card', 'M.2 2230 Wi-Fi 6E / BT Card', 'بطاقة Wi-Fi والبلوتوث');
     wifi.rotation.x = Math.PI;
-    wifi.scale.setScalar(bayScaleX);
-    wifi.position.set(-1.32 * bayScaleX, 0.115 + bayYOffset, -0.32 * bayScaleZ);
+    wifi.scale.setScalar(bayScaleX * 0.94);
+    wifi.position.set(-1.18 * bayScaleX, 0.115 + bayYOffset, -0.30 * bayScaleZ);
     root.add(wifi);
     parts.push({
       componentId: 'wifi_card',
@@ -712,21 +729,54 @@ export async function buildLaptopSceneAsync(
     });
   }
 
-  // 8. Multi-cell Li-Po Battery Pack
+  // 8. Official Framework Laptop 13 Multi-Cell Li-Po Battery Pack (Verified OEM CAD — CC BY 4.0)
   const battery = resolved.get('battery');
   if (battery) {
-    tagNodeHierarchy(battery, 'laptop_battery', '72Wh Multi-Cell Li-Po Battery', 'البطارية الداخلية Li-Po');
+    tagNodeHierarchy(
+      battery,
+      'laptop_battery',
+      'Framework 13 Li-Po Battery Pack (Verified OEM CAD)',
+      'بطارية Li-Po أصلية (مرجع Framework CAD)'
+    );
     battery.rotation.z = Math.PI;
-    battery.scale.set(bayScaleX * 0.96, 1, bayScaleZ * 0.92);
-    battery.position.set(0, 0.125 + bayYOffset, 0.62 * bayScaleZ);
+    // Official Framework 13 battery is 240 x 7.6 x 100.6 mm (2.40 x 0.076 x 1.006 units)
+    const battScaleX = isGaming ? 1.05 : isUltra ? 0.84 : 0.94;
+    const battScaleZ = isGaming ? 0.92 : isUltra ? 0.72 : 0.82;
+    battery.scale.set(battScaleX, isUltra ? 0.76 : 1.0, battScaleZ);
+    battery.position.set(0, 0.132 + bayYOffset, (isUltra ? 0.56 : 0.65) * bayScaleZ);
     root.add(battery);
     parts.push({
       componentId: 'laptop_battery',
-      labelEn: 'Li-Po Battery',
-      labelAr: 'البطارية الداخلية',
+      labelEn: 'Li-Po Battery (OEM CAD)',
+      labelAr: 'البطارية الداخلية (CAD أصلي)',
       group: battery,
       basePosition: battery.position.clone(),
       explodeOffset: new THREE.Vector3(0, -1.16, 0.52),
+      isInternalLaptopBay: true,
+    });
+  }
+
+  // 9. Gaming Profile Exclusive: Official Framework Laptop 16 Expansion Bay Dual M.2 SSD Module (Verified OEM CAD — CC BY 4.0)
+  const expansionBay = resolved.get('expansionBay');
+  if (expansionBay && isGaming) {
+    tagNodeHierarchy(
+      expansionBay,
+      'nvme_ssd',
+      'Framework 16 Expansion Bay Dual-SSD Module (Verified OEM CAD)',
+      'وحدة توسعة Framework 16 ثنائية M.2 SSD (CAD أصلي)'
+    );
+    // Flip underside-facing (-Y) and seat neatly in rear Expansion Bay interposer cavity
+    expansionBay.rotation.z = Math.PI;
+    expansionBay.scale.set(0.84, 1.0, 0.76);
+    expansionBay.position.set(0.0, 0.124 + bayYOffset, -0.87 * bayScaleZ);
+    root.add(expansionBay);
+    parts.push({
+      componentId: 'nvme_ssd',
+      labelEn: 'Expansion Bay Dual-SSD (OEM CAD)',
+      labelAr: 'وحدة توسعة M.2 المزدوجة (CAD أصلي)',
+      group: expansionBay,
+      basePosition: expansionBay.position.clone(),
+      explodeOffset: new THREE.Vector3(0, -0.78, -0.64),
       isInternalLaptopBay: true,
     });
   }
@@ -906,7 +956,8 @@ const ISOLATED_MESH_MAP: Record<string, { assetId: string; targetExtent: number;
   case_fans: { assetId: 'case_fan_120', targetExtent: 2.2, rotY: 0 },
   wifi_card: { assetId: 'wifi_pcie', targetExtent: 2.35, rotY: 0.35 },
   wifi_m2: { assetId: 'wifi_m2_2230', targetExtent: 1.85, rotY: 0 },
-  laptop_battery: { assetId: 'laptop_battery', targetExtent: 2.45, rotY: 0 },
+  laptop_battery: { assetId: 'framework13_battery', targetExtent: 2.55, rotY: 0 },
+  expansion_bay: { assetId: 'framework16_expansion_bay', targetExtent: 2.45, rotY: 0 },
   laptop_cooling: { assetId: 'laptop_cooling_dual', targetExtent: 2.45, rotY: 0 },
   motherboard: { assetId: 'motherboard_atx', targetExtent: 2.6, rotY: 0 },
   motherboard_matx: { assetId: 'motherboard_matx', targetExtent: 2.45, rotY: 0 },

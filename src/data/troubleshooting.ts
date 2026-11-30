@@ -19,6 +19,7 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       { ar: 'مقبس حائط أو مشترك كهربائي معطل.', en: 'Dead wall outlet or tripped surge protector.' },
       { ar: 'فصل سلك F_PANEL أو تلف مزود الطاقة.', en: 'Disconnected F_PANEL PWR_SW lead or failed PSU.' },
     ],
+    relevantTools: ['visual_inspect', 'post_leds'],
     diagnostics: {
       visual_inspect: {
         ar: '[محاكاة] فحص بصري للخلف: سلك الكهرباء موصول جزئياً ومفتاح مزود الطاقة الخلفي على وضع (O) مغلق، بينما شاشة المكتب تعمل من نفس المشترك.',
@@ -27,6 +28,14 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       post_leds: {
         ar: '[محاكاة] جميع مصابيح Debug LED مطفأة تماماً (لا يوجد تيار +5VSB).',
         en: '[Simulated] All motherboard Debug LEDs completely dark (no +5VSB rail present).',
+      },
+      bios: {
+        ar: '[محاكاة] غير متاح: النظام لا يتلقى أي طاقة كهربائية فلا يمكن الدخول إلى شاشة BIOS/UEFI.',
+        en: '[Simulated] Unavailable: System has zero power and cannot enter BIOS/UEFI.',
+      },
+      memtest: {
+        ar: '[محاكاة] غير متاح: لا يمكن تشغيل اختبار الذاكرة على حاسوب لا يعمل أصلاً.',
+        en: '[Simulated] Unavailable: Memory diagnostics cannot run when the PC does not power on.',
       },
     },
     actions: [
@@ -74,6 +83,7 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       { ar: 'كابل الشاشة موصول باللوحة الأم بدلاً من بطاقة الشاشة.', en: 'Display cable plugged into motherboard instead of GPU.' },
       { ar: 'شريحة ذاكرة تالفة أو إعداد XMP غير مستقر.', en: 'Faulty DIMM stick or unstable XMP profile.' },
     ],
+    relevantTools: ['post_leds', 'visual_inspect'],
     diagnostics: {
       post_leds: {
         ar: '[محاكاة] CPU LED: أطفئ (سليم) | DRAM LED: مضاء بالبرتقالي الثابت | VGA: مطفأ | BOOT: مطفأ.',
@@ -82,6 +92,14 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       visual_inspect: {
         ar: '[محاكاة] فحص فتحات DIMM: القفل العلوي للشريحة في الفتحة B2 مفتوح قليلاً والأسنان الذهبية ظاهرة بقدر 2مم.',
         en: '[Simulated] Visual DIMM check: Top latch on slot B2 is slightly ajar with ~2mm of gold contacts exposed.',
+      },
+      smart: {
+        ar: '[محاكاة] غير متاح: النظام توقف عند مرحلة POST قبل تهيئة التخزين أو إقلاع النظام.',
+        en: '[Simulated] Unavailable: System halted during POST before storage enumeration or OS boot.',
+      },
+      windows_diag: {
+        ar: '[محاكاة] غير متاح: لا يمكن فتح أدوات Windows لأن الجهاز لم يجتز POST ولم يقلع.',
+        en: '[Simulated] Unavailable: Windows tools cannot run because the PC never passed POST.',
       },
     },
     actions: [
@@ -129,6 +147,7 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       { ar: 'عطل أو عدم توصيل مضخة المبرد المائي AIO أو مروحة CPU_FAN.', en: 'Unplugged/failed AIO pump or CPU_FAN cable.' },
       { ar: 'انسداد كامل بالغبار أو جفاف المعجون الحراري.', en: 'Clogged heatsink fins or dried thermal paste.' },
     ],
+    relevantTools: ['hw_monitor', 'visual_inspect'],
     diagnostics: {
       hw_monitor: {
         ar: '[محاكاة] CPU Package Temp: 98°C (Idle!) | CPU Clock: 0.8 GHz (Throttled) | CPU_FAN: 2100 RPM | AIO_PUMP: 0 RPM (N/A).',
@@ -137,6 +156,14 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       visual_inspect: {
         ar: '[محاكاة] فحص كابلات التبريد: كابل مضخة التبريد المائي (AIO Pump) متدلٍ غير موصول بمنفذ AIO_PUMP، وأنبوب واحد ساخن جداً بينما المشعاع بارد.',
         en: '[Simulated] Visual check: AIO pump lead is dangling unplugged from AIO_PUMP header; one tube is scorching hot while the radiator feels cold.',
+      },
+      smart: {
+        ar: '[محاكاة] SMART Health: 100% سليم (34°C) — قرص التخزين طبيعي ولا يفسر وصول حرارة المعالج إلى 98°C.',
+        en: '[Simulated] SMART Health: 100% Healthy (34°C) — storage is normal and unrelated to a 98°C idle CPU thermal spike.',
+      },
+      memtest: {
+        ar: '[محاكاة] اجتاز اختبار الذاكرة (0 أخطاء) — لا علاقة للذاكرة بارتفاع حرارة المعالج.',
+        en: '[Simulated] Memory test passed (0 errors) — RAM is unrelated to CPU thermal shutdown.',
       },
     },
     actions: [
@@ -183,6 +210,7 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       { ar: 'القرص غير مهيأ (Uninitialized / Unallocated) في Disk Management.', en: 'Brand-new drive is uninitialized/unallocated in Disk Management.' },
       { ar: 'القرص غير مثبت بإحكام في فتحة M.2 أو بروتوكول M.2 SATA في فتحة NVMe فقط.', en: 'Unseated M.2 drive or M.2 SATA drive in an NVMe-only slot.' },
     ],
+    relevantTools: ['bios', 'windows_diag'],
     diagnostics: {
       bios: {
         ar: '[محاكاة] UEFI Storage List: M.2_1: Primary 500GB NVMe | M.2_2: 1000GB NVMe SSD (Detected — Healthy).',
@@ -191,6 +219,14 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       windows_diag: {
         ar: '[محاكاة] Disk Management: Disk 1 — 931.5 GB — Unknown, Not Initialized, Unallocated.',
         en: '[Simulated] Disk Management: Disk 1 — 931.5 GB — Unknown, Not Initialized, Unallocated.',
+      },
+      memtest: {
+        ar: '[محاكاة] MemTest: الذاكرة سليمة 100% — اختبار الذاكرة لا يفحص تهيئة الأقراص.',
+        en: '[Simulated] MemTest: RAM passed 100% — memory testing does not diagnose missing storage partitions.',
+      },
+      hw_monitor: {
+        ar: '[محاكاة] حرارة المعالج 38°C وجهود التغذية مستقرة — لا توجد مؤشرات مرتبطة بقرص غير مهيأ.',
+        en: '[Simulated] CPU 38°C and voltages nominal — unrelated to an uninitialized drive.',
       },
     },
     actions: [
@@ -231,6 +267,7 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       { ar: 'تلف لوحة العرض نفسها.', en: 'Failed LCD/OLED panel.' },
       { ar: 'توجيه العرض لشاشة خارجية فقط (Win+P) أو عطل GPU.', en: 'Display output set to external-only or GPU failure.' },
     ],
+    relevantTools: ['visual_inspect', 'windows_diag'],
     diagnostics: {
       visual_inspect: {
         ar: '[محاكاة] اختبار المصباح اليدوي + الشاشة الخارجية: عند توصيل شاشة HDMI خارجية تظهر شاشة Windows طبيعياً! وعند تسليط مصباح على شاشة المحمول تظهر صورة سطح المكتب خافتة جداً بدون إضاءة.',
@@ -239,6 +276,14 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       windows_diag: {
         ar: '[محاكاة] Device Manager: بطاقة الرسوميات تعمل بشكل سليم دون أخطاء (Code 0).',
         en: '[Simulated] Device Manager: Graphics adapter reports working properly (No error codes).',
+      },
+      smart: {
+        ar: '[محاكاة] SMART Health: 99% سليم — قرص النظام أقلع بنجاح ولا علاقة له بظلام الشاشة.',
+        en: '[Simulated] SMART Health: 99% Healthy — boot storage is unrelated to a missing display backlight.',
+      },
+      memtest: {
+        ar: '[محاكاة] MemTest: الذاكرة سليمة — استجابة Caps Lock تثبت أن النظام أقلع بالفعل.',
+        en: '[Simulated] MemTest: RAM healthy — responsive Caps Lock already proved POST and OS boot succeeded.',
       },
     },
     actions: [
@@ -286,6 +331,7 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       { ar: 'تلف منفذ USB-C أو توصيله بمنفذ بيانات فقط لا يدعم الشحن.', en: 'Plugged into a data-only USB-C port or damaged port.' },
       { ar: 'تلف البطارية الداخلية أو دائرة الشحن.', en: 'Degraded battery pack or charging IC fault.' },
     ],
+    relevantTools: ['visual_inspect', 'windows_diag'],
     diagnostics: {
       visual_inspect: {
         ar: '[محاكاة] فحص ملصق الشاحن: الشاحن المستخدم 5V/3A — 20W مخصص للهاتف، بينما يتطلب المحمول 20V/3.25A — 65W USB-PD.',
@@ -294,6 +340,14 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       windows_diag: {
         ar: '[محاكاة] powercfg /batteryreport: صحة البطارية 91% (سليمة) — تحذير نظام: "Slow / Unsupported USB Charger".',
         en: '[Simulated] powercfg /batteryreport: Full Charge Capacity 91% (Healthy) — OS Event: "Unsupported/Low-wattage USB-PD charger".',
+      },
+      post_leds: {
+        ar: '[محاكاة] غير ذي صلة: المحمول يعمل ويقلع طبيعياً، ومصابيح POST المكتبية غير موجودة هنا.',
+        en: '[Simulated] Irrelevant: Laptop boots normally into OS and desktop POST Debug LEDs do not apply.',
+      },
+      memtest: {
+        ar: '[محاكاة] MemTest: 0 أخطاء — فحص الذاكرة لا يكشف قدرة شاحن USB-C PD.',
+        en: '[Simulated] MemTest: 0 errors — RAM diagnostics do not test USB-C Power Delivery negotiation.',
       },
     },
     actions: [
@@ -333,6 +387,7 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       { ar: 'انفصال سلكي الهوائي (Main / Aux) عن بطاقة M.2 Wi-Fi أثناء الصيانة.', en: 'Coaxial antenna leads (Main/Aux) detached during SSD upgrade.' },
       { ar: 'تلف تعريف الشبكة أو وضع الطيران.', en: 'Corrupted driver or Airplane Mode.' },
     ],
+    relevantTools: ['windows_diag', 'visual_inspect'],
     diagnostics: {
       windows_diag: {
         ar: '[محاكاة] Device Manager: Intel Wi-Fi 6E AX210 — Status: Working properly. Signal: 1 bar (-89 dBm).',
@@ -341,6 +396,14 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       visual_inspect: {
         ar: '[محاكاة] فحص داخلي بعد فصل البطارية: سلكا الهوائي الأسود والأبيض منفصلان عن مقبسي MHF4 على بطاقة Wi-Fi.',
         en: '[Simulated] Internal inspection (battery disconnected): Both black/white MHF4 antenna leads are unclipped from the Wi-Fi card.',
+      },
+      smart: {
+        ar: '[محاكاة] قرص SSD الجديد سليم 100% — قراءات SMART لا علاقة لها بقوة إشارة Wi-Fi.',
+        en: '[Simulated] New NVMe SSD SMART: 100% Healthy — storage health is unrelated to wireless RSSI drop.',
+      },
+      memtest: {
+        ar: '[محاكاة] الذاكرة سليمة — لا صلة بين RAM وفقدان إشارة الهوائي اللاسلكي.',
+        en: '[Simulated] RAM check passed — unrelated to wireless antenna reception.',
       },
     },
     actions: [
@@ -380,6 +443,7 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       { ar: 'فشل ميكانيكي وشيك في القرص الصلب HDD وقطاعات تالفة (Bad Sectors).', en: 'Imminent HDD mechanical failure with bad/reallocated sectors.' },
       { ar: 'امتلاء مساحة التخزين أو برامج بدء تشغيل زائدة.', en: 'Full storage partition or excessive startup apps.' },
     ],
+    relevantTools: ['smart', 'windows_diag'],
     diagnostics: {
       smart: {
         ar: '[محاكاة] SMART Health: CAUTION / FAILING — Reallocated Sectors Count: 1,428 | Current Pending Sectors: 84 | Read Error Rate: Critical.',
@@ -388,6 +452,14 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       windows_diag: {
         ar: '[محاكاة] Event Viewer (System): أخطاء متكررة "The device \\Device\\Harddisk0\\DR0 has a bad block."',
         en: '[Simulated] Event Viewer (System): Repeated errors — "The device \\Device\\Harddisk0\\DR0 has a bad block."',
+      },
+      memtest: {
+        ar: '[محاكاة] MemTest: 0 أخطاء في الذاكرة — التجمد متزامن مع طقطقة القرص وليس الذاكرة.',
+        en: '[Simulated] MemTest: 0 RAM errors — freezes align with clicking disk I/O rather than memory.',
+      },
+      post_leds: {
+        ar: '[محاكاة] جميع مصابيح POST منطفئة بعد الإقلاع — المشكلة تحدث داخل النظام وليست فشل POST.',
+        en: '[Simulated] All POST LEDs off after boot — this is an in-OS storage failure, not a POST halt.',
       },
     },
     actions: [
@@ -427,6 +499,7 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       { ar: 'استطاعة مزود الطاقة غير كافية (500W قديم) أو استخدام كابل متفرع واحد (Daisy-Chain) يفعّل حماية OCP/OPP.', en: 'Undersized PSU (aging 500W unit) or daisy-chained single PCIe cable tripping OCP/OPP protection.' },
       { ar: 'ارتفاع حرارة GPU أو عطل ذاكرة RAM.', en: 'GPU thermal shutdown or faulty RAM.' },
     ],
+    relevantTools: ['hw_monitor', 'visual_inspect'],
     diagnostics: {
       hw_monitor: {
         ar: '[محاكاة] قبل الإطفاء بلحظة: CPU Temp: 64°C | GPU Temp: 71°C (طبيعي) | +12V Rail هبط إلى 11.18V تحت الحمل!',
@@ -435,6 +508,14 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       visual_inspect: {
         ar: '[محاكاة] مزود الطاقة المركب هو وحدة قديمة 500W وموصول ببطاقة 350W عبر كابل متفرع واحد فقط.',
         en: '[Simulated] Installed PSU is an aging 500W unit feeding a 350W GPU via one daisy-chained cable.',
+      },
+      smart: {
+        ar: '[محاكاة] SMART Health: 100% سليم — التخزين لا يسبب انقطاعاً كهربائياً فورياً تحت حمل 350W.',
+        en: '[Simulated] SMART Health: 100% Healthy — storage does not trigger instant hard power-off under 350W GPU load.',
+      },
+      bios: {
+        ar: '[محاكاة] إعدادات UEFI افتراضية وطبيعية — الانطفاء لا يحدث في الخمول بل تحت حمل GPU اللحظي.',
+        en: '[Simulated] UEFI settings nominal — shutdown occurs only under heavy 3D GPU transient load.',
       },
     },
     actions: [
@@ -474,10 +555,23 @@ export const TROUBLESHOOTING_SCENARIOS: TroubleshootingScenario[] = [
       { ar: 'نفاد بطارية اللوحة الأم CMOS (CR2032 3V).', en: 'Depleted CR2032 3V CMOS coin-cell battery.' },
       { ar: 'تلف شريحة BIOS.', en: 'Corrupted BIOS chip.' },
     ],
+    relevantTools: ['bios', 'visual_inspect'],
     diagnostics: {
       bios: {
         ar: '[محاكاة] UEFI Sensor: VBAT (CMOS Battery) = 1.82V (الحد السليم ~3.0V).',
         en: '[Simulated] UEFI Sensor: VBAT (CMOS Battery) = 1.82V (Healthy nominal ~3.0V).',
+      },
+      visual_inspect: {
+        ar: '[محاكاة] بطارية CR2032 الأصلية على اللوحة الأم بتاريخ إنتاج قديم منذ 6 سنوات ولا يوجد تلف ظاهري باللوحة.',
+        en: '[Simulated] Original CR2032 coin cell on the motherboard is 6 years old with no board damage or loose jumper.',
+      },
+      smart: {
+        ar: '[محاكاة] SMART Health: 98% سليم — القرص لا يحتفظ بساعة RTC عند فصل الكهرباء.',
+        en: '[Simulated] SMART Health: 98% Healthy — storage does not maintain RTC time without AC power.',
+      },
+      memtest: {
+        ar: '[محاكاة] MemTest: 0 أخطاء — الذاكرة المتطايرة لا تحفظ إعدادات CMOS عند إيقاف التشغيل.',
+        en: '[Simulated] MemTest: 0 errors — volatile DRAM does not retain CMOS NVRAM across power loss.',
       },
     },
     actions: [

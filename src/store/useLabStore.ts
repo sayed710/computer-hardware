@@ -116,6 +116,7 @@ const DEFAULT_SCENE: SceneControlState = {
   tracedComponentId: null,
   cameraPreset: 'iso',
   cameraTrigger: 0,
+  workbenchMode: false,
 };
 
 interface LabStoreState {

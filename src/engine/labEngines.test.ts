@@ -190,21 +190,38 @@ test('evaluateSimulatedPost reports accurate POST stage failures and full pass',
   assert.equal(fullPass.bootStage, 'bios');
 });
 
-test('evaluateTroubleshootingAttempt grades systematic, lucky-guess, and unsafe actions accurately', () => {
+test('evaluateTroubleshootingAttempt grades systematic, lucky-guess, irrelevant-tool spamming, and unsafe actions accurately', () => {
   const scenario = TROUBLESHOOTING_SCENARIOS[0];
   const correctAction = scenario.actions.find((a) => a.isCorrect && a.isSafe)!;
   const unsafeAction = TROUBLESHOOTING_SCENARIOS.flatMap((s) => s.actions).find((a) => !a.isSafe);
+  const relevantTools = scenario.relevantTools!;
+  const allTools = Object.keys(scenario.diagnostics) as Array<keyof typeof scenario.diagnostics>;
+  const irrelevantTools = allTools.filter((t) => !relevantTools.includes(t));
 
   const lucky = evaluateTroubleshootingAttempt(scenario, [], correctAction.id);
   assert.equal(lucky.solved, true);
   assert.equal(lucky.methodologyGrade, 'lucky-guess');
   assert.equal(lucky.score, 65);
 
-  const diagTools = Object.keys(scenario.diagnostics) as Array<keyof typeof scenario.diagnostics>;
-  const systematic = evaluateTroubleshootingAttempt(scenario, diagTools, correctAction.id);
+  const systematic = evaluateTroubleshootingAttempt(scenario, relevantTools, correctAction.id);
   assert.equal(systematic.solved, true);
   assert.equal(systematic.methodologyGrade, 'systematic');
   assert.equal(systematic.score, 100);
+  assert.equal(systematic.breakdown?.irrelevantUsed.length, 0);
+
+  // Clicking ALL buttons including irrelevant distractors must score strictly lower than targeted relevant diagnostics
+  assert.ok(irrelevantTools.length >= 2, 'Scenario must include distractor diagnostic tools');
+  const spammedAll = evaluateTroubleshootingAttempt(scenario, allTools, correctAction.id);
+  assert.equal(spammedAll.solved, true);
+  assert.ok(spammedAll.score < systematic.score, 'Spamming irrelevant tools must incur a precision penalty');
+  assert.equal(spammedAll.methodologyGrade, 'needs-review');
+  assert.equal(spammedAll.breakdown?.irrelevantUsed.length, irrelevantTools.length);
+
+  // Clicking ONLY irrelevant tools must score lower than lucky-guess and never earn systematic
+  const onlyIrrelevant = evaluateTroubleshootingAttempt(scenario, irrelevantTools, correctAction.id);
+  assert.equal(onlyIrrelevant.solved, true);
+  assert.ok(onlyIrrelevant.score < 65);
+  assert.equal(onlyIrrelevant.methodologyGrade, 'needs-review');
 
   if (unsafeAction) {
     const owner = TROUBLESHOOTING_SCENARIOS.find((s) => s.actions.some((a) => a.id === unsafeAction.id))!;
@@ -331,13 +348,13 @@ test('evaluateSimulatedPost supports iGPU VGA pass, SATA boot storage, and no-st
 test('Troubleshooting engine deduplicates repeated diagnostic inspections and penalizes brute-force retries', () => {
   const scenario = TROUBLESHOOTING_SCENARIOS[0];
   const correctAction = scenario.actions.find((a) => a.isCorrect && a.isSafe)!;
-  const diagTools = Object.keys(scenario.diagnostics) as Array<keyof typeof scenario.diagnostics>;
+  const relevantTools = scenario.relevantTools!;
 
-  // Inspecting the same single tool 4 times must score identically to inspecting it once (< 100)
-  const singleToolAttempt = evaluateTroubleshootingAttempt(scenario, [diagTools[0]], correctAction.id);
+  // Inspecting the same single relevant tool 4 times must score identically to inspecting it once (< 100)
+  const singleToolAttempt = evaluateTroubleshootingAttempt(scenario, [relevantTools[0]], correctAction.id);
   const duplicateToolAttempt = evaluateTroubleshootingAttempt(
     scenario,
-    [diagTools[0], diagTools[0], diagTools[0], diagTools[0]],
+    [relevantTools[0], relevantTools[0], relevantTools[0], relevantTools[0]],
     correctAction.id
   );
   assert.equal(duplicateToolAttempt.score, singleToolAttempt.score);
@@ -346,7 +363,7 @@ test('Troubleshooting engine deduplicates repeated diagnostic inspections and pe
   // Brute-force failed attempts before picking the correct answer incur penalty & downgrade grade
   const bruteForced = evaluateTroubleshootingAttempt(
     scenario,
-    diagTools,
+    relevantTools,
     correctAction.id,
     { incorrectCount: 2, unsafeCount: 0 }
   );

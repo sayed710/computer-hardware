@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { AssetQualityClassification } from '../../types/hardware';
 import { HardwareMaterialLibrary, hydrateGltfMaterials } from '../materials';
 import {
   buildRealisticAioCooler,
@@ -21,12 +23,7 @@ import {
   buildRealisticWifiCard,
 } from '../builders/cadHardwareModels';
 
-export type AssetQualityClassification =
-  | 'verified-reference-based'
-  | 'high-fidelity-external'
-  | 'high-fidelity-internal'
-  | 'educational-approximation'
-  | 'temporary-fallback';
+export type { AssetQualityClassification };
 
 export interface ManifestAssetRecord {
   id: string;
@@ -81,6 +78,7 @@ export interface HardwareAssetManifest {
 
 export interface AssetLoadTelemetry {
   loadedGlbIds: string[];
+  verifiedOemGlbIds: string[];
   externalGlbIds: string[];
   internalGlbIds: string[];
   fallbackAssetIds: string[];
@@ -91,9 +89,11 @@ export interface AssetLoadTelemetry {
 THREE.Cache.enabled = true;
 
 const gltfLoader = new GLTFLoader();
+gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 let manifestPromise: Promise<HardwareAssetManifest | null> | null = null;
 const rawGlbCache = new Map<string, Promise<THREE.Group>>();
 const loadedGlbSet = new Set<string>();
+const verifiedOemGlbSet = new Set<string>();
 const externalGlbSet = new Set<string>();
 const internalGlbSet = new Set<string>();
 const fallbackAssetSet = new Set<string>();
@@ -103,12 +103,15 @@ export function getAssetLoadTelemetry(): AssetLoadTelemetry {
   const qualityClassification: AssetQualityClassification =
     fallbackAssetSet.size > 0
       ? 'temporary-fallback'
-      : externalGlbSet.size > 0
-        ? 'high-fidelity-external'
-        : 'high-fidelity-internal';
+      : verifiedOemGlbSet.size > 0
+        ? 'verified-manufacturer-reference'
+        : externalGlbSet.size > 0
+          ? 'high-quality-external'
+          : 'educational-approximation';
 
   return {
     loadedGlbIds: Array.from(loadedGlbSet),
+    verifiedOemGlbIds: Array.from(verifiedOemGlbSet),
     externalGlbIds: Array.from(externalGlbSet),
     internalGlbIds: Array.from(internalGlbSet),
     fallbackAssetIds: Array.from(fallbackAssetSet),
@@ -163,6 +166,11 @@ const DEFAULT_ASSET_PATHS: Record<string, string> = {
   laptop_gaming: '/models/chassis/laptop_gaming.glb',
   laptop_ultrabook: '/models/chassis/laptop_ultrabook.glb',
   laptop_internal_bay: '/models/chassis/laptop_internal_bay.glb',
+  laptop_board_gaming: '/models/boards/laptop_board_gaming.glb',
+  laptop_board_business: '/models/boards/laptop_board_business.glb',
+  laptop_board_ultrabook: '/models/boards/laptop_board_ultrabook.glb',
+  framework13_battery: '/models/components/framework13_battery.glb',
+  framework16_expansion_bay: '/models/components/framework16_expansion_bay.glb',
 };
 
 /**
@@ -313,7 +321,14 @@ export async function loadHardwareGlb(
 
     loadedGlbSet.add(assetId);
     fallbackAssetSet.delete(assetId);
-    if (record?.qualityClassification === 'high-fidelity-external') {
+    if (record?.qualityClassification === 'verified-manufacturer-reference') {
+      verifiedOemGlbSet.add(assetId);
+      externalGlbSet.add(assetId);
+      internalGlbSet.delete(assetId);
+    } else if (
+      record?.qualityClassification === 'high-quality-external' ||
+      record?.qualityClassification === 'high-fidelity-reference-based'
+    ) {
       externalGlbSet.add(assetId);
       internalGlbSet.delete(assetId);
     } else {

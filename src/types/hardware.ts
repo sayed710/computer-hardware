@@ -7,9 +7,11 @@ export type CameraProjection = 'perspective' | 'orthographic';
 export type CpuPackageVariant = 'lga' | 'pga' | 'bga';
 export type RamModuleVariant = 'heatspreader' | 'bare-pcb';
 export type AssetQualityClassification =
-  | 'verified-reference-based'
-  | 'high-fidelity-internal'
-  | 'educational-approximation';
+  | 'verified-manufacturer-reference'
+  | 'high-fidelity-reference-based'
+  | 'high-quality-external'
+  | 'educational-approximation'
+  | 'temporary-fallback';
 export type ComponentSafetyClass =
   | 'user-serviceable'
   | 'technician-caution'
@@ -142,6 +144,7 @@ export interface SceneControlState {
   tracedComponentId: string | null;
   cameraPreset: CameraPreset;
   cameraTrigger: number;
+  workbenchMode?: boolean;
 }
 
 // Compatibility Lab Types
@@ -225,6 +228,7 @@ export interface TroubleshootingScenario {
   ticket: BilingualText;
   symptoms: BilingualText[];
   possibleCauses: BilingualText[];
+  relevantTools?: DiagnosticToolId[];
   diagnostics: Partial<Record<DiagnosticToolId, BilingualText>>;
   actions: TroubleshootingAction[];
   rootCause: BilingualText;

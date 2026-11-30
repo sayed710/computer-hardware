@@ -60,6 +60,7 @@ export interface HardwareViewport3DProps {
   cameraPreset?: CameraPreset;
   cameraTrigger?: number;
   focusComponentTrigger?: number;
+  workbenchMode?: boolean;
   compact?: boolean;
   onSelectComponent?: (componentId: string) => void;
   onTelemetryUpdate?: (info: {
@@ -67,6 +68,7 @@ export interface HardwareViewport3DProps {
     fallbackCount: number;
     loadedGlbCount: number;
     externalGlbCount: number;
+    verifiedOemGlbCount: number;
     qualityClassification: string;
   }) => void;
   testId?: string;
@@ -257,6 +259,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     cameraPreset = 'iso',
     cameraTrigger = 0,
     focusComponentTrigger = 0,
+    workbenchMode = false,
     compact = false,
     onSelectComponent,
     testId = 'hardware-viewport-3d',
@@ -367,6 +370,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
             fallbackCount: tel.fallbackAssetIds.length,
             loadedGlbCount: tel.loadedGlbIds.length,
             externalGlbCount: tel.externalGlbIds.length,
+            verifiedOemGlbCount: tel.verifiedOemGlbIds.length,
             qualityClassification: tel.qualityClassification,
           });
           requestRender();
@@ -482,6 +486,127 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     (gridHelper.material as THREE.Material).transparent = true;
     (gridHelper.material as THREE.Material).opacity = 0.22;
     scene.add(gridHelper);
+
+    // Optional Virtual Repair Workbench (Poly Haven CC0 American Walnut PBR + Anti-Static ESD Mat)
+    const workbenchGroup = new THREE.Group();
+    workbenchGroup.visible = false;
+    let workbenchBuilt = false;
+    const workbenchDisposableTextures: THREE.Texture[] = [];
+    const workbenchDisposableMats: THREE.Material[] = [];
+    const workbenchDisposableGeos: THREE.BufferGeometry[] = [];
+
+    function ensureWorkbenchBuilt() {
+      if (workbenchBuilt) return;
+      workbenchBuilt = true;
+
+      const texLoader = new THREE.TextureLoader();
+      const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+      const loadTile = (url: string, isColor: boolean) => {
+        const t = texLoader.load(url, () => requestRender());
+        t.wrapS = THREE.RepeatWrapping;
+        t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(2.5, 1.8);
+        t.anisotropy = maxAniso;
+        if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+        workbenchDisposableTextures.push(t);
+        return t;
+      };
+
+      const woodDiff = loadTile('/textures/workbench/walnut_diff_1k.jpg', true);
+      const woodNor = loadTile('/textures/workbench/walnut_nor_1k.jpg', false);
+      const woodRough = loadTile('/textures/workbench/walnut_rough_1k.jpg', false);
+
+      const deskMat = new THREE.MeshStandardMaterial({
+        color: 0x76563e,
+        map: woodDiff,
+        normalMap: woodNor,
+        normalScale: new THREE.Vector2(0.75, 0.75),
+        roughnessMap: woodRough,
+        roughness: 0.84,
+        metalness: 0.03,
+        envMapIntensity: 0.34,
+      });
+      workbenchDisposableMats.push(deskMat);
+
+      const deskGeo = new THREE.BoxGeometry(15.5, 0.26, 10.2);
+      workbenchDisposableGeos.push(deskGeo);
+      const deskMesh = new THREE.Mesh(deskGeo, deskMat);
+      deskMesh.position.set(0, -0.155, 0);
+      deskMesh.receiveShadow = true;
+      workbenchGroup.add(deskMesh);
+
+      // Procedural Anti-Static ESD Silicone Repair Mat Canvas Texture (1024x768)
+      const esdCanvas = document.createElement('canvas');
+      esdCanvas.width = 1024;
+      esdCanvas.height = 768;
+      const ctx = esdCanvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#1b354b';
+        ctx.fillRect(0, 0, 1024, 768);
+        // Subtle matte silicone border lip
+        ctx.strokeStyle = '#315978';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(18, 18, 988, 732);
+        // Measurement grid
+        ctx.strokeStyle = 'rgba(148, 197, 232, 0.14)';
+        ctx.lineWidth = 1;
+        for (let x = 48; x <= 780; x += 36) {
+          ctx.beginPath();
+          ctx.moveTo(x, 48);
+          ctx.lineTo(x, 700);
+          ctx.stroke();
+        }
+        for (let y = 48; y <= 700; y += 36) {
+          ctx.beginPath();
+          ctx.moveTo(48, y);
+          ctx.lineTo(780, y);
+          ctx.stroke();
+        }
+        // Screw-organizer tray cells on right side of ESD mat
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.34)';
+        ctx.lineWidth = 2;
+        for (let r = 0; r < 6; r++) {
+          ctx.strokeRect(818, 56 + r * 102, 152, 86);
+        }
+        // ESD symbol & technical ruler markings
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
+        ctx.font = 'bold 18px monospace';
+        ctx.fillText('ESD SAFE WORKSTATION · 10^6–10^9 OHM · GROUNDED', 52, 732);
+        ctx.font = '13px monospace';
+        for (let cm = 0; cm <= 20; cm += 2) {
+          ctx.fillText(`${cm * 2}cm`, 48 + cm * 36, 716);
+        }
+      }
+      const esdTex = new THREE.CanvasTexture(esdCanvas);
+      esdTex.colorSpace = THREE.SRGBColorSpace;
+      esdTex.anisotropy = maxAniso;
+      workbenchDisposableTextures.push(esdTex);
+
+      const esdMat = new THREE.MeshStandardMaterial({
+        map: esdTex,
+        roughness: 0.84,
+        metalness: 0.04,
+        envMapIntensity: 0.65,
+      });
+      workbenchDisposableMats.push(esdMat);
+
+      const esdGeo = new THREE.BoxGeometry(7.2, 0.022, 5.1);
+      workbenchDisposableGeos.push(esdGeo);
+      const esdMatMesh = new THREE.Mesh(esdGeo, esdMat);
+      esdMatMesh.position.set(0, -0.015, 0);
+      esdMatMesh.receiveShadow = true;
+      workbenchGroup.add(esdMatMesh);
+
+      // Brass ESD grounding snap button on top-left corner of mat
+      const snapGeo = new THREE.CylinderGeometry(0.08, 0.09, 0.025, 20);
+      const snapMat = new THREE.MeshStandardMaterial({ color: 0xd4a53a, metalness: 0.88, roughness: 0.28 });
+      workbenchDisposableGeos.push(snapGeo);
+      workbenchDisposableMats.push(snapMat);
+      const snapMesh = new THREE.Mesh(snapGeo, snapMat);
+      snapMesh.position.set(-3.2, -0.002, -2.15);
+      workbenchGroup.add(snapMesh);
+    }
+    scene.add(workbenchGroup);
 
     let builtScene: BuiltHardwareScene | null = null;
     const contentHolder = new THREE.Group();
@@ -767,6 +892,18 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         controls.update();
         updateSelectionOutlines();
 
+        // Auto-clear workbench tabletop whenever camera orbits underneath (e.g., laptop underside teardown)
+        const wantWorkbench = Boolean(propsRef.current.workbenchMode);
+        if (wantWorkbench) {
+          ensureWorkbenchBuilt();
+          const cameraBelowTable = activeCamera.position.y < -0.12;
+          workbenchGroup.visible = !cameraBelowTable;
+          gridHelper.visible = false;
+        } else {
+          workbenchGroup.visible = false;
+          gridHelper.visible = true;
+        }
+
         const t0 = performance.now();
         renderer.render(scene, activeCamera);
         const renderMs = performance.now() - t0;
@@ -959,6 +1096,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
           fallbackCount: tel.fallbackAssetIds.length,
           loadedGlbCount: tel.loadedGlbIds.length,
           externalGlbCount: tel.externalGlbIds.length,
+          verifiedOemGlbCount: tel.verifiedOemGlbIds.length,
           qualityClassification: tel.qualityClassification,
         });
         setLoadingModels(false);
@@ -1177,6 +1315,9 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       if (builtScene) disposeSceneObject3D(builtScene.root);
+      workbenchDisposableGeos.forEach((g) => g.dispose());
+      workbenchDisposableMats.forEach((m) => m.dispose());
+      workbenchDisposableTextures.forEach((t) => t.dispose());
       shadowPlane.geometry.dispose();
       shadowPlaneMat.dispose();
       mats.dispose();
@@ -1224,6 +1365,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     selectedComponentId,
     tracedComponentId,
     reducedMotion,
+    workbenchMode,
     language,
     JSON.stringify(hiddenComponentIds),
   ]);
@@ -1273,6 +1415,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       data-fallback-count={fallbackCount}
       data-camera-projection={cameraProjection}
       data-viewing-mode={viewingMode}
+      data-workbench-mode={workbenchMode ? 'true' : 'false'}
       className="relative w-full h-full overflow-hidden select-none"
     >
       {/* Dedicated isolated container for Three.js WebGL canvas */}

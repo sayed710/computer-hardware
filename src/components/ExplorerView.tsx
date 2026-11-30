@@ -85,7 +85,8 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
     fallbackCount: 0,
     loadedGlbCount: 0,
     externalGlbCount: 0,
-    qualityClassification: 'high-fidelity-external',
+    verifiedOemGlbCount: 0,
+    qualityClassification: 'high-quality-external',
   });
   const stageRef = useRef<HTMLDivElement | null>(null);
 
@@ -201,6 +202,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
           cameraPreset={scene.cameraPreset}
           cameraTrigger={scene.cameraTrigger}
           focusComponentTrigger={focusTrigger}
+          workbenchMode={Boolean(scene.workbenchMode)}
           onSelectComponent={(cid) => selectComponent(cid, true)}
           onTelemetryUpdate={setViewportTel}
           testId={`viewport-${mode}`}
@@ -223,21 +225,25 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
               }`}
               title={
                 language === 'ar'
-                  ? 'نماذج PBR GLB خارجية واقعية من vinish.dev (CC BY 4.0) مع إضاءة استوديو HDRI حقيقية'
-                  : 'Externally authored PBR GLB hardware models (vinish.dev, CC BY 4.0) with CC0 Studio HDRI'
+                  ? 'نماذج CAD رسمية معتمدة من Framework (CC BY 4.0) ونماذج PBR GLB خارجية (vinish.dev) مع إضاءة استوديو HDRI'
+                  : 'Official Framework Computer CAD (CC BY 4.0) & External PBR GLB models (vinish.dev) with CC0 Studio HDRI'
               }
             >
               {viewportTel.fallbackCount > 0
                 ? language === 'ar'
                   ? `وضع احتياطي (${viewportTel.fallbackCount})`
                   : `Fallback (${viewportTel.fallbackCount})`
-                : viewportTel.externalGlbCount > 0
+                : mode === 'laptop' && viewportTel.verifiedOemGlbCount > 0
                   ? viewportTel.hdriLoaded
-                    ? 'External PBR GLB (CC BY 4.0) · CC0 HDRI'
-                    : 'External PBR GLB (CC BY 4.0) · Studio IBL'
-                  : viewportTel.hdriLoaded
-                    ? 'CAD GLB · CC0 HDRI'
-                    : 'CAD GLB · Studio IBL'}
+                    ? 'Framework OEM CAD + PBR GLB · CC0 HDRI'
+                    : 'Framework OEM CAD + PBR GLB · Studio IBL'
+                  : viewportTel.externalGlbCount > 0
+                    ? viewportTel.hdriLoaded
+                      ? 'External PBR GLB (CC BY 4.0) · CC0 HDRI'
+                      : 'External PBR GLB (CC BY 4.0) · Studio IBL'
+                    : viewportTel.hdriLoaded
+                      ? 'CAD GLB · CC0 HDRI'
+                      : 'CAD GLB · Studio IBL'}
             </span>
           </div>
 
@@ -737,6 +743,24 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                 >
                   <Tag className="w-3.5 h-3.5" />
                   {bi(language, UI_STRINGS.controls.labels)}
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="toggle-workbench-btn"
+                  onClick={() => updateScene({ workbenchMode: !scene.workbenchMode })}
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
+                    scene.workbenchMode
+                      ? 'bg-amber-600 text-white'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  }`}
+                  title={
+                    language === 'ar'
+                      ? 'تبديل طاولة الصيانة الخشبية وفرش ESD المضاد للكهرباء الساكنة'
+                      : 'Toggle Virtual Walnut Workbench & Anti-Static ESD Mat'
+                  }
+                >
+                  {bi(language, UI_STRINGS.controls.workbench)}
                 </button>
               </div>
 

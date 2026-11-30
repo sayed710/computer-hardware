@@ -1,8 +1,8 @@
 {
-  "schemaVersion": "3.0.0",
-  "generator": "scripts/integrateExternalGlbs.ts (@gltf-transform/core + Three.js GLTFExporter)",
-  "generatedAt": "2026-11-29T16:51:41.444Z",
-  "notes": "Hybrid high-fidelity hardware library integrating 16 externally authored PBR GLB assets from vinish.dev (CC BY 4.0) for core Desktop PC, Laptops, ATX Motherboard, GPU, CPU, RAM, NVMe, Coolers, PSU, Storage, Fans, and PCIe Wi-Fi, paired with 12 project-authored CAD GLB assets for specialized variants (PGA/BGA CPU, DDR4/Bare/SO-DIMM RAM, mATX/ITX boards, and internal laptop service bay). No Blender required.",
+  "schemaVersion": "4.0.0",
+  "generator": "scripts/convertFrameworkCad.ts + scripts/integrateExternalGlbs.ts (occt-import-js + @gltf-transform/core/functions + meshoptimizer + Khronos gltf-validator)",
+  "generatedAt": "2026-11-30T08:25:52.584Z",
+  "notes": "Multi-provider hybrid hardware library (v4.0.0): 2 verified official manufacturer CAD assemblies from Framework Computer Inc. (STEP -> GLB via occt-import-js, CC BY 4.0), 16 externally authored PBR GLBs from vinish.dev (CC BY 4.0), 3 distinct irregular-contour OEM-reference laptop mainboards (gaming, business, ultrabook), and 12 project-authored educational variant GLBs, plus Poly Haven CC0 studio HDRI and American Walnut workbench PBR maps. Validated with zero errors via Khronos gltf-validator. No Blender required.",
   "environmentHdri": {
     "path": "/env/studio_small_09_1k.hdr",
     "sourceUrl": "https://polyhaven.com/a/studio_small_09",
@@ -11,12 +11,14 @@
     "license": "CC0-1.0"
   },
   "summary": {
-    "assetCount": 28,
-    "externalAssetCount": 16,
-    "internalAssetCount": 12,
-    "totalTriangles": 321001,
-    "totalBytes": 16139888,
-    "totalKilobytes": 15762
+    "assetCount": 33,
+    "verifiedOemAssetCount": 2,
+    "externalAssetCount": 18,
+    "referenceBasedAssetCount": 3,
+    "internalAssetCount": 15,
+    "totalTriangles": 370411,
+    "totalBytes": 18339440,
+    "totalKilobytes": 17910
   },
   "assets": [
     {
@@ -33,7 +35,7 @@
       "originalFormat": "GLB (glTF 2.0)",
       "physicalReference": "Standard ATX Mid-Tower Chassis (220 x 472 x 450 mm)",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-external",
+      "qualityClassification": "high-quality-external",
       "dimensionsMm": {
         "w": 450,
         "h": 472,
@@ -88,7 +90,7 @@
       "originalFormat": "GLB (glTF 2.0)",
       "physicalReference": "Standard ATX Motherboard (244 x 305 mm PCB + Rear I/O)",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-external",
+      "qualityClassification": "high-quality-external",
       "dimensionsMm": {
         "w": 258,
         "h": 49,
@@ -133,7 +135,7 @@
       "originalFormat": "GLB (glTF 2.0)",
       "physicalReference": "Triple-Fan PCIe x16 Dedicated GPU (327 x 147 x 50 mm)",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-external",
+      "qualityClassification": "high-quality-external",
       "dimensionsMm": {
         "w": 327,
         "h": 59,
@@ -186,7 +188,7 @@
       "originalFormat": "GLB (glTF 2.0)",
       "physicalReference": "Desktop LGA Processor Package (37.5 x 37.5 x 4.2 mm)",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-external",
+      "qualityClassification": "high-quality-external",
       "dimensionsMm": {
         "w": 38,
         "h": 4,
@@ -198,7 +200,7 @@
         "BaseColorTexture"
       ],
       "triangles": 426,
-      "bytes": 153648,
+      "bytes": 128124,
       "preserveEmbeddedMaterials": true,
       "meshToComponentMap": {
         "hw_cpu_root": "cpu",
@@ -226,7 +228,7 @@
       "originalFormat": "GLB (glTF 2.0)",
       "physicalReference": "JEDEC 288-Pin DDR5 UDIMM Dual-Channel Kit (133.35 x 38 mm)",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-external",
+      "qualityClassification": "high-quality-external",
       "dimensionsMm": {
         "w": 29,
         "h": 38,
@@ -237,7 +239,7 @@
         "PBR MetallicRoughness"
       ],
       "triangles": 2341,
-      "bytes": 121240,
+      "bytes": 97788,
       "preserveEmbeddedMaterials": true,
       "meshToComponentMap": {
         "hw_ram_root": "ram",
@@ -269,7 +271,7 @@
       "originalFormat": "GLB (glTF 2.0)",
       "physicalReference": "M.2 2280-S3-M NVMe SSD + Aluminum Heatsink (80 x 22 x 8 mm)",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-external",
+      "qualityClassification": "high-quality-external",
       "dimensionsMm": {
         "w": 80,
         "h": 8,
@@ -313,7 +315,7 @@
       "originalFormat": "GLB (glTF 2.0)",
       "physicalReference": "120mm Tower CPU Air Cooler (127 x 170 x 100 mm)",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-external",
+      "qualityClassification": "high-quality-external",
       "dimensionsMm": {
         "w": 127,
         "h": 170,
@@ -357,7 +359,7 @@
       "originalFormat": "GLB (glTF 2.0)",
       "physicalReference": "240mm Closed-Loop AIO Liquid Cooler",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-external",
+      "qualityClassification": "high-quality-external",
       "dimensionsMm": {
         "w": 354,
         "h": 57,
@@ -405,7 +407,7 @@
       "originalFormat": "GLB (glTF 2.0)",
       "physicalReference": "ATX 3.0 Modular Power Supply (150 x 86 x 160 mm body)",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-external",
+      "qualityClassification": "high-quality-external",
       "dimensionsMm": {
         "w": 193,
         "h": 90,
@@ -449,7 +451,7 @@
       "originalFormat": "GLB (glTF 2.0)",
       "physicalReference": "2.5-inch 7mm SATA III SSD (100 x 70 x 7 mm)",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-external",
+      "qualityClassification": "high-quality-external",
       "dimensionsMm": {
         "w": 104,
         "h": 9,
@@ -489,7 +491,7 @@
       "originalFormat": "GLB (glTF 2.0)",
       "physicalReference": "3.5-inch SATA Mechanical Hard Disk Drive (101.6 x 26.1 x 147 mm)",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-external",
+      "qualityClassification": "high-quality-external",
       "dimensionsMm": {
         "w": 102,
         "h": 27,
@@ -539,7 +541,7 @@
       "originalFormat": "GLB (glTF 2.0)",
       "physicalReference": "120 x 120 x 25 mm Axial Case Fan",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-external",
+      "qualityClassification": "high-quality-external",
       "dimensionsMm": {
         "w": 206,
         "h": 120,
@@ -583,7 +585,7 @@
       "originalFormat": "GLB (glTF 2.0)",
       "physicalReference": "PCIe x1 Wi-Fi / Bluetooth Adapter Card + Dual Antennas",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-external",
+      "qualityClassification": "high-quality-external",
       "dimensionsMm": {
         "w": 190,
         "h": 252,
@@ -628,7 +630,7 @@
       "originalFormat": "GLB (glTF 2.0)",
       "physicalReference": "14-inch Enterprise Business Laptop (325 x 226 x 18 mm)",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-external",
+      "qualityClassification": "high-quality-external",
       "dimensionsMm": {
         "w": 325,
         "h": 240,
@@ -677,7 +679,7 @@
       "originalFormat": "GLB (glTF 2.0)",
       "physicalReference": "16-inch Performance Gaming Laptop (397 x 279 x 26 mm)",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-external",
+      "qualityClassification": "high-quality-external",
       "dimensionsMm": {
         "w": 397,
         "h": 264,
@@ -725,7 +727,7 @@
       "originalFormat": "GLB (glTF 2.0)",
       "physicalReference": "13.5-inch Thin & Light Ultrabook (305 x 214 x 13 mm)",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-external",
+      "qualityClassification": "high-quality-external",
       "dimensionsMm": {
         "w": 305,
         "h": 225,
@@ -772,7 +774,7 @@
       "originalFormat": "GLB (glTF 2.0)",
       "physicalReference": "14-inch Laptop Internal System Board & Service Cover",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-internal",
+      "qualityClassification": "educational-approximation",
       "dimensionsMm": {
         "w": 316,
         "h": 12,
@@ -818,7 +820,7 @@
       "redistributionPermissions": "Permitted without restriction (CC0 1.0 Public Domain Dedication)",
       "physicalReference": "AMD AM4 PGA Processor Form Factor",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-internal",
+      "qualityClassification": "educational-approximation",
       "dimensionsMm": {
         "w": 40,
         "h": 5.5,
@@ -871,7 +873,7 @@
       "redistributionPermissions": "Permitted without restriction (CC0 1.0 Public Domain Dedication)",
       "physicalReference": "Modern Mobile x86_64 BGA Package",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-internal",
+      "qualityClassification": "educational-approximation",
       "dimensionsMm": {
         "w": 50,
         "h": 2.1,
@@ -921,7 +923,7 @@
       "redistributionPermissions": "Permitted without restriction (CC0 1.0 Public Domain Dedication)",
       "physicalReference": "SK Hynix Bare-PCB DDR5 UDIMM (Wikimedia reference photo)",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-internal",
+      "qualityClassification": "educational-approximation",
       "dimensionsMm": {
         "w": 133.35,
         "h": 31.25,
@@ -971,14 +973,14 @@
       "redistributionPermissions": "Permitted without restriction (CC0 1.0 Public Domain Dedication)",
       "physicalReference": "JEDEC 288-Pin DDR4 UDIMM",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-internal",
+      "qualityClassification": "educational-approximation",
       "dimensionsMm": {
         "w": 133.35,
         "h": 39,
         "d": 7.2
       },
       "coordinateSystem": "Right-handed Y-up, 1 scene unit = 100mm (0.1m)",
-      "triangles": 5920,
+      "triangles": 5918,
       "bytes": 410800,
       "textureResolutions": {
         "ultra": "2048px PCB / 512px micro-surfaces / 16x Aniso",
@@ -1028,7 +1030,7 @@
       "redistributionPermissions": "Permitted without restriction (CC0 1.0 Public Domain Dedication)",
       "physicalReference": "JEDEC 262-Pin DDR5 SO-DIMM",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-internal",
+      "qualityClassification": "educational-approximation",
       "dimensionsMm": {
         "w": 69.6,
         "h": 3.8,
@@ -1076,7 +1078,7 @@
       "redistributionPermissions": "Permitted without restriction (CC0 1.0 Public Domain Dedication)",
       "physicalReference": "Intel AX210 / M.2 2230 A+E Key Wireless Card",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-internal",
+      "qualityClassification": "educational-approximation",
       "dimensionsMm": {
         "w": 22,
         "h": 2.4,
@@ -1124,7 +1126,7 @@
       "redistributionPermissions": "Permitted without restriction (CC0 1.0 Public Domain Dedication)",
       "physicalReference": "4-Cell 72Wh Internal Li-Polymer Notebook Battery",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-internal",
+      "qualityClassification": "educational-approximation",
       "dimensionsMm": {
         "w": 275,
         "h": 7.5,
@@ -1172,14 +1174,14 @@
       "redistributionPermissions": "Permitted without restriction (CC0 1.0 Public Domain Dedication)",
       "physicalReference": "Dual-Fan Performance Laptop Thermal Assembly",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-internal",
+      "qualityClassification": "educational-approximation",
       "dimensionsMm": {
         "w": 265,
         "h": 12,
         "d": 105
       },
       "coordinateSystem": "Right-handed Y-up, 1 scene unit = 100mm (0.1m)",
-      "triangles": 7856,
+      "triangles": 7376,
       "bytes": 424764,
       "textureResolutions": {
         "ultra": "2048px PCB / 512px micro-surfaces / 16x Aniso",
@@ -1220,14 +1222,14 @@
       "redistributionPermissions": "Permitted without restriction (CC0 1.0 Public Domain Dedication)",
       "physicalReference": "Single-Blower Business Laptop Thermal Module (Wikimedia ThinkPad teardown reference)",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-internal",
+      "qualityClassification": "educational-approximation",
       "dimensionsMm": {
         "w": 215,
         "h": 10.5,
         "d": 90
       },
       "coordinateSystem": "Right-handed Y-up, 1 scene unit = 100mm (0.1m)",
-      "triangles": 4228,
+      "triangles": 3988,
       "bytes": 220984,
       "textureResolutions": {
         "ultra": "2048px PCB / 512px micro-surfaces / 16x Aniso",
@@ -1267,14 +1269,14 @@
       "redistributionPermissions": "Permitted without restriction (CC0 1.0 Public Domain Dedication)",
       "physicalReference": "Standard Micro-ATX 244 × 244 mm Form Factor",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-internal",
+      "qualityClassification": "educational-approximation",
       "dimensionsMm": {
         "w": 244,
         "h": 42,
         "d": 244
       },
       "coordinateSystem": "Right-handed Y-up, 1 scene unit = 100mm (0.1m)",
-      "triangles": 17764,
+      "triangles": 14940,
       "bytes": 1014864,
       "textureResolutions": {
         "ultra": "2048px PCB / 512px micro-surfaces / 16x Aniso",
@@ -1328,14 +1330,14 @@
       "redistributionPermissions": "Permitted without restriction (CC0 1.0 Public Domain Dedication)",
       "physicalReference": "Standard Mini-ITX 170 × 170 mm Form Factor",
       "verifiedManufacturerModel": null,
-      "qualityClassification": "high-fidelity-internal",
+      "qualityClassification": "educational-approximation",
       "dimensionsMm": {
         "w": 170,
         "h": 42,
         "d": 170
       },
       "coordinateSystem": "Right-handed Y-up, 1 scene unit = 100mm (0.1m)",
-      "triangles": 12252,
+      "triangles": 11080,
       "bytes": 745100,
       "textureResolutions": {
         "ultra": "2048px PCB / 512px micro-surfaces / 16x Aniso",
@@ -1376,6 +1378,224 @@
       "knownLimitations": "Internally authored CAD-to-GLB geometry.",
       "source": "scripts/generateGlbAssets.ts + src/three/builders/cadHardwareModels.ts",
       "originalFormat": "GLB (glTF 2.0)"
+    },
+    {
+      "id": "framework13_battery",
+      "path": "/models/components/framework13_battery.glb",
+      "category": "component",
+      "componentId": "laptop_battery",
+      "description": "Official Framework Laptop 13 multi-cell Li-Po battery pack (55Wh/61Wh mechanical envelope) converted directly from Framework Computer Inc. STEP CAD (FWKNAQ9_G01_20210911.stp) via OpenCASCADE WASM (occt-import-js) + MeshoptSimplifier, preserving molded polymer frame, 4 Li-Po pouch cells, BMS PCB, captive M2 fasteners, NTC thermistor, Kapton strip, and 10-pin harness.",
+      "author": "Framework Computer Inc.",
+      "sourceUrl": "https://github.com/FrameworkComputer/Framework-Laptop-13/blob/main/Battery/FWKNAQ9_G01_20210911.stp",
+      "catalogUrl": "https://github.com/FrameworkComputer/Framework-Laptop-13",
+      "license": "CC BY 4.0",
+      "redistributionPermissions": "Commercial use, modification, and redistribution permitted with attribution to Framework Computer Inc. (Creative Commons Attribution 4.0 International).",
+      "originalFormat": "STEP AP214 (.stp) -> GLB (glTF 2.0)",
+      "physicalReference": "Framework Laptop 13 Official Battery Pack (240 x 8 x 101 mm)",
+      "verifiedManufacturerModel": "Framework Laptop 13 Battery Pack (FWKNAQ9_G01)",
+      "qualityClassification": "verified-manufacturer-reference",
+      "dimensionsMm": {
+        "w": 240,
+        "h": 8,
+        "d": 101
+      },
+      "coordinateSystem": "Right-handed Y-up, 1 scene unit = 100mm (0.1m), centered X/Z with minY=0 from 1:1 mm OEM STEP",
+      "materialChannels": [
+        "PBR MetallicRoughness"
+      ],
+      "triangles": 27854,
+      "bytes": 1163972,
+      "preserveEmbeddedMaterials": true,
+      "meshToComponentMap": {
+        "hw_framework13_battery": "laptop_battery",
+        "fw_batt_frame_pc": "laptop_battery",
+        "fw_batt_lipo_pouch": "laptop_battery",
+        "fw_batt_bms_pcb": "laptop_battery",
+        "fw_batt_spec_label": "laptop_battery",
+        "fw_batt_cable_harness": "laptop_battery"
+      },
+      "teardownLayers": [],
+      "installationAnchors": [
+        "battery_bay_captive_m2",
+        "battery_10pin_header"
+      ],
+      "animationPivots": [],
+      "knownLimitations": "Converted from official 3D mechanical STEP CAD; silkscreen text graphics are omitted from STEP B-Rep geometry and represented with satin PBR materials.",
+      "source": "Official Framework Computer Inc. STEP CAD (CC BY 4.0), converted via occt-import-js + @gltf-transform + MeshoptSimplifier"
+    },
+    {
+      "id": "framework16_expansion_bay",
+      "path": "/models/components/framework16_expansion_bay.glb",
+      "category": "component",
+      "componentId": "nvme_ssd",
+      "description": "Official Framework Laptop 16 Expansion Bay Dual M.2 2280 NVMe SSD reference module converted directly from Framework Computer Inc. STEP CAD (FW_SSD_PCB_REF_DESIGN_0.stp) via OpenCASCADE WASM (occt-import-js), preserving notched OEM PCB, dual mounted M.2 2280 SSDs, precision M-Key sockets, brass standoffs, power inductors, and gold interposer blocks.",
+      "author": "Framework Computer Inc.",
+      "sourceUrl": "https://github.com/FrameworkComputer/ExpansionBay/blob/main/Electrical/Dual_M.2_Adapter/FW_SSD_PCB_REF_DESIGN_0.stp",
+      "catalogUrl": "https://github.com/FrameworkComputer/ExpansionBay",
+      "license": "CC BY 4.0",
+      "redistributionPermissions": "Commercial use, modification, and redistribution permitted with attribution to Framework Computer Inc. (Creative Commons Attribution 4.0 International).",
+      "originalFormat": "STEP AP214 (.stp) -> GLB (glTF 2.0)",
+      "physicalReference": "Framework Laptop 16 Expansion Bay Dual M.2 Reference PCB (119 x 6 x 73 mm)",
+      "verifiedManufacturerModel": "Framework Laptop 16 Expansion Bay Dual M.2 Reference Design",
+      "qualityClassification": "verified-manufacturer-reference",
+      "dimensionsMm": {
+        "w": 119,
+        "h": 6,
+        "d": 73
+      },
+      "coordinateSystem": "Right-handed Y-up, 1 scene unit = 100mm (0.1m), centered X/Z with minY=0 from 1:1 mm OEM STEP",
+      "materialChannels": [
+        "PBR MetallicRoughness"
+      ],
+      "triangles": 22666,
+      "bytes": 932304,
+      "preserveEmbeddedMaterials": true,
+      "meshToComponentMap": {
+        "hw_framework16_expansion_bay": "nvme_ssd",
+        "fw16_expbay_pcb": "nvme_ssd",
+        "fw16_expbay_nvme_module": "nvme_ssd",
+        "fw16_expbay_m2_socket": "nvme_ssd"
+      },
+      "teardownLayers": [],
+      "installationAnchors": [
+        "expansion_bay_interposer",
+        "m2_2280_dual_slots"
+      ],
+      "animationPivots": [],
+      "knownLimitations": "Converted from official Framework 16 Expansion Bay reference STEP CAD; mounted inside the Gaming Laptop profile rear expansion bay.",
+      "source": "Official Framework Computer Inc. STEP CAD (CC BY 4.0), converted via occt-import-js + @gltf-transform + MeshoptSimplifier"
+    },
+    {
+      "id": "laptop_board_gaming",
+      "path": "/models/boards/laptop_board_gaming.glb",
+      "category": "board",
+      "componentId": "motherboard",
+      "description": "16-inch performance gaming laptop irregular-contour system board referencing HP OMEN 16 and Framework Laptop 16 internal topology: deep twin rear centrifugal fan cutouts, discrete mobile GPU silicon die + 6x GDDR6 VRAM packages, 10-phase VRM inductors/MOSFETs, rear Expansion Bay interposer header, right I/O daughterboard, ZIF FFC ribbons, and stereo speaker enclosures.",
+      "author": "HardwareLab 3D Project (OEM Reference Topology)",
+      "sourceUrl": "local://scripts/convertFrameworkCad.ts",
+      "license": "MIT (Project-Authored)",
+      "redistributionPermissions": "Bundled project-authored OEM-reference GLB.",
+      "originalFormat": "GLB (glTF 2.0)",
+      "physicalReference": "16-inch Gaming Laptop Irregular Mainboard (HP OMEN 16 / Framework 16 class, 344 x 201 mm)",
+      "verifiedManufacturerModel": null,
+      "qualityClassification": "high-fidelity-reference-based",
+      "dimensionsMm": {
+        "w": 344,
+        "h": 11,
+        "d": 201
+      },
+      "coordinateSystem": "Right-handed Y-up, 1 scene unit = 100mm (0.1m)",
+      "materialChannels": [
+        "PBR MetallicRoughness"
+      ],
+      "triangles": 1304,
+      "bytes": 58616,
+      "preserveEmbeddedMaterials": true,
+      "meshToComponentMap": {
+        "hw_laptop_board_gaming": "motherboard",
+        "hw_laptop_pcb_substrate": "motherboard",
+        "hw_laptop_dgpu_die": "gpu",
+        "hw_laptop_dgpu_substrate": "gpu"
+      },
+      "teardownLayers": [],
+      "installationAnchors": [
+        "dual_blower_cutouts",
+        "expansion_bay_interposer",
+        "sodimm_slots",
+        "m2_2280_slot"
+      ],
+      "animationPivots": [],
+      "knownLimitations": "Reference-based irregular-contour reconstruction matching 16-inch gaming laptop teardown architecture (not an official OEM CAD file).",
+      "source": "scripts/convertFrameworkCad.ts (ExtrudeGeometry OEM-reference topology -> glTF-Transform)"
+    },
+    {
+      "id": "laptop_board_business",
+      "path": "/models/boards/laptop_board_business.glb",
+      "category": "board",
+      "componentId": "motherboard",
+      "description": "14-inch modular business laptop asymmetric irregular-contour mainboard referencing Framework Laptop 13 internal topology: right-rear single-blower fan cutout, 4 modular USB-C expansion-card receptacles, 7-phase VRM array, dual EMI shield cans, CMOS battery, SO-DIMM retention brackets, ZIF ribbons, coax Wi-Fi leads, and dual speakers.",
+      "author": "HardwareLab 3D Project (OEM Reference Topology)",
+      "sourceUrl": "local://scripts/convertFrameworkCad.ts",
+      "license": "MIT (Project-Authored)",
+      "redistributionPermissions": "Bundled project-authored OEM-reference GLB.",
+      "originalFormat": "GLB (glTF 2.0)",
+      "physicalReference": "14-inch Modular Business Laptop Mainboard (Framework Laptop 13 class, 301 x 192 mm)",
+      "verifiedManufacturerModel": null,
+      "qualityClassification": "high-fidelity-reference-based",
+      "dimensionsMm": {
+        "w": 301,
+        "h": 11,
+        "d": 192
+      },
+      "coordinateSystem": "Right-handed Y-up, 1 scene unit = 100mm (0.1m)",
+      "materialChannels": [
+        "PBR MetallicRoughness"
+      ],
+      "triangles": 1208,
+      "bytes": 50612,
+      "preserveEmbeddedMaterials": true,
+      "meshToComponentMap": {
+        "hw_laptop_board_business": "motherboard",
+        "hw_laptop_pcb_substrate": "motherboard"
+      },
+      "teardownLayers": [],
+      "installationAnchors": [
+        "single_blower_cutout",
+        "usb_c_expansion_ports",
+        "sodimm_slots",
+        "m2_2280_slot"
+      ],
+      "animationPivots": [],
+      "knownLimitations": "Reference-based asymmetric reconstruction inspired by Framework Laptop 13 mechanical dimensions (not an official OEM STEP export).",
+      "source": "scripts/convertFrameworkCad.ts (ExtrudeGeometry OEM-reference topology -> glTF-Transform)"
+    },
+    {
+      "id": "laptop_board_ultrabook",
+      "path": "/models/boards/laptop_board_ultrabook.glb",
+      "category": "board",
+      "componentId": "motherboard",
+      "description": "13.5-inch ultrabook compact L-shaped high-density logic board leaving maximum chassis area for slim battery cells: right-rear blower pocket, 5-phase compact SoC VRM, low-profile EMI shields, dual Thunderbolt USB-C ports, M.2 2230 bay, and slim acoustic speakers.",
+      "author": "HardwareLab 3D Project (OEM Reference Topology)",
+      "sourceUrl": "local://scripts/convertFrameworkCad.ts",
+      "license": "MIT (Project-Authored)",
+      "redistributionPermissions": "Bundled project-authored OEM-reference GLB.",
+      "originalFormat": "GLB (glTF 2.0)",
+      "physicalReference": "13.5-inch Ultrabook L-Shaped HDI Logic Board (273 x 186 mm)",
+      "verifiedManufacturerModel": null,
+      "qualityClassification": "high-fidelity-reference-based",
+      "dimensionsMm": {
+        "w": 273,
+        "h": 10,
+        "d": 186
+      },
+      "coordinateSystem": "Right-handed Y-up, 1 scene unit = 100mm (0.1m)",
+      "materialChannels": [
+        "PBR MetallicRoughness"
+      ],
+      "triangles": 1096,
+      "bytes": 43024,
+      "preserveEmbeddedMaterials": true,
+      "meshToComponentMap": {
+        "hw_laptop_board_ultrabook": "motherboard",
+        "hw_laptop_pcb_substrate": "motherboard"
+      },
+      "teardownLayers": [],
+      "installationAnchors": [
+        "compact_blower_pocket",
+        "thunderbolt_usbc",
+        "m2_2230_slot"
+      ],
+      "animationPivots": [],
+      "knownLimitations": "Reference-based compact ultrabook L-shaped logic board reconstruction paired with soldered LPDDR5X packages.",
+      "source": "scripts/convertFrameworkCad.ts (ExtrudeGeometry OEM-reference topology -> glTF-Transform)"
     }
-  ]
+  ],
+  "workbenchTextures": {
+    "diffuse": "/textures/workbench/walnut_diff_1k.jpg",
+    "normal": "/textures/workbench/walnut_nor_1k.jpg",
+    "roughness": "/textures/workbench/walnut_rough_1k.jpg",
+    "sourceUrl": "https://polyhaven.com/a/american_walnut_veneer",
+    "author": "Poly Haven (CC0 Texture Library)",
+    "license": "CC0-1.0"
+  }
 }

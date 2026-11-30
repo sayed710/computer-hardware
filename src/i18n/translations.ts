@@ -44,6 +44,7 @@ export const UI_STRINGS = {
     lighting: { ar: 'الإضاءة', en: 'Lighting' },
     exposure: { ar: 'التعريض', en: 'Exposure' },
     teardown: { ar: 'تفكيك الطبقات', en: 'Layer Teardown' },
+    workbench: { ar: 'طاولة الصيانة', en: 'Workbench' },
     projection: {
       perspective: { ar: 'منظوري', en: 'Persp' },
       orthographic: { ar: 'هندسي متعامد', en: 'Ortho' },

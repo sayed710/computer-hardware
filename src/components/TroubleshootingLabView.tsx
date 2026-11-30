@@ -159,8 +159,8 @@ export const TroubleshootingLabView: React.FC = () => {
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 {language === 'ar'
-                  ? 'افحص الأدلة قبل اختيار الإجراء التصحيحي للحصول على أعلى تقييم منهجي.'
-                  : 'Inspect diagnostic telemetry before acting to earn a Systematic methodology score.'}
+                  ? 'اختر أدوات التشخيص المرتبطة بالأعراض بدقة (تشغيل أدوات غير ذات صلة يخفض درجة الكفاءة المنهجية).'
+                  : 'Select only the diagnostic tools relevant to the symptoms—running irrelevant tools lowers your methodology precision score.'}
               </p>
             </div>
 
@@ -287,6 +287,27 @@ export const TroubleshootingLabView: React.FC = () => {
               </div>
 
               <p className="text-sm text-slate-800 dark:text-slate-200">{bi(language, evaluation.feedback)}</p>
+
+              {evaluation.breakdown && (
+                <div className="flex flex-wrap gap-3 text-[11px] font-mono text-slate-600 dark:text-slate-300 pt-1">
+                  <span>
+                    {language === 'ar' ? 'أدلة موجهة:' : 'Relevant Evidence:'}{' '}
+                    <strong>
+                      {evaluation.breakdown.relevantUsed.length}/{evaluation.breakdown.relevantTotal}
+                    </strong>
+                  </span>
+                  <span>
+                    {language === 'ar' ? 'أدوات غير مرتبطة:' : 'Irrelevant Tools:'}{' '}
+                    <strong className={evaluation.breakdown.irrelevantUsed.length > 0 ? 'text-amber-500' : 'text-emerald-500'}>
+                      {evaluation.breakdown.irrelevantUsed.length}
+                    </strong>
+                  </span>
+                  <span>
+                    {language === 'ar' ? 'التقييم المنهجي:' : 'Methodology:'}{' '}
+                    <strong>{evaluation.methodologyGrade}</strong>
+                  </span>
+                </div>
+              )}
 
               {evaluation.solved && (
                 <div className="pt-3 border-t border-emerald-500/20 space-y-2 text-xs text-slate-700 dark:text-slate-300">
