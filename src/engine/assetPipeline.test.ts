@@ -52,9 +52,9 @@ test('Manifest v4.1.0 dynamically validates all 36 GLB binaries, Khronos gltf-va
 
   const ids = new Set<string>();
   let verifiedOemCount = 0;
-  let externalCount = 0;
+  let highQualityExternalCount = 0;
   let referenceBasedCount = 0;
-  let internalCount = 0;
+  let educationalApproximationCount = 0;
 
   for (const asset of manifest.assets as ManifestAsset[]) {
     assert.ok(asset.id && !ids.has(asset.id), `Duplicate or missing asset id: ${asset.id}`);
@@ -117,7 +117,6 @@ test('Manifest v4.1.0 dynamically validates all 36 GLB binaries, Khronos gltf-va
 
     if (asset.qualityClassification === 'verified-manufacturer-reference') {
       verifiedOemCount += 1;
-      externalCount += 1;
       assert.ok(
         typeof asset.verifiedManufacturerModel === 'string' && asset.verifiedManufacturerModel.length > 0,
         `Verified OEM asset ${asset.id} must declare verifiedManufacturerModel`
@@ -128,26 +127,37 @@ test('Manifest v4.1.0 dynamically validates all 36 GLB binaries, Khronos gltf-va
       );
       assert.equal(asset.preserveEmbeddedMaterials, true, `Verified OEM asset ${asset.id} must preserve PBR materials`);
     } else if (asset.qualityClassification === 'high-quality-external') {
-      externalCount += 1;
+      highQualityExternalCount += 1;
       assert.equal(asset.verifiedManufacturerModel, null, `Must not fabricate OEM verification for ${asset.id}`);
       assert.ok(asset.sourceUrl!.startsWith('https://'), `External asset ${asset.id} must cite an https:// sourceUrl`);
       assert.equal(asset.preserveEmbeddedMaterials, true, `External PBR GLB ${asset.id} must preserve embedded PBR materials`);
     } else if (asset.qualityClassification === 'high-fidelity-reference-based') {
       referenceBasedCount += 1;
-      internalCount += 1;
       assert.equal(asset.verifiedManufacturerModel, null, `Reference-based asset ${asset.id} must not claim OEM verification`);
     } else {
-      internalCount += 1;
+      educationalApproximationCount += 1;
       assert.equal(asset.verifiedManufacturerModel, null, `Educational approximation ${asset.id} must not claim OEM verification`);
     }
   }
 
+  // Strictly mutually exclusive classification counts must sum to exact assetCount
+  assert.equal(
+    verifiedOemCount + highQualityExternalCount + referenceBasedCount + educationalApproximationCount,
+    manifest.assets.length,
+    'Mutually exclusive classification counts must sum exactly to manifest.assets.length'
+  );
   assert.equal(manifest.summary?.verifiedOemAssetCount, verifiedOemCount);
-  assert.equal(manifest.summary?.externalAssetCount, externalCount);
+  assert.equal(manifest.summary?.highQualityExternalAssetCount, highQualityExternalCount);
   assert.equal(manifest.summary?.referenceBasedAssetCount, referenceBasedCount);
-  assert.equal(manifest.summary?.internalAssetCount, internalCount);
+  assert.equal(manifest.summary?.educationalApproximationAssetCount, educationalApproximationCount);
+  assert.equal(manifest.summary?.externalSourceTotal, verifiedOemCount + highQualityExternalCount);
+  assert.equal(manifest.summary?.projectAuthoredTotal, referenceBasedCount + educationalApproximationCount);
+  assert.equal(manifest.summary?.classificationCounts?.['verified-manufacturer-reference'], verifiedOemCount);
+  assert.equal(manifest.summary?.classificationCounts?.['high-quality-external'], highQualityExternalCount);
+  assert.equal(manifest.summary?.classificationCounts?.['high-fidelity-reference-based'], referenceBasedCount);
+  assert.equal(manifest.summary?.classificationCounts?.['educational-approximation'], educationalApproximationCount);
   assert.ok(verifiedOemCount >= 5, 'Must include at least 5 verified official Framework CAD assets');
-  assert.ok(referenceBasedCount >= 3, 'Must include all 3 profile-specific irregular OEM-reference laptop boards');
+  assert.ok(referenceBasedCount >= 4, 'Must include 3 profile laptop boards + Framework 13 DXF-derived thermal blower');
 
   // Verify core multi-provider assets
   const byId = new Map((manifest.assets as ManifestAsset[]).map((a) => [a.id, a]));
@@ -481,5 +491,26 @@ test('Regression Guard: Desktop PC Explorer enforces coherent AM4 + DDR4 platfor
   assert.match(desktopCode, /queue\('gpu',\s*'gpu_triple_fan'\)/, 'Desktop must mount RTX 3080 FE gpu_triple_fan');
   assert.match(desktopCode, /hw_mb_m2_shield/, 'Desktop must toggle hw_mb_m2_shield cleanly when NVMe is installed');
 });
+
+test('Regression Guard: Distinct power & data connector IDs (24-Pin ATX, 8-Pin EPS, PCIe GPU, SATA Data) are mapped separately', async () => {
+  const componentsSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'data', 'components.ts'), 'utf-8');
+  for (const cid of ['atx_24pin', 'eps_8pin', 'pcie_gpu_power', 'sata_data']) {
+    assert.ok(componentsSrc.includes(`id: '${cid}'`), `components.ts must define distinct entry for ${cid}`);
+    assert.ok(PHYSICAL_DIMENSION_SPECS[cid], `PHYSICAL_DIMENSION_SPECS must define specs for ${cid}`);
+  }
+
+  const scenesSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'three', 'builders', 'hardwareScenes.ts'), 'utf-8');
+  assert.match(scenesSrc, /componentId:\s*'atx_24pin'/, 'Desktop cables must map ATX 24-pin distinctly');
+  assert.match(scenesSrc, /componentId:\s*'eps_8pin'/, 'Desktop cables must map EPS 8-pin distinctly');
+  assert.match(scenesSrc, /componentId:\s*'pcie_gpu_power'/, 'Desktop cables must map PCIe GPU power distinctly');
+  assert.match(scenesSrc, /componentId:\s*'sata_data'/, 'Desktop cables must map SATA data distinctly');
+
+  // Verify Framework 13 blower GLB exposes centered spinning impeller rotor node
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+  const coolerDoc = await io.read(path.join(PUBLIC_DIR, 'models', 'components', 'laptop_cooling_single.glb'));
+  const coolerNodes = new Set(coolerDoc.getRoot().listNodes().map((n) => n.getName()));
+  assert.ok(coolerNodes.has('fw13_blower_impeller'), 'laptop_cooling_single.glb must expose centered fw13_blower_impeller rotor node');
+});
+
 
 

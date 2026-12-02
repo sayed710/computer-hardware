@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   Box,
   Cable,
@@ -14,6 +15,7 @@ import {
   Info,
   Layers,
   Maximize2,
+  Minimize2,
   RotateCcw,
   Ruler,
   Search,
@@ -21,6 +23,8 @@ import {
   SlidersHorizontal,
   Sun,
   Tag,
+  Wind,
+  Zap,
 } from 'lucide-react';
 import { HARDWARE_COMPONENTS } from '../data/components';
 import { PHYSICAL_DIMENSION_SPECS } from '../data/referenceGallery';
@@ -45,9 +49,41 @@ interface ExplorerViewProps {
   mode: 'desktop' | 'laptop' | 'motherboard';
 }
 
-const DESKTOP_IDS = ['pc_case', 'motherboard', 'cpu', 'cpu_cooler', 'ram', 'gpu', 'nvme_ssd', 'sata_ssd', 'hdd', 'psu', 'case_fans', 'atx_24pin', 'front_panel'];
+const DESKTOP_IDS = [
+  'pc_case',
+  'motherboard',
+  'cpu',
+  'cpu_cooler',
+  'ram',
+  'gpu',
+  'nvme_ssd',
+  'sata_ssd',
+  'hdd',
+  'psu',
+  'case_fans',
+  'atx_24pin',
+  'eps_8pin',
+  'pcie_gpu_power',
+  'sata_data',
+  'front_panel',
+];
 const LAPTOP_IDS = ['laptop_display', 'motherboard', 'cpu', 'sodimm', 'nvme_ssd', 'laptop_battery', 'laptop_cooling', 'wifi_card', 'front_panel'];
-const MOBO_IDS = ['motherboard', 'cpu', 'vrm', 'ram', 'gpu', 'nvme_ssd', 'chipset', 'cmos_battery', 'bios_chip', 'atx_24pin', 'sata_ssd', 'front_panel'];
+const MOBO_IDS = [
+  'motherboard',
+  'cpu',
+  'vrm',
+  'ram',
+  'gpu',
+  'nvme_ssd',
+  'chipset',
+  'cmos_battery',
+  'bios_chip',
+  'atx_24pin',
+  'eps_8pin',
+  'sata_data',
+  'sata_ssd',
+  'front_panel',
+];
 const TEARDOWN_CAPABLE_IDS = new Set(['gpu', 'cpu', 'ram', 'nvme_ssd', 'hdd']);
 
 export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
@@ -75,6 +111,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
   const resetScene = useLabStore((s) => s.resetScene);
 
   const [dockExpanded, setDockExpanded] = useState(true);
+  const [zenMode, setZenMode] = useState(false);
   const [treeOpen, setTreeOpen] = useState(false);
   const [treeQuery, setTreeQuery] = useState('');
   const [refGalleryOpen, setRefGalleryOpen] = useState(false);
@@ -113,7 +150,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
     );
   }, [modeComponentIds, treeQuery]);
 
-  // Keyboard shortcuts for 3D accessibility (R reset, E explode, X x-ray, L labels, H dock, O ortho)
+  // Keyboard shortcuts for 3D accessibility (R reset, E explode, X x-ray, L labels, H dock, O ortho, F zen)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
@@ -123,6 +160,8 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
       else if (k === 'x') updateScene({ xrayMode: !scene.xrayMode });
       else if (k === 'l') updateScene({ showLabels: !scene.showLabels });
       else if (k === 'h') setDockExpanded((v) => !v);
+      else if (k === 'f') setZenMode((v) => !v);
+      else if (k === 'escape') setZenMode(false);
       else if (k === 'o') setCameraProjection(scene.cameraProjection === 'perspective' ? 'orthographic' : 'perspective');
     };
     window.addEventListener('keydown', onKeyDown);
@@ -204,6 +243,8 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
           laptopProfile={scene.laptopProfile}
           motherboardFormFactor={scene.motherboardFormFactor}
           showDataFlow={scene.showDataFlow}
+          showPowerFlow={scene.showPowerFlow}
+          showCoolingFlow={scene.showCoolingFlow}
           desktopCoolerType={scene.desktopCoolerType}
           lightingPreset={scene.lightingPreset}
           isolatedMeshKey={resolvedIsolatedMeshKey}
@@ -215,12 +256,36 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
           focusComponentTrigger={focusTrigger}
           workbenchMode={Boolean(scene.workbenchMode)}
           fansRunning={scene.fansRunning ?? true}
-          onSelectComponent={(cid) => selectComponent(cid, true)}
+          onSelectComponent={(cid) => selectComponent(cid, !zenMode)}
           onTelemetryUpdate={setViewportTel}
           testId={`viewport-${mode}`}
         />
 
-        {/* Minimal Top-Start Context Stack (Zero row collision when side-by-side panels open) */}
+        {/* Zen / Unobstructed Inspection Floating Exit Control */}
+        {zenMode && (
+          <div className="absolute top-3 end-3 z-30 flex items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="toggle-zen-mode-btn"
+              onClick={() => setZenMode(false)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-900/90 text-white border border-slate-700 hover:bg-sky-600 transition-colors"
+            >
+              <Minimize2 className="w-3.5 h-3.5" />
+              {bi(language, UI_STRINGS.controls.exitZenMode)}
+            </button>
+            <button
+              type="button"
+              onClick={handleFullscreen}
+              aria-label={bi(language, UI_STRINGS.controls.fullscreen)}
+              className="p-1.5 rounded-lg bg-slate-900/90 text-white border border-slate-700 hover:bg-sky-600 transition-colors"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Minimal Top-Start Context Stack (Hidden in Zen Mode for 100% unobstructed view) */}
+        {!zenMode && (
         <div className="absolute top-3 start-3 z-10 flex flex-col items-start gap-1.5 max-w-[calc(100%-24px)] pointer-events-none">
           <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
           <div className="px-3 py-1.5 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 flex items-center gap-2 text-xs">
@@ -462,6 +527,17 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
             </button>
           )}
 
+            <button
+              type="button"
+              data-testid="toggle-zen-mode-btn"
+              onClick={() => setZenMode(true)}
+              title={language === 'ar' ? 'إخفاء جميع الأشرطة لفحص العتاد بلا عوائق [F]' : 'Hide all panels for unobstructed 3D inspection [F]'}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border bg-white/95 dark:bg-slate-900/95 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-sky-500 transition-colors whitespace-nowrap"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              {bi(language, UI_STRINGS.controls.zenMode)}
+            </button>
+
             {scene.isolatedComponentId && (
               <button
                 type="button"
@@ -496,31 +572,63 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
             </div>
           )}
 
-          {/* Educational Legend for Motherboard Data-Flow Diagram vs Physical Topology */}
-          {mode === 'motherboard' && scene.showDataFlow && scene.viewingMode !== 'realistic' && (
-            <div className="pointer-events-auto p-3 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 text-xs max-w-xs space-y-1.5">
-              <div className="font-semibold text-slate-900 dark:text-slate-100">
+          {/* Educational Legend for Conceptual Data / Power / Cooling Flow Overlays */}
+          {!scene.isolatedComponentId && (scene.showDataFlow || scene.showPowerFlow || scene.showCoolingFlow) && (
+            <div
+              data-testid="flow-overlay-legend"
+              className="pointer-events-auto p-2.5 rounded-lg bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 text-xs max-w-sm space-y-1.5"
+            >
+              <div className="font-semibold text-slate-900 dark:text-slate-100 text-[11px]">
                 {language === 'ar'
-                  ? 'مخطط تدفق البيانات التعليمي (منفصل عن المسارات الفيزيائية)'
-                  : 'Conceptual Data-Flow Overlay (Educational Diagram)'}
+                  ? 'مخططات التدفق المفاهيمية (تصور تعليمي — ليست محاكاة CFD أو قياساً كهربائياً)'
+                  : 'Conceptual Flow Overlays (Educational diagram — not CFD or live telemetry)'}
               </div>
               <div className="space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-1.5 rounded bg-sky-500 inline-block" />
-                  <span>{language === 'ar' ? 'أزرق: اتصال مباشر CPU ↔ RAM (Dual Channel)' : 'Blue: Direct CPU ↔ RAM (Dual Channel)'}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-1.5 rounded bg-emerald-500 inline-block" />
-                  <span>{language === 'ar' ? 'أخضر: خطوط PCIe مباشرة CPU ↔ GPU و M.2 الرئيسي' : 'Green: Direct CPU PCIe ↔ GPU & Primary M.2'}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-1.5 rounded bg-amber-500 inline-block" />
-                  <span>{language === 'ar' ? 'كهرماني: رابط الشريحة CPU ↔ Chipset ↔ SATA/USB' : 'Amber: Chipset Uplink ↔ SATA / USB / Peripherals'}</span>
-                </div>
+                {scene.showDataFlow && (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <span className="w-3 h-1.5 rounded bg-sky-500 inline-block shrink-0" />
+                      <span>{language === 'ar' ? 'بيانات CPU ↔ RAM (Dual-Channel Memory Bus)' : 'Data: CPU ↔ RAM (Dual-Channel Memory Bus)'}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-3 h-1.5 rounded bg-emerald-500 inline-block shrink-0" />
+                      <span>{language === 'ar' ? 'بيانات PCIe مباشرة: CPU ↔ GPU و NVMe M.2' : 'Data: Direct PCIe CPU ↔ GPU & Primary NVMe'}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-3 h-1.5 rounded bg-amber-500 inline-block shrink-0" />
+                      <span>{language === 'ar' ? 'بيانات الشريحة: Chipset ↔ SATA / Wi-Fi / I/O' : 'Data: Chipset Uplink ↔ SATA / Wi-Fi / I/O'}</span>
+                    </div>
+                  </>
+                )}
+                {scene.showPowerFlow && (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <span className="w-3 h-1.5 rounded bg-amber-400 inline-block shrink-0" />
+                      <span>{language === 'ar' ? 'طاقة رئيسية: PSU/البطارية ← ATX 24-Pin ← منظمات الجهد' : 'Power: PSU/Battery → 24-Pin / Rail → Board Regulators'}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-3 h-1.5 rounded bg-rose-500 inline-block shrink-0" />
+                      <span>{language === 'ar' ? 'تيار عالي 12V: EPS 8-Pin ← VRM ← CPU، وكابل GPU 12-Pin' : 'High-Current 12V: 8-Pin EPS → VRM → CPU & GPU Power'}</span>
+                    </div>
+                  </>
+                )}
+                {scene.showCoolingFlow && (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <span className="w-3 h-1.5 rounded bg-cyan-400 inline-block shrink-0" />
+                      <span>{language === 'ar' ? 'سحب هواء بارد: المراوح الأمامية / فتحات السفلية' : 'Cool Intake Air: Front Mesh Fans / Bottom Vents'}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-3 h-1.5 rounded bg-orange-500 inline-block shrink-0" />
+                      <span>{language === 'ar' ? 'طرد هواء ساخن: عبر المشتت والأنابيب الحرارية ← المخرج الخلفي/العلوي' : 'Hot Exhaust: Heatpipes/Fin Stack → Rear & Top Exhaust'}</span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           )}
         </div>
+        )}
 
         {/* Fallback Warning Banner if any GLB fell back to procedural */}
         {viewportTel.fallbackCount > 0 && (
@@ -535,7 +643,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
         )}
 
         {/* Collapsible Component Hierarchy Panel */}
-        {treeOpen && (
+        {!zenMode && treeOpen && (
           <div className="absolute top-24 start-3 z-20 w-72 max-h-[55%] flex flex-col rounded-xl bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 shadow-lg overflow-hidden">
             <div className="p-2.5 border-b border-slate-200 dark:border-slate-800 space-y-2">
               <div className="flex items-center justify-between text-xs font-semibold">
@@ -610,9 +718,11 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
         )}
 
         {/* Unified Collapsible Bottom Control Dock (Zero Center Occlusion) */}
+        {!zenMode && (
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center max-w-[96%]">
           <button
             type="button"
+            data-testid="toggle-dock-btn"
             onClick={() => setDockExpanded((v) => !v)}
             className="mb-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-t-lg rounded-b-md bg-white/95 dark:bg-slate-900/95 border border-slate-200 dark:border-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
           >
@@ -768,18 +878,50 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
                   </button>
                 )}
 
-                {mode === 'motherboard' && !scene.isolatedComponentId && (
-                  <button
-                    type="button"
-                    onClick={() => updateScene({ showDataFlow: !scene.showDataFlow })}
-                    className={`px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
-                      scene.showDataFlow
-                        ? 'bg-sky-600 text-white'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    {bi(language, UI_STRINGS.controls.dataFlow)}
-                  </button>
+                {!scene.isolatedComponentId && (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="toggle-data-flow-btn"
+                      onClick={() => updateScene({ showDataFlow: !scene.showDataFlow })}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
+                        scene.showDataFlow
+                          ? 'bg-sky-600 text-white'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      <Activity className="w-3.5 h-3.5" />
+                      {bi(language, UI_STRINGS.controls.dataFlow)}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="toggle-power-flow-btn"
+                      onClick={() => updateScene({ showPowerFlow: !scene.showPowerFlow })}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
+                        scene.showPowerFlow
+                          ? 'bg-amber-600 text-white'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      <Zap className="w-3.5 h-3.5" />
+                      {bi(language, UI_STRINGS.controls.powerFlow)}
+                    </button>
+                    {(mode === 'desktop' || mode === 'laptop') && (
+                      <button
+                        type="button"
+                        data-testid="toggle-cooling-flow-btn"
+                        onClick={() => updateScene({ showCoolingFlow: !scene.showCoolingFlow })}
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-md font-medium transition-colors whitespace-nowrap ${
+                          scene.showCoolingFlow
+                            ? 'bg-cyan-600 text-white'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        <Wind className="w-3.5 h-3.5" />
+                        {bi(language, UI_STRINGS.controls.coolingFlow)}
+                      </button>
+                    )}
+                  </>
                 )}
 
                 <button
@@ -937,10 +1079,11 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
             </div>
           )}
         </div>
+        )}
       </div>
 
       {/* Side-by-Side Docked Real Hardware Reference Gallery */}
-      {refGalleryOpen && refGalleryDocked && (
+      {!zenMode && refGalleryOpen && refGalleryDocked && (
         <ReferenceGalleryModal
           subject={refSubject}
           language={language}
@@ -951,7 +1094,7 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ mode }) => {
       )}
 
       {/* Contextual Component Educational Drawer */}
-      {infoPanelOpen && (
+      {!zenMode && infoPanelOpen && (
         <div className="w-full sm:w-[360px] lg:w-[400px] shrink-0 h-full z-30 absolute inset-y-0 end-0 lg:static">
           <ComponentInfoPanel
             onIsolate={handleIsolateToggle}

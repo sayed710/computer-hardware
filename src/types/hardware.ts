@@ -144,6 +144,8 @@ export interface SceneControlState {
   laptopProfile: LaptopProfile;
   motherboardFormFactor: MotherboardFormFactor;
   showDataFlow: boolean;
+  showPowerFlow: boolean;
+  showCoolingFlow: boolean;
   desktopCoolerType: DesktopCoolerType;
   lightingPreset: LightingPreset;
   isolatedComponentId: string | null;

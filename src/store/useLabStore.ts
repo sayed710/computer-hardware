@@ -109,6 +109,8 @@ const DEFAULT_SCENE: SceneControlState = {
   laptopProfile: 'business',
   motherboardFormFactor: 'ATX',
   showDataFlow: false,
+  showPowerFlow: false,
+  showCoolingFlow: false,
   desktopCoolerType: 'air',
   lightingPreset: 'studio',
   isolatedComponentId: null,

@@ -51,11 +51,15 @@ export interface HardwareViewport3DProps {
   laptopProfile?: LaptopProfile;
   motherboardFormFactor?: MotherboardFormFactor;
   showDataFlow?: boolean;
+  showPowerFlow?: boolean;
+  showCoolingFlow?: boolean;
   desktopCoolerType?: DesktopCoolerType;
   lightingPreset?: LightingPreset;
   isolatedMeshKey?: string | null;
   selectedComponentId?: string | null;
   hiddenComponentIds?: string[];
+  removedComponentIds?: string[];
+  disconnectedBattery?: boolean;
   tracedComponentId?: string | null;
   visibleOnlyComponentIds?: string[] | null;
   cameraPreset?: CameraPreset;
@@ -220,6 +224,116 @@ function getPresetCameraCoords(
   }
 }
 
+function computeIsolatedCameraCoords(
+  root: THREE.Object3D,
+  preset: CameraPreset,
+  fovDeg: number,
+  aspect: number
+): { pos: [number, number, number]; target: [number, number, number]; minDistance: number; distance: number } {
+  root.updateWorldMatrix(true, true);
+  const box = new THREE.Box3().setFromObject(root);
+  if (box.isEmpty()) {
+    const fallback = getPresetCameraCoords('isolated', preset);
+    return { ...fallback, minDistance: 0.35, distance: 3.2 };
+  }
+  const center = new THREE.Vector3();
+  const size = new THREE.Vector3();
+  box.getCenter(center);
+  box.getSize(size);
+
+  const sphere = new THREE.Sphere();
+  box.getBoundingSphere(sphere);
+  const radius = Math.max(sphere.radius, 0.35);
+
+  const vFovRad = THREE.MathUtils.degToRad(fovDeg);
+  const hFovRad = 2 * Math.atan(Math.tan(vFovRad * 0.5) * Math.max(aspect, 0.65));
+  const limitingHalfFov = Math.min(vFovRad, hFovRad) * 0.5;
+  // Target ~68% viewport coverage for crisp macro inspection
+  const baseDist = Math.max((radius / Math.sin(limitingHalfFov)) * 0.86, radius * 1.9);
+
+  let dir = new THREE.Vector3(0.62, 0.44, 0.78);
+  let distScale = 1.0;
+
+  switch (preset) {
+    case 'macro':
+      dir.set(0.48, 0.34, 0.82);
+      distScale = 0.72;
+      break;
+    case 'internal':
+      dir.set(0.24, 0.52, 0.82);
+      distScale = 0.88;
+      break;
+    case 'connectors':
+      dir.set(-0.76, 0.3, 0.58);
+      distScale = 0.86;
+      break;
+    case 'pcb':
+      dir.set(0.05, 0.96, 0.28);
+      distScale = 0.92;
+      break;
+    case 'front':
+      dir.set(0, 0.08, 1);
+      distScale = 0.96;
+      break;
+    case 'back':
+      dir.set(0, 0.08, -1);
+      distScale = 0.96;
+      break;
+    case 'top':
+      dir.set(0, 1, 0.04);
+      distScale = 0.98;
+      break;
+    case 'bottom':
+      dir.set(0, -1, 0.14);
+      distScale = 0.98;
+      break;
+    case 'left':
+      dir.set(-1, 0.12, 0);
+      distScale = 0.96;
+      break;
+    case 'right':
+      dir.set(1, 0.12, 0);
+      distScale = 0.96;
+      break;
+    case 'iso':
+    default:
+      dir.set(0.62, 0.44, 0.78);
+      distScale = 0.96;
+      break;
+  }
+
+  dir.normalize();
+  const distance = Math.max(baseDist * distScale, 0.78);
+  const pos: [number, number, number] = [
+    center.x + dir.x * distance,
+    center.y + dir.y * distance,
+    center.z + dir.z * distance,
+  ];
+  return {
+    pos,
+    target: [center.x, center.y, center.z],
+    minDistance: Math.max(0.22, radius * 0.52),
+    distance: Number(distance.toFixed(3)),
+  };
+}
+
+const LAPTOP_WORKBENCH_REST_SLOTS: Record<string, [number, number, number]> = {
+  laptop_bottom_cover: [-2.42, 0.03, 0.15],
+  sodimm: [2.32, 0.06, -0.92],
+  nvme_ssd: [2.32, 0.06, -0.18],
+  wifi_card: [2.32, 0.06, 0.46],
+  laptop_cooling: [-2.34, 0.09, -1.08],
+  laptop_battery: [2.32, 0.08, 1.24],
+};
+
+const DESKTOP_WORKBENCH_REST_SLOTS: Record<string, [number, number, number]> = {
+  gpu: [2.25, 0.24, 1.35],
+  ram: [2.15, 0.18, 0.28],
+  nvme_ssd: [2.15, 0.08, -0.45],
+  cpu_cooler: [2.28, 0.34, -1.18],
+  cpu: [2.15, 0.06, 1.95],
+};
+
 function disposeSceneObject3D(obj: THREE.Object3D) {
   obj.traverse((child) => {
     if ((child as THREE.Mesh).isMesh) {
@@ -253,11 +367,15 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     laptopProfile = 'business',
     motherboardFormFactor = 'ATX',
     showDataFlow = false,
+    showPowerFlow = false,
+    showCoolingFlow = false,
     desktopCoolerType = 'air',
     lightingPreset = 'studio',
     isolatedMeshKey = null,
     selectedComponentId = null,
     hiddenComponentIds = [],
+    removedComponentIds = [],
+    disconnectedBattery = false,
     tracedComponentId = null,
     visibleOnlyComponentIds = null,
     cameraPreset = 'iso',
@@ -647,6 +765,7 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     let buildSequence = 0;
     let lastTickTime = performance.now();
     let lastSceneLoadMs = 0;
+    let lastIsolatedCameraDistance: number | null = null;
 
     function afterDraw(cb: () => void, delayMs = 80) {
       if (disposed) return;
@@ -755,21 +874,45 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
 
       if (builtScene) {
         const hiddenSet = new Set(p.hiddenComponentIds ?? []);
+        const removedSet = new Set(p.removedComponentIds ?? []);
         const showLaptopInternals =
           p.mode === 'laptop' && (curBottomSlide > 0.04 || curExplode > 0.04 || Boolean(p.xrayMode));
         const useDeckLift = p.mode === 'laptop' && !builtScene.lidPivot?.userData.noDeckLift;
         const deckLiftY = useDeckLift ? curBottomSlide * 0.16 : 0;
 
         for (const part of builtScene.parts) {
+          const isRemoved = removedSet.has(part.componentId);
           if (part.isRemovablePanel) {
             if (p.mode === 'desktop') {
-              part.group.visible = curPanelSlide < 0.96;
+              part.group.visible = curPanelSlide < 0.96 && !removedSet.has('pc_case_panel');
               part.group.position.copy(part.basePosition);
               part.group.position.z += curPanelSlide * 2.0;
             } else if (p.mode === 'laptop') {
-              part.group.visible = (part.isInternalLaptopBay ? showLaptopInternals : true) && curBottomSlide < 0.96;
-              part.group.position.copy(part.basePosition);
-              part.group.position.y -= curBottomSlide * 1.65;
+              const restCover = p.workbenchMode && removedSet.has('laptop_bottom_cover');
+              if (restCover) {
+                const slot = LAPTOP_WORKBENCH_REST_SLOTS.laptop_bottom_cover;
+                part.group.visible = true;
+                part.group.position.set(slot[0], slot[1], slot[2]);
+              } else {
+                part.group.visible = (part.isInternalLaptopBay ? showLaptopInternals : true) && curBottomSlide < 0.96;
+                part.group.position.copy(part.basePosition);
+                part.group.position.y -= curBottomSlide * 1.65;
+              }
+            }
+          } else if (isRemoved) {
+            if (part.isCable) {
+              part.group.visible = false;
+            } else {
+              const restSlot =
+                p.mode === 'laptop'
+                  ? LAPTOP_WORKBENCH_REST_SLOTS[part.componentId]
+                  : DESKTOP_WORKBENCH_REST_SLOTS[part.componentId];
+              if (restSlot && p.workbenchMode) {
+                part.group.visible = !hiddenSet.has(part.componentId);
+                part.group.position.set(restSlot[0], restSlot[1], restSlot[2]);
+              } else {
+                part.group.visible = false;
+              }
             }
           } else {
             if (part.isInternalLaptopBay) {
@@ -778,6 +921,9 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
             part.group.position.copy(part.basePosition).addScaledVector(part.explodeOffset, curExplode);
             if (part.isLaptopDeck && deckLiftY > 0.001) {
               part.group.position.y += deckLiftY;
+            }
+            if (p.mode === 'laptop' && part.componentId === 'laptop_battery' && p.disconnectedBattery) {
+              part.group.position.z += 0.11;
             }
           }
         }
@@ -911,6 +1057,11 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         lastSceneLoadMs: Number(lastSceneLoadMs.toFixed(1)),
         fansRunning: Boolean(p.fansRunning ?? true) && !Boolean(p.reducedMotion),
         activeFanCount: builtScene?.fanRotors?.length ?? 0,
+        showDataFlow: Boolean(p.showDataFlow),
+        showPowerFlow: Boolean(p.showPowerFlow),
+        showCoolingFlow: Boolean(p.showCoolingFlow),
+        removedComponentIds: p.removedComponentIds ?? [],
+        isolatedCameraDistance: lastIsolatedCameraDistance,
         isSoftwareGl,
       };
     }
@@ -1065,13 +1216,16 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         p.mode === 'laptop' &&
         (Boolean(p.bottomCoverRemoved) || (p.explodeFactor ?? 0) > 0.04 || Boolean(p.xrayMode));
 
+      const removedSet = new Set(p.removedComponentIds ?? []);
       for (const part of builtScene.parts) {
         if (part.isCable) {
-          part.group.visible = Boolean(p.showCables) && !hiddenSet.has(part.componentId);
+          part.group.visible = Boolean(p.showCables) && !hiddenSet.has(part.componentId) && !removedSet.has(part.componentId);
         } else if (part.isInternalLaptopBay && !part.isRemovablePanel) {
-          part.group.visible = showLaptopInternals && !hiddenSet.has(part.componentId);
+          const restVisible = Boolean(p.workbenchMode && removedSet.has(part.componentId));
+          part.group.visible = (showLaptopInternals || restVisible) && !hiddenSet.has(part.componentId);
         } else if (!part.isRemovablePanel) {
-          part.group.visible = !hiddenSet.has(part.componentId);
+          const restVisible = Boolean(p.workbenchMode && removedSet.has(part.componentId));
+          part.group.visible = (!removedSet.has(part.componentId) || restVisible) && !hiddenSet.has(part.componentId);
         }
       }
 
@@ -1097,6 +1251,12 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
 
       if (builtScene.dataFlowGroup) {
         builtScene.dataFlowGroup.visible = Boolean(p.showDataFlow);
+      }
+      if (builtScene.powerFlowGroup) {
+        builtScene.powerFlowGroup.visible = Boolean(p.showPowerFlow);
+      }
+      if (builtScene.coolingFlowGroup) {
+        builtScene.coolingFlowGroup.visible = Boolean(p.showCoolingFlow);
       }
 
       applyPixelRatio();
@@ -1180,6 +1340,24 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
         if (!isSoftwareGl) {
           renderer.compile(scene, activeCamera);
         }
+        if (p.isolatedMeshKey || p.mode === 'isolated') {
+          const framed = computeIsolatedCameraCoords(
+            builtScene.root,
+            p.cameraPreset ?? 'iso',
+            perspCamera.fov,
+            viewportW / Math.max(viewportH, 1)
+          );
+          controls.minDistance = framed.minDistance;
+          lastIsolatedCameraDistance = framed.distance;
+          camTransition = null;
+          activeCamera.position.set(...framed.pos);
+          controls.target.set(...framed.target);
+          if (activeCamera === orthoCamera) syncOrthoFrustum();
+          controls.update();
+        } else {
+          controls.minDistance = 0.35;
+          lastIsolatedCameraDistance = null;
+        }
         applyVisualState();
       } catch (err) {
         window.clearTimeout(loadingTimer);
@@ -1219,11 +1397,26 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
 
     function triggerCameraPreset(preset: CameraPreset) {
       const effectiveMode: ViewportMode = propsRef.current.isolatedMeshKey ? 'isolated' : propsRef.current.mode;
-      const coords = getPresetCameraCoords(effectiveMode, preset);
-      camTransition = {
-        pos: new THREE.Vector3(...coords.pos),
-        target: new THREE.Vector3(...coords.target),
-      };
+      if (effectiveMode === 'isolated' && builtScene) {
+        const framed = computeIsolatedCameraCoords(
+          builtScene.root,
+          preset,
+          perspCamera.fov,
+          viewportW / Math.max(viewportH, 1)
+        );
+        controls.minDistance = framed.minDistance;
+        lastIsolatedCameraDistance = framed.distance;
+        camTransition = {
+          pos: new THREE.Vector3(...framed.pos),
+          target: new THREE.Vector3(...framed.target),
+        };
+      } else {
+        const coords = getPresetCameraCoords(effectiveMode, preset);
+        camTransition = {
+          pos: new THREE.Vector3(...coords.pos),
+          target: new THREE.Vector3(...coords.target),
+        };
+      }
       requestRender();
     }
 
@@ -1442,13 +1635,17 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
     bottomCoverRemoved,
     laptopLidAngle,
     showDataFlow,
+    showPowerFlow,
+    showCoolingFlow,
     selectedComponentId,
     tracedComponentId,
     reducedMotion,
     workbenchMode,
     fansRunning,
+    disconnectedBattery,
     language,
     JSON.stringify(hiddenComponentIds),
+    JSON.stringify(removedComponentIds),
   ]);
 
   useEffect(() => {
@@ -1498,6 +1695,9 @@ export const HardwareViewport3D: React.FC<HardwareViewport3DProps> = (props) => 
       data-viewing-mode={viewingMode}
       data-workbench-mode={workbenchMode ? 'true' : 'false'}
       data-fans-running={fansRunning && !reducedMotion ? 'true' : 'false'}
+      data-data-flow={showDataFlow ? 'true' : 'false'}
+      data-power-flow={showPowerFlow ? 'true' : 'false'}
+      data-cooling-flow={showCoolingFlow ? 'true' : 'false'}
       data-assembly-classification={assemblyClassification}
       className="relative w-full h-full overflow-hidden select-none"
     >

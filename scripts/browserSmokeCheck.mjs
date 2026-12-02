@@ -174,6 +174,30 @@ async function main() {
     await page.locator('[data-testid="explode-slider"]').fill('45');
     await page.locator('[data-testid="explode-slider"]').fill('0');
 
+    // Data Flow, Power Flow, and Cooling Flow conceptual overlays
+    await page.locator('[data-testid="toggle-data-flow-btn"]').click();
+    await page.locator('[data-testid="toggle-power-flow-btn"]').click();
+    await page.locator('[data-testid="toggle-cooling-flow-btn"]').click();
+    const flowMetrics = await waitForMetrics(
+      page,
+      (m) => m.showDataFlow === true && m.showPowerFlow === true && m.showCoolingFlow === true,
+      'Desktop Data + Power + Cooling flow overlays'
+    );
+    assert.ok(flowMetrics.activeFanCount >= 5, `Desktop Explorer must spin >= 5 fans (got ${flowMetrics.activeFanCount})`);
+    assert.ok((await page.locator('[data-testid="flow-overlay-legend"]').count()) === 1, 'Flow overlay legend must appear');
+    // Turn flows off cleanly
+    await page.locator('[data-testid="toggle-data-flow-btn"]').click();
+    await page.locator('[data-testid="toggle-power-flow-btn"]').click();
+    await page.locator('[data-testid="toggle-cooling-flow-btn"]').click();
+
+    // Zen / Unobstructed inspection mode & dock collapse
+    await page.locator('[data-testid="toggle-dock-btn"]').click();
+    await page.locator('[data-testid="toggle-dock-btn"]').click();
+    await page.locator('[data-testid="toggle-zen-mode-btn"]').click();
+    assert.equal(await page.locator('[data-testid="toggle-dock-btn"]').count(), 0, 'Zen mode must hide bottom dock');
+    await page.locator('[data-testid="toggle-zen-mode-btn"]').click();
+    assert.equal(await page.locator('[data-testid="toggle-dock-btn"]').count(), 1, 'Exiting Zen mode must restore bottom dock');
+
     // Virtual Workbench toggle
     await page.locator('[data-testid="toggle-workbench-btn"]').click();
     await page.waitForTimeout(450);
@@ -187,10 +211,11 @@ async function main() {
     const afterQuality = await qualityBtn.innerText();
     assert.notEqual(beforeQuality, afterQuality, 'Graphics quality preset must cycle');
 
-    console.log('1. Desktop Explorer PASSED:', {
+    console.log('1. Desktop Explorer (flows, Zen mode, fans, workbench) PASSED:', {
       tris: desktopMetrics.triangles,
       draws: desktopMetrics.drawCalls,
       glbs: desktopMetrics.loadedGlbCount,
+      fans: flowMetrics.activeFanCount,
       classification: desktopMetrics.assemblyClassification,
     });
 
@@ -205,6 +230,7 @@ async function main() {
     );
     assert.equal(fw13Metrics.assemblyClassification, 'mixed-oem-reference-assembly');
     assert.equal(fw13Metrics.verifiedOemGlbCount, 2, 'Framework 13 must load 2 official Framework CAD GLBs (chassis + battery)');
+    assert.ok(fw13Metrics.activeFanCount >= 1, 'Framework 13 blower fan must register spinning rotor');
     assert.equal(fw13Metrics.fallbackAssetIds.length, 0);
     await assertCanvasRendered(page, 'Framework 13 Laptop Explorer');
 
@@ -295,10 +321,11 @@ async function main() {
     await page.locator('[data-testid="library-card-gpu"]').click();
     const gpuLibMetrics = await waitForMetrics(
       page,
-      (m) => m.mode === 'isolated' && m.isolatedMeshKey === 'gpu' && m.triangles >= 90000,
-      'Library RTX 3080 FE GPU'
+      (m) => m.mode === 'isolated' && m.isolatedMeshKey === 'gpu' && m.triangles >= 90000 && typeof m.isolatedCameraDistance === 'number',
+      'Library RTX 3080 FE GPU (auto-framed)'
     );
     assert.equal(gpuLibMetrics.fallbackAssetIds.length, 0);
+    assert.ok(gpuLibMetrics.isolatedCameraDistance > 0.7 && gpuLibMetrics.isolatedCameraDistance < 6.0, `Unexpected isolated GPU framing distance: ${gpuLibMetrics.isolatedCameraDistance}`);
     await page.locator('[data-testid="library-teardown-slider"]').fill('75');
     await page.waitForTimeout(350);
     await assertCanvasRendered(page, 'Component Library GPU Teardown');
@@ -306,32 +333,81 @@ async function main() {
     await page.locator('[data-testid="library-card-ram"]').click();
     const ramLibMetrics = await waitForMetrics(
       page,
-      (m) => m.mode === 'isolated' && m.isolatedMeshKey === 'ram_ddr4' && m.triangles >= 30000,
-      'Library Corsair Vengeance DDR4 RAM'
+      (m) => m.mode === 'isolated' && m.isolatedMeshKey === 'ram_ddr4' && m.triangles >= 30000 && typeof m.isolatedCameraDistance === 'number',
+      'Library Corsair Vengeance DDR4 RAM (auto-framed)'
     );
     assert.equal(ramLibMetrics.fallbackAssetIds.length, 0);
 
     await page.locator('[data-testid="library-card-cpu"]').click();
     const cpuLibMetrics = await waitForMetrics(
       page,
-      (m) => m.mode === 'isolated' && m.isolatedMeshKey === 'cpu' && m.sceneLoadedAssetIds?.includes('cpu_desktop'),
-      'Library Intel LGA CPU'
+      (m) => m.mode === 'isolated' && m.isolatedMeshKey === 'cpu' && m.sceneLoadedAssetIds?.includes('cpu_desktop') && typeof m.isolatedCameraDistance === 'number',
+      'Library Intel LGA CPU (auto-framed)'
     );
     assert.equal(cpuLibMetrics.fallbackAssetIds.length, 0);
-    console.log('4. Component Library (OEM CAD variants + RTX 3080 FE teardown + Corsair DDR4 + Intel LGA CPU) PASSED');
+    console.log('4. Component Library (OEM CAD + auto-framing + RTX 3080 FE teardown + DDR4 + CPU) PASSED:', {
+      gpuDist: gpuLibMetrics.isolatedCameraDistance,
+      ramDist: ramLibMetrics.isolatedCameraDistance,
+      cpuDist: cpuLibMetrics.isolatedCameraDistance,
+    });
 
     // ------------------------------------------------------------------
-    // 5. PC Builder & Laptop Disassembly Labs
+    // 5. PC Builder (Assemble + Independent Rejection + Disassemble Mode) & Laptop Repair E2E
     // ------------------------------------------------------------------
     await page.locator('[data-testid="nav-pc-builder"]').click();
     await page.waitForTimeout(500);
     assert.ok((await page.locator('[data-testid^="target-zone-"]').count()) >= 1, 'PC Builder target zones must render');
 
+    // Guided step 1 & 2, then test Independent mode rejection of wrong slot / misaligned CPU
+    await page.locator('[data-testid="pc-build-step-step-case-prep"]').click();
+    await page.locator('[data-testid="pc-build-step-step-motherboard"]').click();
+    await page.locator('[data-testid="pc-independent-mode-btn"]').click();
+    await page.locator('[data-testid="pc-build-step-step-cpu"]').click();
+    await page.locator('[data-testid="target-zone-psu"]').click();
+    const pcFeedback = page.locator('[data-testid="pc-builder-feedback"]');
+    assert.equal(await pcFeedback.getAttribute('data-feedback-type'), 'err', 'Wrong physical target slot must be rejected');
+
+    // Switch to Desktop Disassembly & Service Mode on ESD workbench
+    await page.locator('[data-testid="pc-mode-disassemble-btn"]').click();
+    // Attempting GPU removal before powering off PSU / removing side panel / unplugging cables must fail
+    await page.locator('[data-testid="pc-disassemble-step-dis-gpu"]').click();
+    assert.equal(await pcFeedback.getAttribute('data-feedback-type'), 'err', 'Unsafe GPU removal before PSU/cables must be rejected');
+    await page.locator('[data-testid="pc-disassemble-step-dis-power-off"]').click();
+    await page.locator('[data-testid="pc-disassemble-step-dis-side-panel"]').click();
+    await page.locator('[data-testid="pc-disassemble-step-dis-cables"]').click();
+    await page.locator('[data-testid="pc-disassemble-step-dis-gpu"]').click();
+    assert.equal(await page.locator('[data-testid="desktop-removed-tray"]').count(), 1, 'Removed RTX 3080 GPU must appear in ESD workbench tray');
+
+    // Laptop Repair Full E2E: verify unsafe battery-connected RAM click is blocked, then complete all 10 steps
     await page.locator('[data-testid="nav-laptop-repair"]').click();
     await page.waitForTimeout(500);
-    const repairText = await page.evaluate(() => document.body.innerText);
-    assert.ok(repairText.length > 200, 'Laptop Disassembly lab must render');
-    console.log('5. PC Builder & Laptop Disassembly PASSED');
+    await page.locator('[data-testid="laptop-repair-step-lap-shutdown"]').click();
+    await page.locator('[data-testid="laptop-repair-step-lap-unplug"]').click();
+    await page.locator('[data-testid="laptop-repair-step-lap-bottom-cover"]').click();
+    // Unsafe: attempt RAM service BEFORE disconnecting battery -> MUST trigger critical hazard!
+    await page.locator('[data-testid="laptop-repair-step-lap-service-ram"]').click();
+    const lapFeedback = page.locator('[data-testid="laptop-repair-feedback"]');
+    assert.equal(
+      await lapFeedback.getAttribute('data-feedback-type'),
+      'hazard',
+      'Servicing RAM while battery is connected must trigger critical hazard'
+    );
+    // Complete safe sequence through all 10 steps
+    for (const stepId of [
+      'lap-disconnect-battery',
+      'lap-service-ram',
+      'lap-service-ssd',
+      'lap-inspect-wifi',
+      'lap-clean-cooling',
+    ]) {
+      await page.locator(`[data-testid="laptop-repair-step-${stepId}"]`).click();
+    }
+    assert.equal(await page.locator('[data-testid="laptop-removed-tray"]').count(), 1, 'Removed laptop parts must appear in ESD mat tray');
+    await page.locator('[data-testid="laptop-repair-step-lap-reconnect-battery"]').click();
+    await page.locator('[data-testid="laptop-repair-step-lap-verify"]').click();
+    const repairStatus = await page.locator('[data-testid="laptop-repair-status"]').innerText();
+    assert.equal(repairStatus.trim(), '10 / 10', `Laptop repair must reach 10 / 10 completion (got ${repairStatus})`);
+    console.log('5. PC Builder (Assemble + Disassemble ESD Bench) & Laptop Repair (Hazard Gate + 10/10 E2E) PASSED');
 
     // ------------------------------------------------------------------
     // 6. Troubleshooting Lab: Mandatory Step 3 Post-Repair Verification
@@ -388,6 +464,30 @@ async function main() {
     assert.deepEqual(pageErrors, [], `Uncaught page errors: ${pageErrors.join('; ')}`);
     assert.deepEqual(consoleErrors, [], `Console errors: ${consoleErrors.join('; ')}`);
     assert.deepEqual(failedRequests, [], `Failed HTTP requests: ${failedRequests.join('; ')}`);
+
+    // ------------------------------------------------------------------
+    // 8. Missing-Asset Fallback Detection Check (Isolated Context)
+    // ------------------------------------------------------------------
+    await page.close();
+    page = null;
+    const fallbackCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const fallbackPage = await fallbackCtx.newPage();
+    const fallbackPageErrors = [];
+    fallbackPage.on('pageerror', (err) => fallbackPageErrors.push(err.message));
+    await fallbackPage.route('**/*cpu_desktop.glb*', (route) => route.abort('failed'));
+    await fallbackPage.goto(URL, { waitUntil: 'domcontentloaded' });
+    await fallbackPage.locator('[data-testid="nav-library"]').click();
+    await fallbackPage.locator('[data-testid="library-card-cpu"]').click();
+    const fbMetrics = await waitForMetrics(
+      fallbackPage,
+      (m) => m.mode === 'isolated' && Array.isArray(m.fallbackAssetIds) && m.fallbackAssetIds.includes('cpu_desktop'),
+      'Missing-asset graceful fallback telemetry'
+    );
+    assert.ok(fbMetrics.fallbackAssetIds.includes('cpu_desktop'), 'Aborted GLB must be honestly recorded in fallbackAssetIds');
+    assert.deepEqual(fallbackPageErrors, [], 'Missing GLB fallback must never throw uncaught page errors');
+    await fallbackCtx.close();
+    console.log('8. Missing-Asset Fallback Detection & Resilience PASSED');
+
     console.log('\nALL BROWSER REGRESSION CHECKS PASSED (0 console errors, 0 page errors, 0 failed requests).');
   } catch (err) {
     if (page) {

@@ -46,6 +46,8 @@ export interface BuiltHardwareScene {
   fanRotors?: FanRotorHandle[];
   lidPivot?: THREE.Group;
   dataFlowGroup?: THREE.Group;
+  powerFlowGroup?: THREE.Group;
+  coolingFlowGroup?: THREE.Group;
   chassisMeshes: THREE.Mesh[];
   cableMeshes: Array<{ mesh: THREE.Mesh; endpoints: [string, string]; isPower: boolean }>;
   loadedAssetIds: string[];
@@ -103,6 +105,11 @@ function collectFanRotors(
         push(obj, 'z', 8.0);
         return;
       }
+    } else if (assetId === 'laptop_cooling_single') {
+      if (nm === 'fw13_blower_impeller') {
+        push(obj, 'y', 16.0);
+        return;
+      }
     } else if (assetId === 'laptop_cooling_dual') {
       if (
         nm === 'baked_instanced_array' &&
@@ -130,6 +137,35 @@ function createFlowPipe(
   const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = false;
   return mesh;
+}
+
+function addDirectionalFlowStream(
+  parent: THREE.Group,
+  points: THREE.Vector3[],
+  radius: number,
+  mat: THREE.Material,
+  arrowCount = 2
+): void {
+  const curve = new THREE.CatmullRomCurve3(points);
+  const pipe = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, radius, 10, false), mat);
+  pipe.castShadow = false;
+  pipe.renderOrder = 14;
+  parent.add(pipe);
+
+  const up = new THREE.Vector3(0, 1, 0);
+  const coneGeo = new THREE.ConeGeometry(radius * 2.55, radius * 5.6, 10);
+  for (let i = 1; i <= arrowCount; i++) {
+    const t = i / (arrowCount + 1);
+    const pt = curve.getPointAt(t);
+    const tangent = curve.getTangentAt(t).normalize();
+    const arrow = new THREE.Mesh(coneGeo, mat);
+    arrow.position.copy(pt);
+    arrow.quaternion.setFromUnitVectors(up, tangent);
+    arrow.castShadow = false;
+    arrow.renderOrder = 15;
+    arrow.userData.flowPulsePhase = t * Math.PI * 2;
+    parent.add(arrow);
+  }
 }
 
 function collectMeshes(obj: THREE.Object3D, out: THREE.Mesh[]) {
@@ -497,10 +533,8 @@ export async function buildDesktopPcSceneAsync(
   }
 
   // 11. Combed Braided Sleeved Cables routed through Meshify C rubber grommets to exact ASUS B550-F & RTX 3080 FE headers
+  // Each cable carries its own accurate semantic componentId (atx_24pin, eps_8pin, pcie_gpu_power, sata_data) for distinct inspection!
   if (allow('atx_24pin')) {
-    const cablesGrp = new THREE.Group();
-    cablesGrp.name = 'hw_desktop_cables_root';
-
     // 24-pin ATX Power Cable: PSU shroud -> Meshify C rubber grommet (X=+0.74) -> B550-F 24-pin header (+0.62, 3.32, -0.54)
     const atx24Grp = new THREE.Group();
     atx24Grp.name = 'hw_cable_atx24';
@@ -525,7 +559,17 @@ export async function buildDesktopPcSceneAsync(
       true
     );
     tagNodeHierarchy(atx24Grp, 'atx_24pin', '24-Pin ATX Mainboard Power Cable', 'كابل الطاقة الرئيسي 24-Pin ATX');
-    cablesGrp.add(atx24Grp);
+    root.add(atx24Grp);
+    parts.push({
+      componentId: 'atx_24pin',
+      labelEn: '24-Pin ATX Power Cable',
+      labelAr: 'كابل الطاقة 24-Pin ATX',
+      group: atx24Grp,
+      basePosition: new THREE.Vector3(0, 0, 0),
+      explodeOffset: new THREE.Vector3(0.32, 0.06, 0.56),
+      isCable: true,
+      cableEndpoints: ['psu', 'motherboard'],
+    });
 
     // 8-pin EPS CPU Power Cable: PSU -> rear tray channel -> B550-F top-left EPS12V header (-1.22, 4.26, -0.54)
     const eps8Grp = new THREE.Group();
@@ -549,8 +593,18 @@ export async function buildDesktopPcSceneAsync(
       [0.13, 0.08, 0.10],
       true
     );
-    tagNodeHierarchy(eps8Grp, 'atx_24pin', '8-Pin EPS12V CPU Power Cable', 'كابل طاقة المعالج 8-Pin EPS');
-    cablesGrp.add(eps8Grp);
+    tagNodeHierarchy(eps8Grp, 'eps_8pin', '8-Pin EPS12V CPU Power Cable', 'كابل طاقة المعالج 8-Pin EPS');
+    root.add(eps8Grp);
+    parts.push({
+      componentId: 'eps_8pin',
+      labelEn: '8-Pin EPS CPU Power',
+      labelAr: 'كابل طاقة المعالج 8-Pin EPS',
+      group: eps8Grp,
+      basePosition: new THREE.Vector3(0, 0, 0),
+      explodeOffset: new THREE.Vector3(-0.42, 0.28, 0.48),
+      isCable: true,
+      cableEndpoints: ['psu', 'cpu'],
+    });
 
     // NVIDIA 12-Pin Micro-Fit PCIe GPU Power Cable:
     // Routes cleanly from PSU shroud cutout, arcs inside the tempered glass (Z<=0.77 < 0.98),
@@ -578,8 +632,18 @@ export async function buildDesktopPcSceneAsync(
       [0.098, 0.068, 0.105],
       true
     );
-    tagNodeHierarchy(gpuPwrGrp, 'atx_24pin', '12-Pin PCIe GPU Power Cable', 'كابل طاقة بطاقة الرسوميات 12-Pin');
-    cablesGrp.add(gpuPwrGrp);
+    tagNodeHierarchy(gpuPwrGrp, 'pcie_gpu_power', '12-Pin PCIe GPU Power Cable', 'كابل طاقة بطاقة الرسوميات 12-Pin');
+    root.add(gpuPwrGrp);
+    parts.push({
+      componentId: 'pcie_gpu_power',
+      labelEn: '12-Pin GPU Power Cable',
+      labelAr: 'كابل طاقة GPU 12-Pin',
+      group: gpuPwrGrp,
+      basePosition: new THREE.Vector3(0, 0, 0),
+      explodeOffset: new THREE.Vector3(0.05, -0.18, 0.95),
+      isCable: true,
+      cableEndpoints: ['psu', 'gpu'],
+    });
 
     // Flat Keyed SATA III Data Cable: B550-F SATA ports (+0.60, 2.06, -0.54) -> right tray SATA SSD (+1.02, 2.02, -0.64)
     const sataGrp = new THREE.Group();
@@ -596,22 +660,181 @@ export async function buildDesktopPcSceneAsync(
     sataPlugB.position.copy(sataPts[sataPts.length - 1]);
     sataGrp.add(sataCurve, sataPlugA, sataPlugB);
     cableMeshes.push({ mesh: sataCurve, endpoints: ['motherboard', 'sata_ssd'], isPower: false });
-    tagNodeHierarchy(sataGrp, 'atx_24pin', 'SATA III Keyed Data Cable', 'كابل بيانات SATA III');
-    cablesGrp.add(sataGrp);
-
-    root.add(cablesGrp);
+    tagNodeHierarchy(sataGrp, 'sata_data', 'SATA III Keyed Data Cable', 'كابل بيانات SATA III');
+    root.add(sataGrp);
     parts.push({
-      componentId: 'atx_24pin',
-      labelEn: 'Power & Data Cables',
-      labelAr: 'كابلات الطاقة والبيانات',
-      group: cablesGrp,
+      componentId: 'sata_data',
+      labelEn: 'SATA III Data Cable',
+      labelAr: 'كابل بيانات SATA III',
+      group: sataGrp,
       basePosition: new THREE.Vector3(0, 0, 0),
-      explodeOffset: new THREE.Vector3(0, 0, 0.68),
+      explodeOffset: new THREE.Vector3(0.55, -0.05, 0.72),
       isCable: true,
+      cableEndpoints: ['motherboard', 'sata_ssd'],
     });
   }
 
-  return { root, parts, fanRotors, chassisMeshes, cableMeshes, loadedAssetIds };
+  // 12. Conceptual Educational Visualizations (Data Flow, Power Flow, Cooling Airflow — toggled independently)
+  const dataFlowGroup = new THREE.Group();
+  dataFlowGroup.name = 'hw_desktop_data_flow';
+  // CPU <-> DDR4 RAM (Memory Controller Bus)
+  addDirectionalFlowStream(
+    dataFlowGroup,
+    [new THREE.Vector3(-0.36, 3.44, -0.34), new THREE.Vector3(-0.04, 3.52, -0.20), new THREE.Vector3(0.28, 3.46, -0.34)],
+    0.026,
+    mats.dataFlowCpuRam,
+    2
+  );
+  // CPU <-> RTX 3080 FE GPU (PCIe 4.0 x16 Direct Lanes)
+  addDirectionalFlowStream(
+    dataFlowGroup,
+    [new THREE.Vector3(-0.36, 3.44, -0.32), new THREE.Vector3(-0.40, 2.95, 0.02), new THREE.Vector3(-0.40, 2.48, 0.14)],
+    0.030,
+    mats.dataFlowCpuGpu,
+    2
+  );
+  // CPU <-> Samsung 990 Pro M.2 NVMe (PCIe 4.0 x4 Direct Lanes)
+  addDirectionalFlowStream(
+    dataFlowGroup,
+    [new THREE.Vector3(-0.36, 3.36, -0.38), new THREE.Vector3(-0.48, 3.04, -0.44), new THREE.Vector3(-0.76, 2.74, -0.48)],
+    0.022,
+    mats.dataFlowCpuGpu,
+    2
+  );
+  // CPU -> B550 Chipset -> SATA SSD / HDD (Chipset Uplink & Storage)
+  addDirectionalFlowStream(
+    dataFlowGroup,
+    [
+      new THREE.Vector3(-0.32, 3.30, -0.38),
+      new THREE.Vector3(0.14, 2.68, -0.36),
+      new THREE.Vector3(0.45, 2.18, -0.44),
+      new THREE.Vector3(1.00, 2.18, -0.58),
+    ],
+    0.022,
+    mats.dataFlowChipset,
+    3
+  );
+  dataFlowGroup.visible = false;
+  root.add(dataFlowGroup);
+
+  const powerFlowGroup = new THREE.Group();
+  powerFlowGroup.name = 'hw_desktop_power_flow';
+  // PSU -> 24-Pin ATX -> Motherboard Logic
+  addDirectionalFlowStream(
+    powerFlowGroup,
+    [
+      new THREE.Vector3(-0.88, 0.52, 0.06),
+      new THREE.Vector3(0.26, 0.88, -0.22),
+      new THREE.Vector3(0.76, 2.20, -0.40),
+      new THREE.Vector3(0.64, 3.32, -0.48),
+    ],
+    0.026,
+    mats.powerFlowMain,
+    3
+  );
+  // PSU -> 8-Pin EPS12V -> CPU VRM -> CPU
+  addDirectionalFlowStream(
+    powerFlowGroup,
+    [
+      new THREE.Vector3(-0.98, 0.62, -0.32),
+      new THREE.Vector3(-1.26, 2.38, -0.56),
+      new THREE.Vector3(-1.20, 4.22, -0.44),
+      new THREE.Vector3(-0.46, 3.60, -0.34),
+    ],
+    0.024,
+    mats.powerFlowHighCurrent,
+    3
+  );
+  // PSU -> 12-Pin GPU Power -> RTX 3080 FE
+  addDirectionalFlowStream(
+    powerFlowGroup,
+    [
+      new THREE.Vector3(-0.56, 0.64, 0.22),
+      new THREE.Vector3(-0.20, 1.48, 0.68),
+      new THREE.Vector3(-0.20, 2.36, 0.60),
+    ],
+    0.026,
+    mats.powerFlowHighCurrent,
+    2
+  );
+  // PSU -> SATA Power -> HDD & 2.5" SSD
+  addDirectionalFlowStream(
+    powerFlowGroup,
+    [
+      new THREE.Vector3(-0.48, 0.44, 0.06),
+      new THREE.Vector3(0.45, 0.40, 0.14),
+      new THREE.Vector3(0.95, 0.64, -0.02),
+      new THREE.Vector3(1.04, 1.98, -0.56),
+    ],
+    0.020,
+    mats.powerFlowMain,
+    3
+  );
+  powerFlowGroup.visible = false;
+  root.add(powerFlowGroup);
+
+  const coolingFlowGroup = new THREE.Group();
+  coolingFlowGroup.name = 'hw_desktop_cooling_flow';
+  // Cool Front Mesh Intake Streamlines (Upper -> CPU Cooler, Lower -> GPU)
+  addDirectionalFlowStream(
+    coolingFlowGroup,
+    [
+      new THREE.Vector3(2.05, 3.32, 0.04),
+      new THREE.Vector3(1.18, 3.36, 0.04),
+      new THREE.Vector3(0.24, 3.44, 0.02),
+    ],
+    0.032,
+    mats.coolingFlowIntake,
+    2
+  );
+  addDirectionalFlowStream(
+    coolingFlowGroup,
+    [
+      new THREE.Vector3(2.05, 1.88, 0.08),
+      new THREE.Vector3(1.05, 1.92, 0.12),
+      new THREE.Vector3(0.05, 2.04, 0.14),
+    ],
+    0.032,
+    mats.coolingFlowIntake,
+    2
+  );
+  // Warm Exhaust Streamlines (CPU Cooler -> Rear 120mm Exhaust Fan & GPU Flow-Through -> Top Exhaust)
+  addDirectionalFlowStream(
+    coolingFlowGroup,
+    [
+      new THREE.Vector3(-0.56, 3.48, 0.02),
+      new THREE.Vector3(-1.38, 3.46, 0.02),
+      new THREE.Vector3(-2.12, 3.44, 0.02),
+    ],
+    0.032,
+    mats.coolingFlowExhaust,
+    2
+  );
+  addDirectionalFlowStream(
+    coolingFlowGroup,
+    [
+      new THREE.Vector3(-0.18, 2.52, 0.12),
+      new THREE.Vector3(-0.34, 3.68, 0.16),
+      new THREE.Vector3(-0.46, 4.78, 0.12),
+    ],
+    0.030,
+    mats.coolingFlowExhaust,
+    2
+  );
+  coolingFlowGroup.visible = false;
+  root.add(coolingFlowGroup);
+
+  return {
+    root,
+    parts,
+    fanRotors,
+    dataFlowGroup,
+    powerFlowGroup,
+    coolingFlowGroup,
+    chassisMeshes,
+    cableMeshes,
+    loadedAssetIds,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1049,7 +1272,108 @@ export async function buildLaptopSceneAsync(
 
   root.position.y = isFramework13 ? 0.0 : 0.02;
 
-  return { root, parts, fanRotors, lidPivot, chassisMeshes, cableMeshes, loadedAssetIds };
+  // Conceptual Educational Overlays for Laptop (Data Flow, Power Flow, Cooling Airflow — visible from underside/teardown!)
+  const flowY = isFramework13 ? -0.025 : 0.045;
+  const dataFlowGroup = new THREE.Group();
+  dataFlowGroup.name = 'hw_laptop_data_flow';
+  // SoC/CPU <-> SO-DIMM RAM
+  addDirectionalFlowStream(
+    dataFlowGroup,
+    [new THREE.Vector3(0.14, flowY, -0.54), new THREE.Vector3(0.36, flowY - 0.05, -0.58), new THREE.Vector3(0.56, flowY, -0.60)],
+    0.018,
+    mats.dataFlowCpuRam,
+    2
+  );
+  // SoC/CPU <-> M.2 2280 NVMe SSD
+  addDirectionalFlowStream(
+    dataFlowGroup,
+    [new THREE.Vector3(0.12, flowY, -0.50), new THREE.Vector3(-0.08, flowY - 0.05, -0.28), new THREE.Vector3(-0.34, flowY, -0.10)],
+    0.018,
+    mats.dataFlowCpuGpu,
+    2
+  );
+  // SoC/CPU <-> M.2 2230 Wi-Fi 6E & eDP Display
+  addDirectionalFlowStream(
+    dataFlowGroup,
+    [new THREE.Vector3(0.20, flowY, -0.46), new THREE.Vector3(0.60, flowY - 0.05, -0.26), new THREE.Vector3(0.98, flowY, -0.10)],
+    0.015,
+    mats.dataFlowChipset,
+    2
+  );
+  dataFlowGroup.visible = false;
+  root.add(dataFlowGroup);
+
+  const powerFlowGroup = new THREE.Group();
+  powerFlowGroup.name = 'hw_laptop_power_flow';
+  // Battery Pack -> 10-Pin Battery Header -> Mainboard Power Rails -> SoC VRM
+  addDirectionalFlowStream(
+    powerFlowGroup,
+    [
+      new THREE.Vector3(0.0, flowY - 0.01, 0.58),
+      new THREE.Vector3(0.56, flowY - 0.05, 0.28),
+      new THREE.Vector3(0.84, flowY - 0.02, 0.01),
+      new THREE.Vector3(0.12, flowY - 0.04, -0.48),
+    ],
+    0.018,
+    mats.powerFlowHighCurrent,
+    3
+  );
+  // USB-C PD Expansion Card -> Mainboard Charging IC -> Battery
+  addDirectionalFlowStream(
+    powerFlowGroup,
+    [
+      new THREE.Vector3(-1.32, flowY, -0.71),
+      new THREE.Vector3(-0.74, flowY - 0.05, -0.64),
+      new THREE.Vector3(-0.05, flowY - 0.03, -0.54),
+    ],
+    0.016,
+    mats.powerFlowMain,
+    2
+  );
+  powerFlowGroup.visible = false;
+  root.add(powerFlowGroup);
+
+  const coolingFlowGroup = new THREE.Group();
+  coolingFlowGroup.name = 'hw_laptop_cooling_flow';
+  // Cool Air Drawn into Centrifugal Blower Intake -> Pushed Across Fin Stack -> Exhausted Rearward
+  addDirectionalFlowStream(
+    coolingFlowGroup,
+    [
+      new THREE.Vector3(-0.55, flowY - 0.34, -0.56),
+      new THREE.Vector3(-0.55, flowY - 0.08, -0.56),
+      new THREE.Vector3(-0.55, flowY - 0.02, -0.78),
+    ],
+    0.022,
+    mats.coolingFlowIntake,
+    2
+  );
+  addDirectionalFlowStream(
+    coolingFlowGroup,
+    [
+      new THREE.Vector3(0.16, flowY - 0.02, -0.54),
+      new THREE.Vector3(-0.18, flowY - 0.03, -0.88),
+      new THREE.Vector3(-0.52, flowY - 0.02, -1.04),
+      new THREE.Vector3(-0.52, flowY + 0.04, -1.42),
+    ],
+    0.022,
+    mats.coolingFlowExhaust,
+    3
+  );
+  coolingFlowGroup.visible = false;
+  root.add(coolingFlowGroup);
+
+  return {
+    root,
+    parts,
+    fanRotors,
+    lidPivot,
+    dataFlowGroup,
+    powerFlowGroup,
+    coolingFlowGroup,
+    chassisMeshes,
+    cableMeshes,
+    loadedAssetIds,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -1139,7 +1463,8 @@ export async function buildMotherboardExplorerSceneAsync(
       { name: 'hw_mb_cmos', cid: 'cmos_battery', en: 'CR2032 CMOS Battery', ar: 'بطارية CMOS (CR2032)', size: [0.28, 0.16, 0.28], pos: [0.10, 0.17, 0.71] },
       { name: 'hw_mb_io', cid: 'front_panel', en: 'Pre-Mounted Rear I/O Shroud & Ports', ar: 'منافذ الإدخال والإخراج الخلفية', size: [0.36, 0.56, 1.48], pos: [-1.22, 0.34, -0.80] },
       { name: 'hw_mb_atx24', cid: 'atx_24pin', en: '24-Pin ATX Power Header', ar: 'مقبس طاقة 24-Pin ATX', size: [0.24, 0.26, 0.60], pos: [1.16, 0.22, -0.50] },
-      { name: 'hw_mb_sata', cid: 'sata_ssd', en: '6× SATA III 6Gb/s Ports', ar: 'منافذ SATA III', size: [0.26, 0.22, 0.56], pos: [1.14, 0.2, 0.76] },
+      { name: 'hw_mb_eps8', cid: 'eps_8pin', en: '8-Pin EPS12V CPU Power Header', ar: 'مقبس طاقة المعالج 8-Pin EPS', size: [0.36, 0.26, 0.28], pos: [-0.84, 0.22, -1.36] },
+      { name: 'hw_mb_sata', cid: 'sata_data', en: '6× SATA III 6Gb/s Ports', ar: 'منافذ SATA III', size: [0.26, 0.22, 0.56], pos: [1.14, 0.2, 0.76] },
     ];
 
     for (const z of atxZones) {
@@ -1165,7 +1490,7 @@ export async function buildMotherboardExplorerSceneAsync(
     });
   }
 
-  // Educational Conceptual Data-Flow Bus Overlay
+  // Educational Conceptual Data-Flow & Power-Flow Overlays
   const dataFlowGroup = new THREE.Group();
   const isAtx = formFactor === 'ATX';
   const cpuPos = isAtx
@@ -1187,16 +1512,27 @@ export async function buildMotherboardExplorerSceneAsync(
     ? new THREE.Vector3(1.14, 0.42, 0.76)
     : new THREE.Vector3(formFactor === 'Mini-ITX' ? 0.8 : 1.15, 0.36, 0.45);
 
-  dataFlowGroup.add(createFlowPipe([cpuPos, new THREE.Vector3((cpuPos.x + ramPos.x) / 2, 0.56, cpuPos.z), ramPos], 0.032, mats.dataFlowCpuRam));
-  dataFlowGroup.add(createFlowPipe([cpuPos, new THREE.Vector3((cpuPos.x + pciePos.x) / 2, 0.58, (cpuPos.z + pciePos.z) / 2), pciePos], 0.036, mats.dataFlowCpuGpu));
-  dataFlowGroup.add(createFlowPipe([cpuPos, new THREE.Vector3(cpuPos.x - 0.14, 0.52, nvmePos.z), nvmePos], 0.025, mats.dataFlowCpuGpu));
-  dataFlowGroup.add(createFlowPipe([cpuPos, new THREE.Vector3(0.38, 0.60, 0.02), chipPos], 0.03, mats.dataFlowChipset));
-  dataFlowGroup.add(createFlowPipe([chipPos, new THREE.Vector3((chipPos.x + sataPos.x) / 2, 0.50, (chipPos.z + sataPos.z) / 2), sataPos], 0.022, mats.dataFlowChipset));
+  addDirectionalFlowStream(dataFlowGroup, [cpuPos, new THREE.Vector3((cpuPos.x + ramPos.x) / 2, 0.58, cpuPos.z), ramPos], 0.028, mats.dataFlowCpuRam, 2);
+  addDirectionalFlowStream(dataFlowGroup, [cpuPos, new THREE.Vector3((cpuPos.x + pciePos.x) / 2, 0.60, (cpuPos.z + pciePos.z) / 2), pciePos], 0.032, mats.dataFlowCpuGpu, 2);
+  addDirectionalFlowStream(dataFlowGroup, [cpuPos, new THREE.Vector3(cpuPos.x - 0.14, 0.54, nvmePos.z), nvmePos], 0.022, mats.dataFlowCpuGpu, 2);
+  addDirectionalFlowStream(dataFlowGroup, [cpuPos, new THREE.Vector3(0.38, 0.60, 0.02), chipPos], 0.026, mats.dataFlowChipset, 2);
+  addDirectionalFlowStream(dataFlowGroup, [chipPos, new THREE.Vector3((chipPos.x + sataPos.x) / 2, 0.50, (chipPos.z + sataPos.z) / 2), sataPos], 0.020, mats.dataFlowChipset, 2);
 
   dataFlowGroup.visible = false;
   root.add(dataFlowGroup);
 
-  return { root, parts, dataFlowGroup, chassisMeshes, cableMeshes, loadedAssetIds: [assetId] };
+  const powerFlowGroup = new THREE.Group();
+  const epsPos = isAtx ? new THREE.Vector3(-0.84, 0.40, -1.36) : new THREE.Vector3(-0.62, 0.36, -0.95);
+  const vrmPos = isAtx ? new THREE.Vector3(-0.52, 0.46, -0.78) : new THREE.Vector3(-0.46, 0.40, -0.68);
+  const atx24Pos = isAtx ? new THREE.Vector3(1.16, 0.40, -0.50) : new THREE.Vector3(0.88, 0.36, -0.25);
+  addDirectionalFlowStream(powerFlowGroup, [epsPos, vrmPos, cpuPos], 0.028, mats.powerFlowHighCurrent, 2);
+  addDirectionalFlowStream(powerFlowGroup, [atx24Pos, new THREE.Vector3(0.95, 0.56, -0.58), ramPos], 0.024, mats.powerFlowMain, 2);
+  addDirectionalFlowStream(powerFlowGroup, [atx24Pos, new THREE.Vector3(0.86, 0.52, 0.06), chipPos], 0.024, mats.powerFlowMain, 2);
+  addDirectionalFlowStream(powerFlowGroup, [atx24Pos, new THREE.Vector3(0.36, 0.50, 0.20), pciePos], 0.022, mats.powerFlowMain, 2);
+  powerFlowGroup.visible = false;
+  root.add(powerFlowGroup);
+
+  return { root, parts, dataFlowGroup, powerFlowGroup, chassisMeshes, cableMeshes, loadedAssetIds: [assetId] };
 }
 
 // ---------------------------------------------------------------------------
@@ -1238,6 +1574,9 @@ const ISOLATED_MESH_MAP: Record<string, { assetId: string; targetExtent: number;
   cmos_battery: { assetId: 'motherboard_atx', targetExtent: 2.6, rotY: 0 },
   bios_chip: { assetId: 'motherboard_atx', targetExtent: 2.6, rotY: 0 },
   atx_24pin: { assetId: 'psu_modular', targetExtent: 2.5, rotY: 0.35 },
+  eps_8pin: { assetId: 'psu_modular', targetExtent: 2.5, rotY: 0.35 },
+  pcie_gpu_power: { assetId: 'gpu_triple_fan', targetExtent: 2.85, rotY: -0.32, rotX: 0.22 },
+  sata_data: { assetId: 'sata_ssd_25', targetExtent: 2.25, rotY: 0 },
 };
 
 const TEARDOWN_OFFSETS: Record<string, THREE.Vector3> = {

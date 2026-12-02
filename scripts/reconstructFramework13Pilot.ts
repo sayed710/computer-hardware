@@ -825,6 +825,55 @@ async function rebuildFramework13DxfMainboardGlb() {
     18
   );
 
+  // 13b) Real-world Framework 13 teardown details: blue VRM thermal pad, orange polyimide FFC ribbons with blue pull-tabs, and 40-pin eDP locking bail
+  const matThermalPadBlue = new THREE.MeshStandardMaterial({
+    name: 'fw13_vrm_thermal_pad_blue',
+    color: 0x4aa3d8,
+    roughness: 0.72,
+    metalness: 0.02,
+  });
+  const matFfcOrange = new THREE.MeshStandardMaterial({
+    name: 'fw13_ffc_polyimide_orange',
+    color: 0xc96b1f,
+    roughness: 0.42,
+    metalness: 0.14,
+  });
+  const matFfcBlueTab = new THREE.MeshStandardMaterial({
+    name: 'fw13_ffc_pulltab_blue',
+    color: 0x1d68d8,
+    roughness: 0.36,
+    metalness: 0.08,
+  });
+  const matGoldPad = new THREE.MeshStandardMaterial({
+    name: 'fw13_gold_test_pad',
+    color: 0xd4a63a,
+    roughness: 0.24,
+    metalness: 0.92,
+  });
+
+  // Silicone blue thermal interface pad strips over CPU VRM choke & DrMOS stages
+  addBox(0.36, 0.011, 0.075, matThermalPadBlue, 0.15, faceY - 0.008, -0.84);
+  addBox(0.072, 0.011, 0.34, matThermalPadBlue, 0.38, faceY - 0.008, -0.54);
+
+  // Input Cover (Keyboard/Touchpad) orange polyimide FFC flex cable + crisp blue pull-tab
+  addBox(0.18, 0.004, 0.24, matFfcOrange, -0.18, faceY - 0.007, 0.02);
+  addBox(0.18, 0.006, 0.048, matFfcBlueTab, -0.18, faceY - 0.008, -0.095);
+  // Touchpad secondary ZIF FFC ribbon + blue tab
+  addBox(0.095, 0.004, 0.16, matFfcOrange, 0.04, faceY - 0.007, 0.06);
+  addBox(0.095, 0.006, 0.036, matFfcBlueTab, 0.04, faceY - 0.008, -0.015);
+
+  // 40-pin eDP display connector metallic locking bail near rear hinge
+  addBox(0.24, 0.014, 0.044, matEmi, -0.22, faceY - 0.010, -0.94);
+  addBox(0.22, 0.006, 0.012, matGoldPad, -0.22, faceY - 0.018, -0.92);
+
+  // Gold-plated ground/test-point array along PCB inspection zones
+  const tpGeos: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 8; i++) {
+    tpGeos.push(placedCyl(0.011, 0.011, 0.004, 10, -0.62 + i * 0.18, faceY - 0.002, -0.05));
+    tpGeos.push(placedCyl(0.010, 0.010, 0.004, 10, -0.54 + i * 0.16, faceY - 0.002, -0.88));
+  }
+  root.add(new THREE.Mesh(mergeBufferGeometries(tpGeos), matGoldPad));
+
   // 14) Clean Topside (+Y) Ground Shielding & Stiffener Plate (visible in Exploded View when deck lifts!)
   addBox(0.72, 0.006, 0.52, matEmi, 0.42, boardY + pcbThick + 0.003, -0.56);
   addBox(0.56, 0.006, 0.26, matEmi, -0.34, boardY + pcbThick + 0.003, -0.14);
@@ -942,21 +991,25 @@ async function rebuildFramework13CoolingGlb() {
   backDisc.position.set(fanX, fanH * 0.44, fanZ);
   root.add(backDisc);
 
+  // Centered Rotating Impeller Sub-Group ('fw13_blower_impeller') so blower spins smoothly around its true hub axis!
+  const impellerGroup = new THREE.Group();
+  impellerGroup.name = 'fw13_blower_impeller';
+  impellerGroup.position.set(fanX, 0, fanZ);
+
   // Dark gunmetal motor rotor cap + subtle brushed steel bearing ring (matches Real Photo 1 blower hub!)
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.104, 0.110, fanH * 0.72, 24), matAnodizedBlack);
-  hub.position.set(fanX, 0, fanZ);
-  root.add(hub);
+  impellerGroup.add(hub);
   const hubRing = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, fanH * 0.78, 18), matFinAlu);
-  hubRing.position.set(fanX, -0.002, fanZ);
-  root.add(hubRing);
+  hubRing.position.set(0, -0.002, 0);
+  impellerGroup.add(hubRing);
   const hubCore = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, fanH * 0.84, 14), matSteelScrew);
-  hubCore.position.set(fanX, -0.003, fanZ);
-  root.add(hubCore);
+  hubCore.position.set(0, -0.003, 0);
+  impellerGroup.add(hubCore);
   const hubDot = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, fanH * 0.87, 12), matAnodizedBlack);
-  hubDot.position.set(fanX, -0.0035, fanZ);
-  root.add(hubDot);
+  hubDot.position.set(0, -0.0035, 0);
+  impellerGroup.add(hubDot);
 
-  // 48 Dense Curved Impeller Blades
+  // 48 Dense Curved Impeller Blades in local rotor coordinates around (0, 0, 0)
   const bladeGeos: THREE.BufferGeometry[] = [];
   const numBlades = 48;
   for (let i = 0; i < numBlades; i++) {
@@ -965,10 +1018,12 @@ async function rebuildFramework13CoolingGlb() {
     b.rotateY(0.38); // forward-curved centrifugal pitch
     b.translate(0.158, 0, 0);
     b.rotateY(ang);
-    b.translate(fanX, 0, fanZ);
     bladeGeos.push(b);
   }
-  root.add(new THREE.Mesh(mergeBufferGeometries(bladeGeos), matBlades));
+  const bladesMesh = new THREE.Mesh(mergeBufferGeometries(bladeGeos), matBlades);
+  bladesMesh.name = 'fw13_blower_blades';
+  impellerGroup.add(bladesMesh);
+  root.add(impellerGroup);
 
   // 4-Color PWM Fan Wire Lead (red / yellow / blue / black) exiting lower-left of blower into FAN1 header
   const pwmMats = [matWireRed, matWireYel, matWireBlu, matWireBlk];
@@ -1035,10 +1090,28 @@ async function rebuildFramework13CoolingGlb() {
   screwGeos.push(placedCyl(0.020, 0.020, 0.022, 12, fanX + 0.32, -0.008, fanZ + 0.18));
   root.add(new THREE.Mesh(mergeBufferGeometries(screwGeos), matSteelScrew));
 
+  // 4b) Silicone blue thermal interface pad & copper solder collar along coldplate / fin-stack transition
+  const matThermalPad = new THREE.MeshStandardMaterial({
+    name: 'fw13_cooler_thermal_pad',
+    color: 0x4aa3d8,
+    roughness: 0.72,
+    metalness: 0.02,
+  });
+  const vrmPad = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.010, 0.068), matThermalPad);
+  vrmPad.position.set(0.15, 0.014, -0.82);
+  root.add(vrmPad);
+  const finCollar = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.032, 0.132), matCopperCore);
+  finCollar.position.set(-0.12, -0.002, -0.94);
+  root.add(finCollar);
+
   const rawGlb = await exportThreeGroupToGlb(root);
   const io = new NodeIO();
   const doc = await io.readBinary(rawGlb);
-  await doc.transform(dedup(), prune());
+  await doc.transform(dedup(), prune({ keepAttributes: true }));
+  const hasImpellerNode = doc.getRoot().listNodes().some((n) => n.getName() === 'fw13_blower_impeller');
+  if (!hasImpellerNode) {
+    throw new Error('fw13_blower_impeller node missing after optimization');
+  }
   const finalGlb = await io.writeBinary(doc);
 
   const absOut = path.join(PUBLIC_DIR, 'models/components/laptop_cooling_single.glb');
@@ -1100,12 +1173,17 @@ async function enhanceFramework13BatteryGlb() {
 }
 
 async function main() {
-  console.log('=== Framework Laptop 13 Focused Photorealistic Reconstruction (v4.2.0) ===');
-  await enhanceFramework13ChassisGlb();
+  const internalsOnly = process.argv.includes('--internals-only');
+  console.log(`=== Framework Laptop 13 Focused Photorealistic Reconstruction (v4.3.0${internalsOnly ? ' · internals-only' : ''}) ===`);
+  if (!internalsOnly) {
+    await enhanceFramework13ChassisGlb();
+  }
   await rebuildFramework13DxfMainboardGlb();
   await rebuildFramework13CoolingGlb();
-  await enhanceFramework13BatteryGlb();
-  console.log('=== All 4 Framework Laptop 13 GLB assemblies reconstructed & validated (0 errors) ===');
+  if (!internalsOnly) {
+    await enhanceFramework13BatteryGlb();
+  }
+  console.log('=== Framework Laptop 13 GLB assemblies reconstructed & validated (0 errors) ===');
 }
 
 main().catch((err) => {

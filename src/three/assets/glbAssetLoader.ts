@@ -78,6 +78,13 @@ export interface HardwareAssetManifest {
   };
   summary: {
     assetCount: number;
+    verifiedOemAssetCount?: number;
+    highQualityExternalAssetCount?: number;
+    referenceBasedAssetCount?: number;
+    educationalApproximationAssetCount?: number;
+    externalSourceTotal?: number;
+    projectAuthoredTotal?: number;
+    classificationCounts?: Record<string, number>;
     externalAssetCount?: number;
     internalAssetCount?: number;
     totalTriangles: number;
@@ -122,6 +129,7 @@ const KNOWN_REFERENCE_BASED_IDS = new Set([
   'laptop_board_business',
   'laptop_board_gaming',
   'laptop_board_ultrabook',
+  'laptop_cooling_single',
 ]);
 const KNOWN_EXTERNAL_PBR_IDS = new Set([
   'desktop_mid_tower',

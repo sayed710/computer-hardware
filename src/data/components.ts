@@ -1820,80 +1820,310 @@ export const HARDWARE_COMPONENTS: HardwareComponentDoc[] = [
   {
     id: 'atx_24pin',
     meshId: 'atx_24pin',
-    nameEn: 'Power Connectors (24-pin ATX, 8-pin EPS, PCIe / 12V-2x6)',
-    nameAr: 'موصلات الطاقة (24-pin ATX و 8-pin EPS و 12V-2x6)',
-    abbreviation: 'ATX / EPS / 12V-2x6',
+    nameEn: '24-Pin ATX Mainboard Power Connector & Cable',
+    nameAr: 'موصل وكابل الطاقة الرئيسي للوحة الأم (24-Pin ATX)',
+    abbreviation: '24-Pin ATX',
     category: 'connectors',
     deviceScope: 'desktop',
     difficulty: 'beginner',
     physicalLocation: {
-      ar: '24-pin على الحافة اليمنى للوحة الأم، و 8-pin EPS في الزاوية العلوية اليسرى قرب المعالج، و PCIe/12V-2x6 على حافة بطاقة الشاشة.',
-      en: '24-pin on right motherboard edge; 8-pin EPS at top-left near CPU; 6+2-pin PCIe or 12V-2x6 on the GPU edge.',
+      ar: 'على الحافة اليمنى للوحة الأم (بجوار فتحات الذاكرة DIMM)؛ يمتد من مزود الطاقة عبر فتحة تمرير الكابلات المطاطية.',
+      en: 'Along the right edge of the motherboard beside the DIMM slots, routed from the PSU through the mid-tray grommet.',
     },
     whatItIs: {
-      ar: 'مجموعة الموصلات الكهربائية المقننة بأشكال هندسية مانعة للتركيب العكسي (Keyed) لنقل الطاقة من مزود الطاقة للمكونات.',
-      en: 'Keyed electrical power connectors routing DC power from the PSU to the motherboard, CPU, and GPU.',
+      ar: 'الموصل الكهربائي الرئيسي الأكبر في الحاسوب المكتبي (20+4 دبابيس مقننة) المسؤول عن تغذية دوائر اللوحة الأم وإشارات التشغيل.',
+      en: 'The largest keyed primary desktop power harness (20+4 pins) supplying regulated DC rails and power-good/standby signaling to the motherboard.',
     },
     whatItDoes: {
-      ar: 'يغذي 24-pin اللوحة والشريحة والمنافذ، ويغذي 8-pin EPS دائرة VRM للمعالج، وتغذي موصلات PCIe/12V-2x6 بطاقة الرسوميات.',
-      en: '24-pin powers motherboard logic/slots; 8-pin EPS feeds CPU VRMs; PCIe 6+2 / 12V-2x6 delivers high-wattage power to the GPU.',
+      ar: 'ينقل خطوط الجهد +12V و +5V و +3.3V و +5VSB وإشارة PS_ON# التي تسمح لزر التشغيل بتشغيل مزود الطاقة وإشارة PWR_OK.',
+      en: 'Delivers +12V, +5V, +3.3V, +5VSB standby power, the PS_ON# power-up signal triggered by the case button, and the PWR_OK confirmation signal.',
     },
     howItWorks: {
-      ar: 'كل موصل له أشكال دبابيس مربعة ومشطوفة تمنع التبديل الخاطئ. تحذير مهم: موصل 8-pin EPS للمعالج (ينقسم 4+4) يختلف في القطبية عن 8-pin PCIe للبطاقة (ينقسم 6+2)!',
-      en: 'Square and chamfered pin housings prevent reversed insertion. Critical rule: 4+4-pin EPS (CPU) and 6+2-pin PCIe (GPU) have OPPOSITE polarity and must never be forced into each other.',
+      ar: 'يحتوي كل مسكن دبوس على شكل مربع أو مشطوف (Keyed) مع لسان قفل جانبي يمنع التركيب العكسي ويضمن تلامساً محكماً لكل خط جهد.',
+      en: 'Square and chamfered pin housings plus a side retention clip prevent reversed insertion and maintain low-resistance contact across all 24 pins.',
     },
     whyImportant: {
-      ar: 'التركيب غير المكتمل لموصل 24-pin أو 12V-2x6 يسبب عدم الإقلاع أو سخونة خطيرة في نقاط التلامس.',
-      en: 'Partially seated 24-pin or 12V-2x6 connectors cause no-POST failures or dangerous contact overheating.',
+      ar: 'عدم إحكام إدخال موصل 24-pin ATX بالكامل هو أحد أكثر أسباب عدم استجابة الجهاز عند الضغط على زر التشغيل.',
+      en: 'A partially seated 24-pin ATX plug is one of the most common causes of a completely dead or intermittently resetting desktop build.',
     },
     depthContent: {
       beginner: {
-        ar: 'اقرأ الكلمة المطبوعة على الكابل: CPU يذهب لأعلى اللوحة الأم (4+4)، و PCIe/VGA يذهب لبطاقة الشاشة (6+2).',
-        en: 'Read the label molded on the plug: CPU (4+4) goes to the top-left of the motherboard; PCIe/VGA (6+2) goes to the GPU.',
+        ar: 'ادعم خلف اللوحة الأم بيدك بلطف أثناء دفع موصل 24-pin باستقامة حتى يغلق لسان القفل تماماً دون أي فجوة.',
+        en: 'Gently support the motherboard edge while pushing the 24-pin plug straight down until the side latch clicks completely flush.',
       },
       intermediate: {
-        ar: 'موصل 8-pin PCIe القياسي مصنف حتى 150W لكل كابل، بينما موصل 12V-2x6 (المطور عن 12VHPWR) ينقل حتى 600W عبر كابل واحد مع 4 دبابيس استشعار.',
-        en: 'Standard 8-pin PCIe is rated at 150W per connector; 12V-2x6 (revision of 12VHPWR) delivers up to 600W with 4 sideband sense pins.',
+        ar: 'الدبوس رقم 16 (PS_ON#) يُوصل بالأرضي عند الضغط على زر التشغيل في الصندوق لإيقاظ مزود الطاقة من وضع الاستعداد (+5VSB).',
+        en: 'Pin 16 (PS_ON#) is pulled to ground when the case power button is pressed, waking the PSU main rails from +5VSB standby.',
       },
       advanced: {
-        ar: 'في موصل 12V-2x6 يجب ترك مسافة مستقيمة ~35مم قبل ثني الكابل والتأكد من اختفاء أي فجوة مرئية بين القابس والمقبس.',
-        en: 'Leave ~35mm straight clearance before bending a 12V-2x6 cable and visually verify zero gap between plug and socket.',
+        ar: 'بعض مزودات الطاقة المعيارية تقسم طرف 24-pin من جهة مزود الطاقة إلى مقبسين (18+10 pin) لاستشعار هبوط الجهد (Sense Wires) — لا تخلط أبداً كابلات مزودات مختلفة.',
+        en: 'Many modular PSUs split the PSU-side 24-pin into 18+10 pins for remote voltage sensing—never swap modular cables between different PSU models.',
       },
     },
     specs: [
-      { label: { ar: '24-pin ATX', en: '24-pin ATX' }, value: '+12V, +5V, +3.3V, +5VSB, PS_ON#' },
-      { label: { ar: '8-pin EPS (4+4)', en: '8-pin EPS (4+4)' }, value: 'Dedicated +12V CPU Power (~300W+)' },
-      { label: { ar: 'PCIe 6+2 / 12V-2x6', en: 'PCIe 6+2 / 12V-2x6' }, value: '150W (8-pin) / up to 600W (12V-2x6)' },
+      { label: { ar: 'الموصل', en: 'Connector Standard' }, value: '24-Pin (20+4) Molex Mini-Fit Jr.' },
+      { label: { ar: 'خطوط الجهد', en: 'DC Rails' }, value: '+12V, +5V, +3.3V, +5VSB, -12V' },
+      { label: { ar: 'إشارات التحكم', en: 'Control Signals' }, value: 'PS_ON# (Pin 16) & PWR_OK (Pin 8)' },
     ],
     typesAndGenerations: [
-      { ar: '20+4-pin ATX Main Power.', en: '20+4-pin ATX Main Power.' },
-      { ar: '4+4-pin EPS CPU Power.', en: '4+4-pin EPS CPU Power.' },
-      { ar: '6+2-pin PCIe & 16-pin 12V-2x6 GPU Power.', en: '6+2-pin PCIe & 16-pin 12V-2x6 GPU Power.' },
+      { ar: '20-pin ATX (تاريخي) مقابل 20+4-pin ATX القياسي الحديث.', en: 'Legacy 20-pin ATX vs. modern 20+4-pin ATX 2.x/3.1.' },
+      { ar: 'ATX12VO (10-pin): معيار أحادي الجهد 12V مستخدم في بعض أجهزة OEM.', en: 'ATX12VO (10-pin): Single-rail 12V standard used in select OEM systems.' },
     ],
-    relevantConnectors: ['24-pin ATX', '8-pin EPS', '6+2-pin PCIe', '12V-2x6'],
-    compatibilityRequirements: [{ ar: 'تأكد من توفر موصلات الطاقة المناسبة في مزود الطاقة للوحة وبطاقة الشاشة.', en: 'Ensure the PSU includes the required EPS and PCIe/12V-2x6 connectors.' }],
-    installationSteps: [{ ar: 'ادفع القابس باستقامة حتى يغلق لسان القفل الجانبي بالكامل دون أي فراغ.', en: 'Push straight in until the retention clip clicks flush with zero gap.' }],
-    upgradeability: { ar: 'تُحدَّث باستبدال مزود الطاقة إلى معيار ATX 3.1.', en: 'Upgraded by moving to an ATX 3.1 PSU.' },
-    failureSymptoms: [{ ar: 'نسيان 8-pin EPS يجعل المراوح تدور دون أي إقلاع أو عرض صورة.', en: 'Forgetting 8-pin EPS causes fans to spin with zero POST or video.' }],
-    troubleshootingSteps: [{ ar: 'افحص إحكام جميع موصلات الطاقة من جهتي المكونات ومزود الطاقة المعياري.', en: 'Check seating at both the component end and modular PSU end.' }],
-    maintenanceTips: [{ ar: 'تجنب ثني الكابلات بزاوية حادة مباشرة عند الموصل.', en: 'Avoid sharp cable bends right at the connector housing.' }],
+    relevantConnectors: ['24-pin ATX Mainboard Header', 'PSU 18+10 Modular Socket'],
+    compatibilityRequirements: [{ ar: 'قياسي في جميع اللوحات الأم ATX و Micro-ATX و Mini-ITX التجارية.', en: 'Standard across retail ATX, Micro-ATX, and Mini-ITX motherboards.' }],
+    installationSteps: [{ ar: 'طابق لسان القفل الجانبي مع نتوء مقبس اللوحة الأم وادفع باستقامة حتى يغلق بالكامل.', en: 'Align the side latch with the motherboard header catch and press straight until seated.' }],
+    upgradeability: { ar: 'يأتي مدمجاً أو معيارياً مع مزود الطاقة (PSU).', en: 'Included as a primary harness with every ATX power supply.' },
+    failureSymptoms: [{ ar: 'لا استجابة نهائياً لزر التشغيل أو إطفاء فجائي عند اهتزاز الصندوق.', en: 'Zero response to the power button or sudden shutdown when the chassis moves.' }],
+    troubleshootingSteps: [{ ar: 'تأكد من إغلاق لسان القفل بالكامل من جهتي اللوحة الأم ومزود الطاقة المعياري.', en: 'Verify full latch engagement at both the motherboard header and modular PSU bay.' }],
+    maintenanceTips: [{ ar: 'استخدم أمشاط تنظيم الكابلات وتجنب الشد الجانبي العنيف على المقبس.', en: 'Use cable combs and leave gentle slack to avoid lateral stress on the socket.' }],
     misconceptions: [
       {
-        myth: { ar: 'كابل 8-pin للمعالج وكابل 8-pin لبطاقة الشاشة قابلان للتبديل.', en: '8-pin CPU and 8-pin GPU power plugs are interchangeable.' },
-        reality: { ar: 'قطبيتهما معكوسة؛ إجبار أحدهما مكان الآخر يسبب دارة قصر فورية.', en: 'Their 12V and Ground pins are opposite; forcing them causes an immediate short.' },
+        myth: { ar: 'توصيل كابل 24-pin ATX وحده يكفي لتشغيل المعالج الحديث.', en: 'Plugging in 24-pin ATX alone is enough to power a modern CPU.' },
+        reality: { ar: 'المعالج يتطلب دائماً كابل 8-pin EPS12V المنفصل في أعلى اللوحة الأم؛ بدونه لا يكتمل POST.', en: 'Modern CPUs require the separate 8-pin EPS12V cable at the top-left of the motherboard; without it the system will not POST.' },
       },
     ],
-    realWorldExamples: ['ATX 24-pin Main Harness', 'ATX 3.1 Native 12V-2x6 600W Cable'],
+    realWorldExamples: ['ATX 3.1 24-Pin Main Harness', 'Sleeved 24-Pin Braided Extension'],
     interviewQuestions: [
       {
-        question: { ar: 'كيف تفرق بصرياً بين كابل 8-pin الخاص بالمعالج وكابل 8-pin الخاص ببطاقة الشاشة؟', en: 'How do you visually distinguish an 8-pin CPU cable from an 8-pin GPU cable?' },
-        answer: { ar: 'كابل المعالج (EPS) ينقسم عادة إلى 4+4 ومكتوب عليه CPU، بينما كابل بطاقة الشاشة ينقسم إلى 6+2 ومكتوب عليه PCIe أو VGA.', en: 'CPU (EPS) splits as 4+4 and is labeled CPU; GPU splits as 6+2 and is labeled PCIe/VGA.' },
+        question: { ar: 'ما وظيفة سلك +5VSB وإشارة PS_ON# في موصل 24-pin ATX؟', en: 'What are +5VSB and PS_ON# used for on the 24-pin ATX connector?' },
+        answer: { ar: '+5VSB يمد اللوحة بطاقة استعداد لتشغيل دائرة زر التشغيل والـ Wake-on-LAN، و PS_ON# يرسل أمر التشغيل الفعلي لمزود الطاقة.', en: '+5VSB supplies standby power for the power-button logic and Wake-on-LAN, while PS_ON# signals the PSU to power on its main rails.' },
       },
     ],
     references: [
-      { title: 'ATX 3.1 Connector Pinout Specification', source: 'Intel / PCI-SIG', note: { ar: 'مخطط دبابيس موصلات الطاقة القياسية.', en: 'Official ATX & PCIe power pinout spec.' } },
+      { title: 'ATX Version 3.1 Multi-Rail Desktop Platform Power Supply Design Guide', source: 'Intel', note: { ar: 'المواصفة الرسمية لموصل 24-pin ATX.', en: 'Official ATX 24-pin pinout and signaling specification.' } },
     ],
-    relatedComponentIds: ['psu', 'motherboard', 'gpu', 'cpu'],
+    relatedComponentIds: ['psu', 'motherboard', 'eps_8pin', 'pcie_gpu_power'],
+  },
+  {
+    id: 'eps_8pin',
+    meshId: 'eps_8pin',
+    nameEn: '8-Pin EPS12V CPU Power Connector & Cable',
+    nameAr: 'موصل وكابل طاقة المعالج (8-Pin EPS12V)',
+    abbreviation: '8-Pin EPS (4+4)',
+    category: 'connectors',
+    deviceScope: 'desktop',
+    difficulty: 'beginner',
+    physicalLocation: {
+      ar: 'في الزاوية العلوية اليسرى من اللوحة الأم بجوار مشتت VRM للمعالج (موسوم EATX12V أو CPU_PWR1).',
+      en: 'At the top-left corner of the motherboard beside the CPU VRM heatsink (silkscreened EATX12V or CPU_PWR1).',
+    },
+    whatItIs: {
+      ar: 'كابل طاقة مخصص بجهد +12V (ينقسم عادة إلى 4+4 دبابيس) يربط مزود الطاقة مباشرة بدائرة تنظيم جهد المعالج (CPU VRM).',
+      en: 'A dedicated +12V power cable (usually split as 4+4 pins) connecting the PSU directly to the motherboard CPU VRM stages.',
+    },
+    whatItDoes: {
+      ar: 'يزوّد المعالج بتيار عالٍ ومستقر (حتى ~300W+ لكل موصل 8-pin EPS) ليقوم الـ VRM بخفضه إلى جهد تشغيل المعالج (~1.1V).',
+      en: 'Supplies clean, high-current +12V power (~300W+ per 8-pin EPS connector) directly into the CPU VRM buck converters.',
+    },
+    howItWorks: {
+      ar: 'يحتوي على 4 أسلاك +12V في الصف العلوي و 4 أسلاك أرضي (GND) في الصف السفلي. تنبيه بالغ الأهمية: قطبية 4+4 EPS معاكسة تماماً لقطبية 6+2 PCIe الخاص ببطاقة الشاشة!',
+      en: 'Carries four +12V pins on one row and four Ground (GND) pins on the opposing row. CRITICAL RULE: 4+4 EPS polarity is the exact OPPOSITE of 6+2 PCIe GPU power!',
+    },
+    whyImportant: {
+      ar: 'نسيان توصيل 8-pin EPS هو ثاني أشهر سبب لفشل الإقلاع (المراوح تدور لكن الشاشة سوداء ومؤشر CPU LED يضيء أحمر).',
+      en: 'Forgetting the 8-pin EPS cable is a classic build failure: fans spin up via 24-pin ATX, yet the CPU receives no power and the CPU EZ-Debug LED stays solid.',
+    },
+    depthContent: {
+      beginner: {
+        ar: 'اقرأ الوسم على رأس القابس: ابحث عن كلمة CPU وتأكد أنه ينقسم 4+4 (وليس 6+2). مرره من فتحة الزاوية العلوية الخلفية قبل تثبيت المراوح العلوية.',
+        en: 'Check the plug molding for "CPU" and a 4+4 split (never 6+2). Route it through the top-left chassis cutout before mounting top fans or an AIO radiator.',
+      },
+      intermediate: {
+        ar: 'اللوحة الأم ASUS B550-F تملك مقبس 8-pin + 4-pin EATX12V؛ توصيل 8-pin الأساسي يكفي لجميع معالجات AM4 القياسية بينما يضيف الـ 4-pin هامش تيار إضافي لكسر السرعة.',
+        en: 'Boards like the ASUS B550-F feature 8-pin + 4-pin EATX12V headers; the primary 8-pin handles all stock AM4 CPUs while the extra 4-pin adds current headroom.',
+      },
+      advanced: {
+        ar: 'على عكس موصل 8-pin PCIe المصنف بـ 150W، يستخدم موصل EPS12V أربعة أزواج كاملة من 12V/GND ما يمنحه قدرة تيار مستمرة أعلى (235W–336W حسب قياس السلك AWG).',
+        en: 'Unlike 150W 8-pin PCIe (3×12V + 5×GND/Sense), EPS12V uses four full 12V/GND pairs, enabling 235W–336W continuous delivery depending on wire gauge.',
+      },
+    },
+    specs: [
+      { label: { ar: 'التقسيم القياسي', en: 'Connector Split' }, value: '8-Pin EPS12V (4+4 Pin CPU)' },
+      { label: { ar: 'القدرة النموذجية', en: 'Power Rating' }, value: 'Up to ~300W+ on +12V Rail' },
+      { label: { ar: 'توزيع الدبابيس', en: 'Pin Layout' }, value: '4× +12V / 4× GND (Opposite to PCIe!)' },
+    ],
+    typesAndGenerations: [
+      { ar: '4-pin ATX12V (P4): للمعالجات الاقتصادية القديمة.', en: '4-pin ATX12V (P4): Older or entry-level low-TDP boards.' },
+      { ar: '8-pin EPS12V (4+4): المعيار القياسي للمعالجات المكتبية الحديثة.', en: '8-pin EPS12V (4+4): Modern mainstream & workstation CPU power standard.' },
+    ],
+    relevantConnectors: ['8-pin EATX12V / CPU_PWR1', '4+4-pin Modular PSU CPU Output'],
+    compatibilityRequirements: [{ ar: 'تأكد من استخدام كابل CPU (4+4) فقط ولا تحاول أبداً إدخال كابل PCIe (6+2) فيه.', en: 'Use only a CPU-labeled (4+4) EPS cable; never force a 6+2 PCIe cable into the CPU header.' }],
+    installationSteps: [{ ar: 'مرر الكابل عبر الفتحة العلوية اليسرى للصندوق، طابق لسان القفل نحو الأعلى، واضغط حتى يغلق بإحكام.', en: 'Route through the upper-left tray cutout, align the locking tab with the header clip, and seat firmly.' }],
+    upgradeability: { ar: 'يتبع قدرات مزود الطاقة (PSU) وعدد كابلات EPS المتاحة.', en: 'Determined by PSU wattage and available EPS12V outputs.' },
+    failureSymptoms: [{ ar: 'المراوح وإضاءة اللوحة تعمل لكن لا توجد صورة ومؤشر CPU Debug LED يبقى مضاءً.', en: 'Fans and RGB light up, but zero POST/display and the CPU Debug LED stays lit.' }],
+    troubleshootingSteps: [{ ar: 'افحص إحكام قابس EATX12V في أعلى يسار اللوحة وتأكد أن الطرف الآخر موصول في مقبس CPU بمزود الطاقة.', en: 'Inspect EATX12V seating at the top-left motherboard corner and verify the PSU-side CPU plug.' }],
+    maintenanceTips: [{ ar: 'تحقق من خلو مسار الكابل من ملامسة ريش مروحة الطرد الخلفية أو العلوية.', en: 'Keep excess EPS slack secured away from rear and top exhaust fan blades.' }],
+    misconceptions: [
+      {
+        myth: { ar: 'موصل 8-pin EPS هو نفسه موصل 8-pin PCIe ويمكن تبديلهما.', en: 'An 8-pin EPS cable and an 8-pin PCIe cable are interchangeable.' },
+        reality: { ar: 'خطأ خطير: أقطاب +12V والأرضي معكوسة بينهما؛ إجباره يسبب قصر كهربائي فوري وتلف اللوحة أو مزود الطاقة.', en: 'Dangerous myth: +12V and Ground rows are reversed; forcing a swap causes an immediate short circuit.' },
+      },
+    ],
+    realWorldExamples: ['4+4-Pin EPS12V CPU Cable', 'Dual 8-Pin EPS Workstation Harness'],
+    interviewQuestions: [
+      {
+        question: { ar: 'جهاز مكتبي جديد تدور مراوحه وتضيء اللوحة الأم لكنه لا يعرض صورة ويضيء مؤشر CPU LED. ما أول كابل تفحصه؟', en: 'A newly built PC spins fans and lights motherboard RGB, but gives no video with a solid CPU LED. Which power cable do you check first?' },
+        answer: { ar: 'كابل طاقة المعالج 8-pin EPS12V (CPU_PWR / EATX12V) في أعلى يسار اللوحة الأم.', en: 'The 8-pin EPS12V CPU power cable (CPU_PWR / EATX12V) at the top-left of the motherboard.' },
+      },
+    ],
+    references: [
+      { title: 'SSI EPS12V Power Supply Design Guide', source: 'Server System Infrastructure Forum', note: { ar: 'المعيار الهندسي لكابل 8-pin EPS12V.', en: 'Official EPS12V CPU power specification.' } },
+    ],
+    relatedComponentIds: ['cpu', 'vrm', 'psu', 'atx_24pin'],
+  },
+  {
+    id: 'pcie_gpu_power',
+    meshId: 'pcie_gpu_power',
+    nameEn: 'PCIe GPU Power Cable (12-Pin Micro-Fit / 12V-2x6 / 6+2-Pin)',
+    nameAr: 'كابل طاقة بطاقة الرسوميات (12-Pin / 12V-2x6 / PCIe)',
+    abbreviation: 'GPU PCIe Power',
+    category: 'connectors',
+    deviceScope: 'desktop',
+    difficulty: 'beginner',
+    physicalLocation: {
+      ar: 'على الحافة الأمامية/العلوية لبطاقة الرسوميات (في بطاقة RTX 3080 FE يكون مقبس 12-Pin Micro-Fit مائلاً في المنتصف)؛ يمتد من مزود الطاقة عبر فتحة حجرة PSU.',
+      en: 'Along the outer edge of the graphics card (centered 12-pin Micro-Fit socket on the RTX 3080 FE), routed cleanly up from the PSU shroud cutout.',
+    },
+    whatItIs: {
+      ar: 'كابل طاقة مخصص عالي التيار يزوّد بطاقة الرسوميات المنفصلة بالطاقة الإضافية التي تتجاوز حد فتحة PCIe x16 البالغ 75W.',
+      en: 'Dedicated high-current supplemental +12V power harness supplying graphics cards beyond the 75W limit of the motherboard PCIe x16 slot.',
+    },
+    whatItDoes: {
+      ar: 'ينقل ما بين 150W وحتى 600W (حسب المعيار) مباشرة إلى دوائر VRM الخاصة بمعالج الرسوميات وذاكرة VRAM.',
+      en: 'Delivers 150W up to 600W directly to the GPU core and VRAM voltage regulator modules.',
+    },
+    howItWorks: {
+      ar: 'في بطاقة RTX 3080 Founders Edition يُستخدم موصل NVIDIA 12-Pin Micro-Fit بقطر أسلاك 16AWG، وتطور لاحقاً إلى معيار PCI-SIG 16-Pin 12V-2x6 (12 دبوس طاقة + 4 دبابيس استشعار). يجب دخوله باستقامة كاملة مع ترك ~35مم قبل أي ثني حاد.',
+      en: 'The RTX 3080 Founders Edition uses a compact 12-pin Micro-Fit power plug (later standardized as PCI-SIG 16-pin 12V-2x6 with 4 sideband sense pins). It must enter straight and flush with ~35mm clearance before sharp bends.',
+    },
+    whyImportant: {
+      ar: 'التركيب المائل أو الجزئي لموصل طاقة البطاقة يرفع مقاومة التلامس ويسبب شاشة سوداء، تعطل المراوح عند أقصى سرعة، أو انصهار القابس تحت الحمل العالي.',
+      en: 'Tilted or half-seated GPU power plugs increase contact resistance, causing black screens, 100% fan-spin faults, or connector overheating under load.',
+    },
+    depthContent: {
+      beginner: {
+        ar: 'استخدم دائماً كابلات PCIe منفصلة من مزود الطاقة (لا تعتمد على سلك واحد متفرع Daisy-Chain للبطاقات القوية) وتأكد من اختفاء أي فراغ بين القابس والبطاقة.',
+        en: 'Run dedicated PSU cables rather than a single daisy-chained pigtail on high-wattage GPUs, and visually confirm zero gap between plug and socket.',
+      },
+      intermediate: {
+        ar: 'فتحة PCIe x16 تعطي 75W فقط، وكل موصل 8-pin PCIe (6+2) مصنف لـ 150W، بينما يدعم 12-pin Micro-Fit / 12V-2x6 ما بين 300W و 600W عبر كابل واحد.',
+        en: 'The PCIe x16 slot provides 75W; each 6+2-pin PCIe plug is rated for 150W; 12-pin Micro-Fit / 12V-2x6 carries 300W–600W in a single compact housing.',
+      },
+      advanced: {
+        ar: 'معيار ATX 3.1 استبدل 12VHPWR بـ 12V-2x6 عبر تقصير دبابيس الاستشعار (Sense Pins) وتطويل دبابيس الطاقة لضمان قطع التغذية العالية تلقائياً إذا لم يُثبت القابس بالكامل.',
+        en: 'ATX 3.1 replaced 12VHPWR with 12V-2x6 by recessing sense pins and lengthening power terminals so high power is blocked unless fully mated.',
+      },
+    },
+    specs: [
+      { label: { ar: 'المعايير الشائعة', en: 'Standards' }, value: '6+2-Pin PCIe (150W) · 12-Pin FE · 12V-2x6 (600W)' },
+      { label: { ar: 'تغذية الفتحة', en: 'Slot Budget' }, value: '75W from PCIe x16 + Supplemental Cable' },
+      { label: { ar: 'خلوص الثني الآمن', en: 'Safe Bend Clearance' }, value: '~35mm straight entry before bending' },
+    ],
+    typesAndGenerations: [
+      { ar: '6-pin PCIe (75W) و 6+2-pin PCIe (150W).', en: '6-pin PCIe (75W) and 6+2-pin PCIe (150W).' },
+      { ar: 'NVIDIA 12-pin Micro-Fit (سلسلة RTX 30 FE) و 16-pin 12V-2x6 (ATX 3.1).', en: 'NVIDIA 12-pin Micro-Fit (RTX 30 FE) and 16-pin 12V-2x6 (ATX 3.1).' },
+    ],
+    relevantConnectors: ['NVIDIA 12-Pin Micro-Fit', 'PCIe 6+2-Pin', 'ATX 3.1 12V-2x6'],
+    compatibilityRequirements: [{ ar: 'تأكد من توفر قدرة مزود الطاقة المطلوبة (مثلاً 750W–850W لـ RTX 3080) والمحول أو الكابل الأصلي المتوافق.', en: 'Verify sufficient PSU wattage (750W–850W for RTX 3080) and the native or OEM-supplied GPU cable.' }],
+    installationSteps: [{ ar: 'مرر الكابل بسلاسة داخل الصندوق بحيث يدخل القابس أفقياً باستقامة تامة دون ضغط من اللوحة الزجاجية.', en: 'Route cleanly from the PSU shroud so the plug enters straight with zero tension from the glass side panel.' }],
+    upgradeability: { ar: 'ترقية مزود الطاقة إلى ATX 3.1 توفر كابلاً أصلياً مباشراً دون محولات.', en: 'Upgrading to an ATX 3.1 PSU eliminates multi-plug adapters.' },
+    failureSymptoms: [{ ar: 'رسالة "Please power down and connect the PCIe power cables" أو انطفاء الشاشة تحت ضغط الألعاب.', en: '"Please power down and connect PCIe power cables" message or black-screen crash under 3D load.' }],
+    troubleshootingSteps: [{ ar: 'افصل الطاقة وأعد تثبيت القابس من جهتي البطاقة ومزود الطاقة وتأكد من عدم وجود ثني حاد عند الموصل.', en: 'Power off, reseat both GPU and PSU ends, and verify no sharp side-panel pressure on the plug.' }],
+    maintenanceTips: [{ ar: 'افحص استقامة الموصل بعد أي نقل للصندوق وتجنب ضغط الزجاج الجانبي عليه.', en: 'Inspect plug alignment after moving the PC and ensure the glass panel never presses sideways against the cable.' }],
+    misconceptions: [
+      {
+        myth: { ar: 'بطاقة RTX 3080 يمكنها العمل بالطاقة القادمة من فتحة PCIe فقط.', en: 'An RTX 3080 can boot and run off the motherboard PCIe slot alone.' },
+        reality: { ar: 'فتحة PCIe تزود 75W فقط بينما تستهلك RTX 3080 نحو 320W؛ لن تقلع البطاقة دون توصيل كابل الطاقة الإضافي.', en: 'The PCIe slot delivers only 75W while an RTX 3080 draws ~320W; supplemental GPU power is mandatory to POST.' },
+      },
+    ],
+    realWorldExamples: ['NVIDIA RTX 3080 FE 12-Pin Power Harness', 'ATX 3.1 Native 12V-2x6 600W Cable'],
+    interviewQuestions: [
+      {
+        question: { ar: 'لماذا يُنصح بترك ~35مم مستقيمة قبل ثني كابل 12-pin / 12V-2x6 وتجنب ضغط الغطاء الزجاجي عليه؟', en: 'Why should you leave ~35mm straight entry before bending a 12-pin / 12V-2x6 GPU power cable?' },
+        answer: { ar: 'لأن الثني الحاد المباشر يميل الدبابيس الدقيقة داخل القابس ويقلل مساحة التلامس مما يسبب مقاومة عالية وسخونة مفرطة.', en: 'Sharp bends at the plug tilt the miniature terminals, reducing contact area and causing high-resistance overheating.' },
+      },
+    ],
+    references: [
+      { title: 'PCIe CEM 5.1 / ATX 3.1 12V-2x6 Power Connector Specification', source: 'PCI-SIG', note: { ar: 'مواصفة كابلات طاقة بطاقات الرسوميات.', en: 'Official PCI-SIG GPU supplemental power specification.' } },
+    ],
+    relatedComponentIds: ['gpu', 'psu', 'atx_24pin', 'eps_8pin'],
+  },
+  {
+    id: 'sata_data',
+    meshId: 'sata_data',
+    nameEn: 'SATA III Keyed Data Cable (7-Pin)',
+    nameAr: 'كابل بيانات SATA III المقنن (7-Pin)',
+    abbreviation: 'SATA III Data',
+    category: 'connectors',
+    deviceScope: 'desktop',
+    difficulty: 'beginner',
+    physicalLocation: {
+      ar: 'يربط منافذ SATA III على الحافة السفلية اليمنى للوحة الأم (موسومة SATA6G_1..6) بقرص 2.5" SATA SSD أو 3.5" HDD.',
+      en: 'Connects the right-angle SATA6G headers along the lower-right edge of the motherboard to a 2.5" SATA SSD or 3.5" HDD.',
+    },
+    whatItIs: {
+      ar: 'كابل بيانات تسلسلي مسطح بـ 7 دبابيس ومقبس على شكل حرف L ينقل البيانات فقط (وليس الطاقة) بين شريحة اللوحة الأم وأقراص SATA.',
+      en: 'A flat 7-pin L-keyed serial data cable carrying data only (no power) between the motherboard chipset and SATA drives.',
+    },
+    whatItDoes: {
+      ar: 'ينقل البيانات بسرعة تصل إلى 6 Gbps (نحو 550–600 MB/s فعلياً) مع مشبك معدني مانع للانفصال العرضي.',
+      en: 'Transfers storage data at up to 6 Gbps (~550–600 MB/s real-world throughput) with a spring-metal retention clip.',
+    },
+    howItWorks: {
+      ar: 'يحتوي الكابل على زوجين تفاضليين محميين للإرسال والاستقبال (TX+/TX- و RX+/RX-) و 3 أسلاك تأريض؛ ويعمل القرص فقط عند توصيل كابل SATA Data مع كابل 15-pin SATA Power من مزود الطاقة.',
+      en: 'Uses shielded differential transmit and receive pairs (TX+/TX-, RX+/RX-) plus 3 grounds. A SATA drive requires BOTH this 7-pin data cable and a separate 15-pin SATA power cable from the PSU.',
+    },
+    whyImportant: {
+      ar: 'تعرف فني الدعم الفني على الفرق بين كابل البيانات (7-pin) وكابل الطاقة (15-pin) وملاحظة تعارض بعض منافذ SATA مع فتحات M.2 الثانية يوفر ساعات من استكشاف الأعطال.',
+      en: 'Knowing the difference between 7-pin SATA Data and 15-pin SATA Power—and checking motherboard manuals for SATA ports disabled by M.2_2—solves countless missing-drive tickets.',
+    },
+    depthContent: {
+      beginner: {
+        ar: 'شكله يشبه حرف L فلا يمكن تركيبه مقلوباً. اضغط المشبك المعدني الصغير عند سحبه حتى لا تكسر بلاستيك منفذ اللوحة الأم.',
+        en: 'Its L-shaped notch prevents upside-down insertion. Always press the metal release latch before unplugging to avoid breaking the motherboard port.',
+      },
+      intermediate: {
+        ar: 'في العديد من لوحات B550 مثل ASUS B550-F، تركيب قرص في فتحة M.2_2 قد يعطل تلقائياً منفذي SATA6G_5 و SATA6G_6 بسبب مشاركة خطوط الشريحة!',
+        en: 'On many B550 boards (including the ASUS B550-F), populating M.2_2 automatically disables SATA6G_5 and SATA6G_6 due to shared chipset lanes!',
+      },
+      advanced: {
+        ar: 'تجنب لف كابل SATA بإحكام حول حواف حادة أو ثنيه بزاوية 90° حادة لأن ذلك يسبب أخطاء UltraDMA CRC Count في بيانات SMART.',
+        en: 'Sharp kinks or tight bends degrade differential impedance and show up as incrementing UltraDMA CRC Error Counts in SMART diagnostics.',
+      },
+    },
+    specs: [
+      { label: { ar: 'الموصل', en: 'Connector' }, value: '7-Pin L-Keyed Locking SATA Data' },
+      { label: { ar: 'السرعة القصوى', en: 'Link Speed' }, value: 'SATA III 6.0 Gbps (~600 MB/s)' },
+      { label: { ar: 'الطول الأقصى القياسي', en: 'Max Spec Length' }, value: '1.0 meter' },
+    ],
+    typesAndGenerations: [
+      { ar: 'SATA I (1.5 Gbps) · SATA II (3.0 Gbps) · SATA III (6.0 Gbps) — متوافقة عكسياً.', en: 'SATA I (1.5G), II (3G), III (6G) — backward compatible.' },
+      { ar: 'مستقيم (Straight) مقابل زاوية قائمة (90° Right-Angle) للأماكن الضيقة.', en: 'Straight vs. 90-degree right-angle plugs for tight chassis clearance.' },
+    ],
+    relevantConnectors: ['7-Pin SATA Data Header', '15-Pin SATA Power (from PSU)'],
+    compatibilityRequirements: [{ ar: 'يتطلب توصيل كابل SATA Power المنفصل (15-pin) لتشغيل القرص.', en: 'Requires a separate 15-pin SATA Power cable from the PSU for the drive to spin up or initialize.' }],
+    installationSteps: [{ ar: 'طابق شكل L في المقبس وادفع برفق حتى تسمع نقرة المشبك المعدني.', en: 'Align the L-key notch and push straight in until the metal latch clicks.' }],
+    upgradeability: { ar: 'سهل الاستبدال في حال وجود أخطاء CRC في بيانات SMART.', en: 'Cheap and quick to replace whenever SMART CRC errors appear.' },
+    failureSymptoms: [{ ar: 'عدم ظهور قرص SATA في UEFI/BIOS أو تجمّد النظام مع ارتفاع أخطاء SMART CRC.', en: 'Drive missing in UEFI/BIOS or intermittent freezes with rising SMART UltraDMA CRC errors.' }],
+    troubleshootingSteps: [{ ar: 'جرّب منفذ SATA مختلفاً (تجنب المنافذ المشتركة مع M.2_2) واستبدل الكابل وتأكد من توصيل كابل 15-pin SATA Power.', en: 'Test another SATA port (avoiding M.2_2 shared ports), swap the 7-pin cable, and verify 15-pin SATA power.' }],
+    maintenanceTips: [{ ar: 'اضغط دائماً على المشبك المعدني قبل الفك ولا تجذبه بالقوة.', en: 'Always depress the metal locking clip before unplugging.' }],
+    misconceptions: [
+      {
+        myth: { ar: 'كابل SATA الرفيع ينقل الكهرباء والبيانات معاً مثل USB.', en: 'The thin SATA cable carries both power and data like USB.' },
+        reality: { ar: 'ينقل البيانات فقط؛ يحتاج القرص حتماً إلى كابل طاقة SATA العريض (15-pin) من مزود الطاقة.', en: 'It carries data only; every SATA drive also needs the wider 15-pin SATA power cable from the PSU.' },
+      },
+    ],
+    realWorldExamples: ['6Gb/s Locking Straight-to-90° SATA III Cable'],
+    interviewQuestions: [
+      {
+        question: { ar: 'قمت بتركيب قرص M.2 NVMe ثانٍ وفجأة اختفى قرص SATA SSD الموصول في المنفذ 5. ما السبب الأكثر احتمالاً؟', en: 'After installing a second M.2 SSD, an existing drive plugged into SATA port 5 disappears. What is the most likely cause?' },
+        answer: { ar: 'مشاركة خطوط الشريحة (Chipset Lane Sharing): العديد من اللوحات تعطل منفذي SATA 5/6 عند استخدام فتحة M.2_2؛ الحل نقل كابل SATA إلى المنفذ 1 أو 2.', en: 'Chipset lane sharing: many motherboards disable SATA ports 5/6 when M.2_2 is populated; moving the SATA cable to port 1 or 2 fixes it.' },
+      },
+    ],
+    references: [
+      { title: 'Serial ATA Revision 3.5 Specification', source: 'SATA-IO', note: { ar: 'مواصفة كابلات وناقل SATA III.', en: 'Official SATA-IO electrical & mechanical cable specification.' } },
+    ],
+    relatedComponentIds: ['sata_ssd', 'hdd', 'chipset', 'motherboard'],
   },
   {
     id: 'front_panel',

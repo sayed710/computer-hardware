@@ -10,6 +10,10 @@ export interface HardwareMaterialLibrary extends CadMaterialPalette {
   dataFlowCpuRam: THREE.MeshStandardMaterial;
   dataFlowCpuGpu: THREE.MeshStandardMaterial;
   dataFlowChipset: THREE.MeshStandardMaterial;
+  powerFlowMain: THREE.MeshStandardMaterial;
+  powerFlowHighCurrent: THREE.MeshStandardMaterial;
+  coolingFlowIntake: THREE.MeshStandardMaterial;
+  coolingFlowExhaust: THREE.MeshStandardMaterial;
   slotMap: Record<string, THREE.Material>;
   dispose: () => void;
 }
@@ -625,15 +629,41 @@ export function createMaterialLibrary(
     'mat_coax_white'
   );
 
-  // Conceptual Motherboard Data-Flow Educational Pipes
+  // Conceptual Educational Data-Flow, Power-Flow & Cooling-Airflow Overlay Materials
   const dataFlowCpuRam = track(
-    new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.7, roughness: 0.3 })
+    new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.72, roughness: 0.28 })
   );
   const dataFlowCpuGpu = track(
-    new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.7, roughness: 0.3 })
+    new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.72, roughness: 0.28 })
   );
   const dataFlowChipset = track(
-    new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.65, roughness: 0.3 })
+    new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.68, roughness: 0.28 })
+  );
+  const powerFlowMain = track(
+    new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.78, roughness: 0.28 })
+  );
+  const powerFlowHighCurrent = track(
+    new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.84, roughness: 0.28 })
+  );
+  const coolingFlowIntake = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.76,
+      roughness: 0.25,
+      transparent: true,
+      opacity: 0.88,
+    })
+  );
+  const coolingFlowExhaust = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xfb7185,
+      emissive: 0xe11d48,
+      emissiveIntensity: 0.78,
+      roughness: 0.25,
+      transparent: true,
+      opacity: 0.88,
+    })
   );
 
   const slotMap: Record<string, THREE.Material> = {};
@@ -696,6 +726,10 @@ export function createMaterialLibrary(
     dataFlowCpuRam,
     dataFlowCpuGpu,
     dataFlowChipset,
+    powerFlowMain,
+    powerFlowHighCurrent,
+    coolingFlowIntake,
+    coolingFlowExhaust,
     slotMap,
     dispose: () => {
       mats.forEach((m) => m.dispose());

@@ -692,6 +692,50 @@ export const PHYSICAL_DIMENSION_SPECS: Record<string, PhysicalDimensionSpec> = {
       en: 'Follow stamped screw torque sequence (1→4) and always replace dried thermal paste.',
     },
   },
+  atx_24pin: {
+    id: 'atx_24pin',
+    label: { ar: 'موصل الطاقة الرئيسي 24-Pin ATX', en: '24-Pin ATX Mainboard Power Connector' },
+    dimensionsMm: '51.6 × 10.0 × 13.0 mm (Plug)',
+    standardRef: 'Intel ATX 3.1 / Molex Mini-Fit Jr.',
+    safetyClass: 'user-serviceable',
+    safetyNote: {
+      ar: 'اضغط لسان القفل الجانبي دائماً عند الفصل وتأكد من إيقاف مزود الطاقة وفصل سلك الحائط.',
+      en: 'Always depress the side retention clip when unplugging, with PSU switched OFF and AC unplugged.',
+    },
+  },
+  eps_8pin: {
+    id: 'eps_8pin',
+    label: { ar: 'موصل طاقة المعالج 8-Pin EPS12V', en: '8-Pin EPS12V (4+4) CPU Power Connector' },
+    dimensionsMm: '18.0 × 10.0 × 13.0 mm (Plug)',
+    standardRef: 'SSI EPS12V 4+4 CPU Power',
+    safetyClass: 'user-serviceable',
+    safetyNote: {
+      ar: 'لا تخلطه أبداً بكابل 6+2 PCIe الخاص ببطاقة الرسوميات لأن القطبية معكوسة!',
+      en: 'Never confuse with 6+2-pin PCIe GPU power—their +12V and GND polarities are opposite!',
+    },
+  },
+  pcie_gpu_power: {
+    id: 'pcie_gpu_power',
+    label: { ar: 'كابل طاقة البطاقة 12-Pin / 12V-2x6', en: 'GPU 12-Pin Micro-Fit / 12V-2x6 Power Cable' },
+    dimensionsMm: '19.0 × 9.5 × 14.0 mm (Plug)',
+    standardRef: 'PCI-SIG 12V-2x6 / NVIDIA 12-Pin FE',
+    safetyClass: 'technician-caution',
+    safetyNote: {
+      ar: 'أدخله باستقامة كاملة حتى يختفي أي فراغ واترك ~35مم قبل الثني لمنع سخونة التلامس.',
+      en: 'Seat straight and completely flush with ~35mm clearance before bending to prevent contact overheating.',
+    },
+  },
+  sata_data: {
+    id: 'sata_data',
+    label: { ar: 'كابل بيانات SATA III (7-Pin)', en: '7-Pin Keyed SATA III Data Cable' },
+    dimensionsMm: '14.5 × 4.2 mm (L-Keyed Plug)',
+    standardRef: 'SATA-IO Rev 3.5 (6 Gbps)',
+    safetyClass: 'user-serviceable',
+    safetyNote: {
+      ar: 'ينقل البيانات فقط؛ اضغط المشبك المعدني عند الفك ووصل كابل 15-pin SATA Power لتغذية القرص.',
+      en: 'Data only—depress metal latch to remove and connect a separate 15-pin SATA Power cable from the PSU.',
+    },
+  },
 };
 
 export function getReferencePhotosForSubject(subject: string): ReferencePhotoEntry[] {
@@ -700,13 +744,15 @@ export function getReferencePhotosForSubject(subject: string): ReferencePhotoEnt
       ? 'ram'
       : subject === 'sata_ssd'
         ? 'nvme_ssd'
-        : subject === 'pc_case' || subject === 'atx_24pin' || subject === 'case_fans'
-          ? 'desktop'
-          : subject === 'laptop_battery' || subject === 'laptop_cooling' || subject === 'laptop_display' || subject === 'wifi_card'
-            ? 'laptop'
-            : subject === 'vrm' || subject === 'chipset' || subject === 'cmos_battery' || subject === 'bios_chip'
-              ? 'motherboard'
-              : subject;
+        : subject === 'atx_24pin' || subject === 'eps_8pin' || subject === 'pcie_gpu_power'
+          ? 'psu'
+          : subject === 'pc_case' || subject === 'case_fans' || subject === 'sata_data'
+            ? 'desktop'
+            : subject === 'laptop_battery' || subject === 'laptop_cooling' || subject === 'laptop_display' || subject === 'wifi_card'
+              ? 'laptop'
+              : subject === 'vrm' || subject === 'chipset' || subject === 'cmos_battery' || subject === 'bios_chip'
+                ? 'motherboard'
+                : subject;
 
   const exact = REAL_REFERENCE_PHOTOS.filter((p) => p.subject === mapped);
   return exact.length > 0 ? exact : REAL_REFERENCE_PHOTOS;

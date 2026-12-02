@@ -1,7 +1,7 @@
 {
   "schemaVersion": "4.1.0",
   "generator": "scripts/integrateCustomPcAssets.ts + scripts/convertFrameworkCad.ts + scripts/reconstructFramework13Pilot.ts + scripts/integrateExternalGlbs.ts + scripts/updateManifestV4.ts (occt-import-js + @gltf-transform/core/functions + meshoptimizer + Khronos gltf-validator)",
-  "generatedAt": "2026-11-30T12:04:17.811Z",
+  "generatedAt": "2026-12-02T08:12:43.968Z",
   "notes": "Multi-provider hybrid hardware library (v4.1.0): 5 verified official manufacturer CAD assemblies from Framework Computer Inc. (STEP -> GLB via occt-import-js, CC BY 4.0), 7 direct-acquired independently Sketchfab-verified CC BY 4.0 desktop hardware GLBs via Jacob-Baker-Git/CustomPc commit d2eea8451924634aeb8e1af41b12a41d0aa9790c (Fractal Design Meshify C, ASUS ROG Strix B550-F Gaming ATX AM4/DDR4, NVIDIA GeForce RTX 3080 Founders Edition, Corsair Vengeance RGB Pro DDR4 dual-channel kit, Samsung 990 Pro 1TB M.2 2280 NVMe SSD, 120mm axial fan, and Component-Library-only Intel LGA CPU), 10 retained externally authored PBR GLBs from vinish.dev (CC BY 4.0), 4 reference-based hardware reconstructions (including Framework Laptop 13 DXF-derived mainboard and 64.8mm blower thermal assembly), and 10 project-authored educational variant GLBs, plus Poly Haven CC0 studio HDRI and American Walnut workbench PBR maps. Validated with zero errors and zero warnings via Khronos gltf-validator. No Blender required.",
   "environmentHdri": {
     "path": "/env/studio_small_09_1k.hdr",
@@ -12,13 +12,21 @@
   },
   "summary": {
     "assetCount": 36,
+    "classificationCounts": {
+      "verified-manufacturer-reference": 5,
+      "high-quality-external": 17,
+      "high-fidelity-reference-based": 4,
+      "educational-approximation": 10
+    },
     "verifiedOemAssetCount": 5,
-    "externalAssetCount": 22,
+    "highQualityExternalAssetCount": 17,
     "referenceBasedAssetCount": 4,
-    "internalAssetCount": 14,
-    "totalTriangles": 1119647,
-    "totalBytes": 31616336,
-    "totalKilobytes": 30875
+    "educationalApproximationAssetCount": 10,
+    "externalSourceTotal": 22,
+    "projectAuthoredTotal": 14,
+    "totalTriangles": 1120407,
+    "totalBytes": 31741320,
+    "totalKilobytes": 30997
   },
   "assets": [
     {
@@ -1326,8 +1334,8 @@
         "PBR MetallicRoughness",
         "2048x1024 Matte-Black PCB Silkscreen & Copper Trace Normal/Roughness"
       ],
-      "triangles": 3696,
-      "bytes": 197056,
+      "triangles": 4432,
+      "bytes": 244400,
       "preserveEmbeddedMaterials": true,
       "meshToComponentMap": {
         "hw_laptop_board_business": "motherboard",
@@ -1346,7 +1354,7 @@
       "animationPivots": [],
       "knownLimitations": "PCB silhouette (129 vertices) and 5 mounting bosses are extracted directly from official Framework 13 DXF and tray.scad; 3D connectors, VRM chokes, speaker enclosures, and cable routing are reconstructed from real Framework 13 teardown photography (not an OEM 3D STEP PCB export).",
       "source": "scripts/reconstructFramework13Pilot.ts (Official Framework 13 DXF + tray.scad + real teardown reference -> glTF-Transform)",
-      "sha256": "fd1acb6d1a3e623a1c235741701163c4dd6279e3f22dde17e98a3cabc0cbf59f",
+      "sha256": "2bffbab065275943f249de371983add3a147bd2c4416a1ed11b694baa2a68733",
       "embeddedTextures": 0
     },
     {
@@ -1372,8 +1380,8 @@
       "materialChannels": [
         "PBR MetallicRoughness"
       ],
-      "triangles": 5724,
-      "bytes": 277212,
+      "triangles": 5748,
+      "bytes": 354852,
       "preserveEmbeddedMaterials": true,
       "meshToComponentMap": {
         "hw_laptop_cooling_single": "laptop_cooling",
@@ -1390,7 +1398,7 @@
       "animationPivots": [],
       "knownLimitations": "Reconstructed from the official 64.8mm DXF fan cutout envelope and Framework 13 internal reference photography (not an official OEM thermal STEP file).",
       "source": "scripts/reconstructFramework13Pilot.ts (DXF-dimensioned thermal reconstruction -> glTF-Transform)",
-      "sha256": "7d429955b0da92129758b594ba15b29cce6f91eee44cbc91c8822f171d6af699",
+      "sha256": "aaea8a4d9abe956a4c26fd0c6c527c5978ec0a83e133e47e754756aa13462607",
       "embeddedTextures": 0
     },
     {

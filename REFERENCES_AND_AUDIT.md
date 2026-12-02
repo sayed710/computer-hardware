@@ -23,10 +23,19 @@ All 9 GLB candidates hosted in `Jacob-Baker-Git/CustomPc` were downloaded direct
 
 ---
 
-## 2. Preserved Framework Laptop 13 Reference Pilot & CI Stability
+## 2. Framework Laptop 13 Reference Pilot & Immersive Lab Upgrades
 
-- **Framework Laptop 13** remains completely untouched: official OEM STEP CAD chassis (`framework13_laptop.glb`, `86,276` tris) + 1:1 official OEM battery (`framework13_battery.glb`, `27,858` tris) + official 129-vertex DXF mainboard (`laptop_board_business.glb`) + DXF-dimensioned 64.8mm blower cooling (`laptop_cooling_single.glb`).
-- **CI `browser-smoke` stability**: Preserved direct `./node_modules/.bin/vite` spawning, `timeout-minutes: 10`, clean `SIGKILL` shutdown, and `0` console/page/HTTP errors.
+- **Official Framework Laptop 13 OEM CAD preserved intact**: CNC chassis (`framework13_laptop.glb`, `86,276` tris, `3,469 KB`) + 1:1 Li-Po battery (`framework13_battery.glb`, `27,858` tris, `1,139 KB`).
+- **Upgraded DXF-Derived Laptop Internals (`high-fidelity-reference-based`, NOT OEM 3D STEP)**:
+  - `boards/laptop_board_business.glb` (`4,432` tris, `239 KB`, `sha256=2bffbab06527`): added silicone blue VRM thermal pad strips, orange polyimide FFC ribbons with blue pull-tabs, 40-pin eDP connector bail, and gold-plated inspection test pads.
+  - `components/laptop_cooling_single.glb` (`5,748` tris, `347 KB`, `sha256=aaea8a4d9abe`): separated centered `fw13_blower_impeller` rotor group (hub + 48 forward-curved blades) for live spin animation around the exact hub axis, plus VRM thermal pad and copper solder collar.
+- **Immersive Inspection & Practical Repair Enhancements**:
+  - **Distinct Power & Data Connectors**: split desktop cabling into 4 selectable, documented components (`atx_24pin`, `eps_8pin`, `pcie_gpu_power`, `sata_data`) so 8-pin EPS CPU and 12-pin RTX 3080 FE GPU cables are never mislabeled as 24-pin ATX.
+  - **Mutually Exclusive Manifest Summary**: `public/models/manifest.json` now records non-overlapping `classificationCounts` (`5 + 17 + 4 + 10 = 36`, totaling `1,120,407` tris / `30.27 MB`, `0` gltf-validator errors/warnings).
+  - **Isolated Auto-Framing & Zen Mode**: isolated 3D inspection computes true bounding-box camera distance (~68% viewport coverage) with dynamic `minDistance`, and Explorer adds **Zen / Unobstructed Inspection Mode** (`F` shortcut) hiding all overlays.
+  - **ESD Workbench Physical Disassembly**: both **Laptop Repair** and **PC Builder (Assemble + Disassemble & Service Mode)** place removed parts physically onto resting slots on the anti-static ESD mat for 360° isolated inspection while strictly enforcing safety prerequisites (battery disconnect hazard gate, PSU power-off & cable removal order, AM4/DDR4 BIOS accuracy).
+  - **Conceptual Flow Visualizations**: toggleable directional **Data Flow**, **Power Flow**, and **Cooling Flow** overlays across Desktop, Laptop, and Motherboard scenes with explicit legends stating they are conceptual educational diagrams (not CFD or live electrical telemetry).
+- **CI `browser-smoke` stability**: Preserved direct `./node_modules/.bin/vite` spawning, `timeout-minutes: 10`, clean `SIGKILL` shutdown, expanded to 8 end-to-end suites (including full 10-step Laptop Repair hazard gate, Desktop Disassembly ESD tray, Zen/flow toggles, isolated auto-framing, and missing-asset fallback detection) with `0` console/page/HTTP errors.
 
 ---
 
@@ -51,4 +60,5 @@ All 7 supplementary Sketchfab candidates were verified via official read-only Sk
 - **AM4 PGA Desktop CPU (`cpu_desktop_pga.glb`)**: Retained as an `educational-approximation` inside the ASUS ROG Strix B550-F Gaming desktop scene to maintain strict AM4 socket compatibility (rather than mounting the incompatible Intel LGA `cpu_desktop.glb`). In assembled view it sits beneath the CPU cooler; in exploded view it cleanly shows the AM4 PGA pin grid and IHS.
 - **CPU Coolers & PSU**: Retained `vinish.dev` CC BY 4.0 models (`cooler_dual_tower.glb`, `cooler_aio_240.glb`, `psu_modular.glb`) because both CustomPc candidates (`cooler.glb`, `psu.glb`) failed visual quality inspection.
 - **Motherboard `motherboard_atx.glb` Payload**: Retains 27 embedded WebP PBR maps and `366,415` triangles (`7.13 MB`) to preserve full ASUS ROG Strix B550-F Gaming silkscreen and component authenticity; loads lazily and caches in memory on first visit.
-- **Micro-ATX / Mini-ITX & Gaming/Ultrabook Laptop Internals**: Remain `educational-approximation` / `mixed-educational-assembly` as documented in `ASSETS_LICENSES.md`.
+- **Micro-ATX / Mini-ITX, SO-DIMM, Wi-Fi M.2 2230 & Gaming/Ultrabook Laptop Internals**: Remain `educational-approximation` / `mixed-educational-assembly` as documented in `ASSETS_LICENSES.md`.
+- **Conceptual Flow Overlays**: Data, Power, and Cooling flow streams are educational 3D topology diagrams, not measured electrical current or computational fluid dynamics (CFD).

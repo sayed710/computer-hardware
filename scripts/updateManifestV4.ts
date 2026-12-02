@@ -685,9 +685,9 @@ async function main() {
   let totalTriangles = 0;
   let totalBytes = 0;
   let verifiedOemAssetCount = 0;
-  let externalAssetCount = 0;
+  let highQualityExternalAssetCount = 0;
   let referenceBasedAssetCount = 0;
-  let internalAssetCount = 0;
+  let educationalApproximationAssetCount = 0;
 
   for (const asset of allAssets) {
     const absPath = path.join(PUBLIC_DIR, String(asset.path).replace(/^\//, ''));
@@ -708,24 +708,36 @@ async function main() {
     const cls = String(asset.qualityClassification);
     if (cls === 'verified-manufacturer-reference') {
       verifiedOemAssetCount += 1;
-      externalAssetCount += 1;
     } else if (cls === 'high-quality-external') {
-      externalAssetCount += 1;
+      highQualityExternalAssetCount += 1;
     } else if (cls === 'high-fidelity-reference-based') {
       referenceBasedAssetCount += 1;
-      internalAssetCount += 1;
     } else {
-      internalAssetCount += 1;
+      educationalApproximationAssetCount += 1;
     }
+  }
+
+  const externalSourceTotal = verifiedOemAssetCount + highQualityExternalAssetCount;
+  const projectAuthoredTotal = referenceBasedAssetCount + educationalApproximationAssetCount;
+  if (externalSourceTotal + projectAuthoredTotal !== allAssets.length) {
+    throw new Error('Manifest summary classification counts do not sum to assetCount');
   }
 
   manifest.assets = allAssets;
   manifest.summary = {
     assetCount: allAssets.length,
+    classificationCounts: {
+      'verified-manufacturer-reference': verifiedOemAssetCount,
+      'high-quality-external': highQualityExternalAssetCount,
+      'high-fidelity-reference-based': referenceBasedAssetCount,
+      'educational-approximation': educationalApproximationAssetCount,
+    },
     verifiedOemAssetCount,
-    externalAssetCount,
+    highQualityExternalAssetCount,
     referenceBasedAssetCount,
-    internalAssetCount,
+    educationalApproximationAssetCount,
+    externalSourceTotal,
+    projectAuthoredTotal,
     totalTriangles,
     totalBytes,
     totalKilobytes: Math.round(totalBytes / 1024),
